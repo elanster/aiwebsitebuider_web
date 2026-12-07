@@ -186,7 +186,7 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
     </>}
 
     {sel.kind === "video" && <>
-      <input type="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="Paste a new YouTube, Vimeo, Spotify… address" aria-label="New video address" autoComplete="off" spellCheck={false} style={{ width: "100%" }} />
+      <input type="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder={sel.tags?.[sel.tags.length - 1]?.toLowerCase() === "video" ? "Paste a video file address (…/hero.mp4 or .webm)" : "Paste a new YouTube, Vimeo, Spotify… address"} aria-label="New video address" autoComplete="off" spellCheck={false} style={{ width: "100%" }} />
       <button type="button" className="btn dark sm" style={{ marginTop: 8 }} disabled={!video.trim() || !!busy} onClick={() => call({ op: "video", page, path: sel.path, tags: sel.tags, url: video.trim() }, "Changing video…", "Video changed")}>Change video</button>
     </>}
 

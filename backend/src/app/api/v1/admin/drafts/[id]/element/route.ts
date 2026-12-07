@@ -7,7 +7,7 @@ import { recolorSvg, setElementAttr, setElementAttrs, setElementStyle } from "@/
 import { repointImage } from "@/lib/draftassets";
 import { swapColour } from "@/lib/recolor";
 import { duplicateElement, moveElement, moveElementInto, removeElement } from "@/lib/elementremove";
-import { embedSrc, safeUrl } from "@/lib/elements";
+import { embedSrc, safeUrl, videoFile } from "@/lib/elements";
 import { jobStep, StoppedError, withJob } from "@/lib/aijob";
 import { applyVariant, deleteSection, pasteSection, duplicateSection, instructSection, listSections, moveSection, toggleSection } from "@/lib/sectionstyles";
 import { setThemeVars } from "@/lib/theme";
@@ -57,6 +57,11 @@ export const PUT = admin<Ctx>(async (req, c, user) => {
       const r = setElementAttr(files, d.page, d.path, d.tags, "href", url); return r.ok ? done(r.files, "Changed a link") : fail(r.error, 422);
     }
     case "video": {
+      // a <video> element (a background video) takes a video file: an https address or a file on the site ending .mp4, .webm, .mov or .m4v
+      if (d.tags[d.tags.length - 1]?.toLowerCase() === "video") {
+        const file = videoFile(d.url); if (!file) return fail("Paste the address of a video file (ending .mp4 or .webm), for example https://…/hero.mp4 or videos/hero.mp4.", 422);
+        const r = setElementAttr(files, d.page, d.path, d.tags, "src", file); return r.ok ? done(r.files, "Changed a background video") : fail(r.error, 422);
+      }
       const src = embedSrc(d.url); if (!src) return fail("Paste an address from YouTube, Vimeo, Instagram (Reels), TikTok, Spotify, SoundCloud or Apple Music / Podcasts.", 422);
       const r = setElementAttr(files, d.page, d.path, d.tags, "src", src); return r.ok ? done(r.files, "Changed a video") : fail(r.error, 422);
     }

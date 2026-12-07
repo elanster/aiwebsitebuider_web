@@ -30,7 +30,7 @@ var els=W.__mrEls;for(var j=0;j<els.length;j++){var e=els[j],r=e.getBoundingClie
  var cs=getComputedStyle(e),a=1,tx=0,ty=0,m=/matrix\(([^)]+)\)/.exec(cs.transform||'');
  if(m){var p=m[1].split(',');a=Math.sqrt(p[0]*p[0]+p[1]*p[1]);tx=+p[4];ty=+p[5]}else{var m3=/matrix3d\(([^)]+)\)/.exec(cs.transform||'');if(m3){var q=m3[1].split(',');a=+q[0];tx=+q[12];ty=+q[13]}}
  var tr=(cs.translate||'none');if(tr!=='none'){var tp=tr.split(' ');tx+=parseFloat(tp[0])||0;ty+=parseFloat(tp[1])||0}
- var col=cs.color+'|'+cs.backgroundColor+'|'+(cs.fill||'')+'|'+(cs.stroke||'')+'|'+cs.borderTopColor;
+ var col=cs.color+'|'+cs.backgroundColor+'|'+(cs.fill||'')+'|'+(cs.stroke||'')+'|'+cs.borderTopColor+(e.classList&&e.classList.contains('sw-w')?'|'+cs.opacity:'');
  var t=e.children.length===0?(e.textContent||''):'',nm=/^\s*[^\d\s]{0,3}\s*(\d[\d,.]*)\s*[^\d\s]{0,4}\s*$/.exec(t),num=nm?parseFloat(nm[1].replace(/,/g,'')):-1;
  out.push([e.getAttribute('data-mr'),Math.round(r.top),Math.round(r.height),Math.round(parseFloat(cs.opacity)*100)/100,Math.round(tx),Math.round(ty),Math.round(a*100)/100,col,num])}
 }catch(err){}return out})()`;

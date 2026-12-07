@@ -21,7 +21,14 @@ export type CapturedTween = {
   /** -1 = infinite */ repeat?: number; from: boolean; scrollTrigger: boolean; scrub?: boolean | number;
 };
 export type CapturedTrigger = { trigger: string; start: string; end: string; scrub: boolean | number; pin: boolean; toggleActions: string; animated: boolean };
-export type CapturedHints = { reveal: number; split: number; marquee: number; counter: number; typing: number; scramble: number; parallax: number; sticky: number };
+export type CapturedHints = {
+  reveal: number; split: number; marquee: number; counter: number; typing: number; scramble: number; parallax: number; sticky: number;
+  /** strips that fade out at their ends (a gradient mask) */ edges?: number; /** big muted autoplaying videos */ video?: number; /** big canvases (shader or drawn backgrounds) */ canvas?: number;
+  /** questions that open and close */ accordion?: number; /** 1 when the fixed menu left the screen while scrolling down */ hidenav?: number; /** big pictures whose clip or size followed the scroll */ grow?: number;
+  /** entrances that come into focus (a blur filter) */ blur?: number; /** elements whose scale, turn or blur followed the scroll */ scrub?: number; /** layers that moved with the pointer */ pointer?: number;
+  /** letters of split headings */ letters?: number; /** boxes holding three or more sticky cards */ stack?: number;
+  /** Lottie players */ lottie?: number; /** 1 when a small fixed element followed the pointer (a custom cursor) */ cursor?: number;
+};
 export type CapturedMotion = {
   libs: string[]; anims: CapturedAnim[]; transitions: CapturedTransition[]; keyframes: CapturedKeyframes[]; gsap: CapturedTween[]; triggers: CapturedTrigger[];
   hints: CapturedHints; /** per-element entrance motion (side, distance, fade, time) measured by scrolling */ entrances?: CapturedEntrance[]; /** hover changes measured by moving the pointer (refscan), plain words */ hovers?: string[];
@@ -37,7 +44,7 @@ function hint(e){try{if(!e||e.nodeType!==1)return '';var c=String(e.getAttribute
 function ms(v){if(v===null||v===undefined)return 0;if(typeof v==='number')return isFinite(v)?v:0;var s=String(v).trim(),n=parseFloat(s);if(isNaN(n))return 0;return /ms$/.test(s)?n:n*1000}
 function lst(v){return String(v||'').split(/,(?![^(]*\))/).map(function(x){return x.trim()})}
 function kfSum(kf){try{if(!kf||!kf.length)return null;var a=kf[0],b=kf[kf.length-1],props=[];kf.forEach(function(k){for(var p in k){if(/^(offset|easing|composite|computedOffset)$/.test(p))continue;if(props.indexOf(p)<0&&props.length<6)props.push(p)}});
- function one(k){var o=[];if(k.transform&&k.transform!=='none')o.push(String(k.transform).slice(0,60));if(k.translate&&k.translate!=='none')o.push('translate '+String(k.translate).slice(0,30));if(k.opacity!==undefined&&k.opacity!=='')o.push('opacity '+k.opacity);return o.join(' ')}
+ function one(k){var o=[];if(k.transform&&k.transform!=='none')o.push(String(k.transform).slice(0,60));if(k.translate&&k.translate!=='none')o.push('translate '+String(k.translate).slice(0,30));if(k.opacity!==undefined&&k.opacity!=='')o.push('opacity '+k.opacity);if(k.filter&&k.filter!=='none')o.push('filter '+String(k.filter).slice(0,30));return o.join(' ')}
  return {from:one(a),to:one(b),props:props,easing:a.easing}}catch(e){return null}}
 function add(k,x){if(M.anims[k]){M.anims[k].count++;return}if(M.order.length>=60)return;M.anims[k]=x;M.order.push(k)}
 function take(a){try{var ef=a.effect;if(!ef||!ef.getTiming||a.__elSeen)return;a.__elSeen=1;var t=ef.getTiming(),tg=ef.target;var src=a.animationName!==undefined?'css-animation':a.transitionProperty!==undefined?'css-transition':'waapi';
@@ -46,8 +53,19 @@ function take(a){try{var ef=a.effect;if(!ef||!ef.getTiming||a.__elSeen)return;a.
  var x={src:src,name:name.slice(0,40),target:hint(tg),duration:dur,delay:Math.round(ms(t.delay)),easing:ease.slice(0,60),iterations:t.iterations===Infinity?-1:(+t.iterations||1),phase:phase==='final'?'scroll':phase,count:1};
  if(s){x.from=s.from;x.to=s.to;x.props=s.props}add(k,x)}catch(e){}}
 try{if(document.getAnimations)document.getAnimations().forEach(take)}catch(e){}
+// inline style changes while scrolling and while the pointer moves (Webflow interactions and Framer scroll effects change styles frame by frame, never as a named animation)
+try{if(!M.mo&&window.MutationObserver&&document.body){M.ls=0;M.lp=0;M.px=0;M.py=0;M.step=0;M.sc=[];M.pt=[];addEventListener('scroll',function(){M.ls=Date.now()},{passive:true});addEventListener('pointermove',function(ev){M.lp=Date.now();M.px=ev.clientX;M.py=ev.clientY},{passive:true});
+ M.mo=new MutationObserver(function(ms){var now=Date.now();for(var i=0;i<ms.length;i++){var e=ms[i].target;if(e.nodeType!==1)continue;var st=String(e.getAttribute('style')||'');if(!/transform|scale|rotate|translate|filter|opacity/.test(st))continue;
+  if(now-M.ls<300){var k=e.__elS||(e.__elS={steps:[],st:''});if(k.steps.indexOf(M.step)<0&&k.steps.length<20)k.steps.push(M.step);k.st=st;if(M.sc.indexOf(e)<0&&M.sc.length<400)M.sc.push(e)}
+  else if(now-M.lp<300&&M.pt.indexOf(e)<0&&M.pt.length<200){var h=null;try{h=document.elementFromPoint(M.px,M.py)}catch(x){}var hw=h?h.getBoundingClientRect():null;if(!h||!(h===e||e.contains(h)||(h.contains(e)&&hw.width<innerWidth*.5&&hw.height<420)))M.pt.push(e)}}});
+ M.mo.observe(document.body,{subtree:true,attributes:true,attributeFilter:['style']})}if(phase==='scroll')M.step++}catch(e){}
+// effects only the scroll itself shows (a single frame never does): a fixed menu that leaves while scrolling down, and big pictures whose clip or size follows the scroll
+try{var Y=window.scrollY||0;if(!M.nav){var hs=document.querySelectorAll('header,nav,[role=banner]');for(var hi=0;hi<hs.length;hi++){var hp=getComputedStyle(hs[hi]).position,hr=hs[hi].getBoundingClientRect();if((hp==='fixed'||hp==='sticky')&&hr.top<=12&&hr.height>20&&hr.width>innerWidth*.6){M.nav=hs[hi];break}}}
+ if(M.nav&&Y>200){var nr=M.nav.getBoundingClientRect(),no=parseFloat(getComputedStyle(M.nav).opacity);if(nr.bottom<=4||no<.05)M.navHid=1;else M.navShown=1}
+ if(!M.big){M.big=[];var be=document.querySelectorAll('img,video,picture,canvas,[style*=background-image],[class*=image],[class*=media],[class*=video]'),seen=[];for(var bi=0;bi<be.length&&M.big.length<80;bi++){for(var bx=be[bi],lv=0;bx&&bx!==document.body&&lv<3;bx=bx.parentElement,lv++){if(seen.indexOf(bx)>=0)continue;seen.push(bx);try{var br=bx.getBoundingClientRect();if(br.width>=innerWidth*.3&&br.height>=160)M.big.push({e:bx,w:br.width,c:getComputedStyle(bx).clipPath})}catch(x){}}}}
+ for(var bj=0;bj<M.big.length;bj++){var B=M.big[bj];if(B.ch)continue;try{var bw=B.e.getBoundingClientRect().width,bc=getComputedStyle(B.e).clipPath;if(bc!==B.c||Math.abs(bw-B.w)>B.w*.12){B.ch=1;M.grow=(M.grow||0)+1}}catch(x){}}}catch(e){}
 if(phase!=='final')return M.order.length;
-var out={libs:[],anims:[],transitions:[],keyframes:[],gsap:[],triggers:[],hints:{reveal:0,split:0,marquee:0,counter:0,typing:0,scramble:0,parallax:0,sticky:0}};
+var out={libs:[],anims:[],transitions:[],keyframes:[],gsap:[],triggers:[],hints:{reveal:0,split:0,marquee:0,counter:0,typing:0,scramble:0,parallax:0,sticky:0,edges:0,video:0,canvas:0,accordion:0,hidenav:0,grow:0,blur:0,scrub:0,pointer:0,letters:0,stack:0,lottie:0,cursor:0}};
 var G=window.gsap;var ST=window.ScrollTrigger;try{if(!ST&&G&&G.core&&G.core.globals)ST=G.core.globals().ScrollTrigger}catch(e){}
 try{if(G)out.libs.push('GSAP');if(ST)out.libs.push('ScrollTrigger');if(window.SplitText||window.SplitType)out.libs.push('split text');if(window.Lenis||document.documentElement.classList.contains('lenis'))out.libs.push('Lenis smooth scroll');if(window.Webflow)out.libs.push('Webflow interactions');if(window.AOS||document.querySelector('[data-aos]'))out.libs.push('AOS');if(window.anime)out.libs.push('anime.js');if(window.Swiper)out.libs.push('Swiper');if(document.querySelector('[data-framer-name],[data-framer-component-type],[data-framer-appear-id]'))out.libs.push('Framer motion')}catch(e){}
 // computed CSS: animations and transitions on transform, opacity, filter, clip-path, background
@@ -81,6 +99,16 @@ try{if(ST&&ST.getAll){var sts=ST.getAll();for(var t2=0;t2<sts.length&&out.trigge
 function q(sel){try{return document.querySelectorAll(sel).length}catch(e){return 0}}
 out.hints.reveal=q('[data-aos],[data-scroll],[data-animate],[data-reveal],[data-sal],[data-framer-appear-id],[class*=reveal],[class*=fade-]');out.hints.split=q('.word,.char,.split-line,[class*=split-],[data-splitting]');out.hints.marquee=q('[class*=marquee],[class*=ticker],[data-marquee]');
 out.hints.counter=q('[data-count],[data-counter],[data-countup],[class*=counter],[class*=count-up],[class*=countup]');out.hints.typing=q('[class*=typing],[class*=typewriter],[data-typing],[data-typed]');out.hints.scramble=q('[data-scramble],[class*=scramble]');out.hints.parallax=q('[data-parallax],[class*=parallax],[data-speed],[data-scroll-speed],[data-rellax-speed]');
+try{var me=document.querySelectorAll('body *');for(var mi=0;mi<me.length&&mi<4000;mi++){var mcs=getComputedStyle(me[mi]);if(/gradient/.test(String(mcs.maskImage||mcs.webkitMaskImage||'')))out.hints.edges++}}catch(e){}
+try{var vs=document.querySelectorAll('video');for(var vi=0;vi<vs.length;vi++){var vr=vs[vi].getBoundingClientRect();if(vr.width>=innerWidth*.5&&(vs[vi].autoplay||!vs[vi].paused)&&(vs[vi].muted||vs[vi].loop))out.hints.video++}}catch(e){}
+try{var cvs=document.querySelectorAll('canvas');for(var cv=0;cv<cvs.length;cv++){var cr=cvs[cv].getBoundingClientRect();if(cr.width>=innerWidth*.5&&cr.height>=200)out.hints.canvas++}}catch(e){}
+out.hints.accordion=q('details')+q('[class*=accordion] [aria-expanded],[class*=faq] [aria-expanded]');out.hints.hidenav=M.navHid?1:0;out.hints.grow=M.grow||0;
+try{for(var bk in M.anims){var an=M.anims[bk];if(/blur\(/.test(String(an.from||'')))out.hints.blur+=an.count||1}}catch(e){}
+try{(M.sc||[]).forEach(function(e){var k=e.__elS;if(k&&k.steps.length>=3&&/scale|rotate|blur/.test(k.st))out.hints.scrub++;else if(k&&k.steps.length>=3&&/translate/.test(k.st))out.hints.parallax++})}catch(e){}
+try{var pts=(M.pt||[]).filter(function(e){return (M.sc||[]).indexOf(e)<0}),cur=pts.filter(function(e){var cs=getComputedStyle(e),r=e.getBoundingClientRect();return cs.position==='fixed'&&cs.pointerEvents==='none'&&r.width<120&&r.height<120});out.hints.cursor=cur.length?1:0;pts=pts.filter(function(e){return cur.indexOf(e)<0});if(pts.length>=2)out.hints.pointer=pts.length}catch(e){}
+out.hints.lottie=q('lottie-player,dotlottie-player,[data-animation-type=lottie],[data-lottie],[data-src$=".json"],[data-src$=".lottie"]');
+try{var lc=document.querySelectorAll('span,div'),per=new Map();for(var li=0;li<lc.length&&li<8000;li++){var le=lc[li],lt=le.textContent;if(le.children.length===0&&lt&&lt.trim().length===1&&le.parentElement){var pe=le.parentElement.parentElement||le.parentElement;per.set(pe,(per.get(pe)||0)+1)}}per.forEach(function(n){if(n>=8)out.hints.letters+=n})}catch(e){}
+try{var sp=new Map(),sa=document.querySelectorAll('body *');for(var si=0;si<sa.length&&si<6000;si++){if(getComputedStyle(sa[si]).position==='sticky'&&sa[si].parentElement){var pp2=sa[si].parentElement;sp.set(pp2,(sp.get(pp2)||0)+1)}}sp.forEach(function(n){if(n>=3)out.hints.stack++})}catch(e){}
 for(var a2=0;a2<M.order.length;a2++)out.anims.push(M.anims[M.order[a2]]);
 return out}catch(err){return phase==='final'?null:0}})(${JSON.stringify(phase)})`;
 }
@@ -143,7 +171,7 @@ export function mergeCaptured(a: CapturedMotion | null | undefined, b: CapturedM
 
 /* ---------------- the theme ---------------- */
 
-export type MotionKind = "reveal" | "stagger" | "parallax" | "marquee" | "counter" | "typing" | "scramble" | "hover" | "loop" | "pin" | "split-text" | "other";
+export type MotionKind = "reveal" | "stagger" | "parallax" | "marquee" | "counter" | "typing" | "scramble" | "hover" | "loop" | "pin" | "split-text" | "edges" | "hide-nav" | "video-bg" | "grow" | "canvas-bg" | "accordion" | "blur-in" | "scrub" | "pointer" | "letters" | "stack" | "lottie" | "cursor" | "other";
 export type MotionTrigger = "load" | "scroll" | "hover" | "loop";
 export type MotionEffect = { id: string; kind: MotionKind; trigger: MotionTrigger; duration: number; delay: number; easing: string; distance?: number; selectorHint?: string; observed: string };
 export type MotionTheme = {
@@ -215,6 +243,10 @@ const KIND_DEFAULTS: Record<MotionKind, { trigger: MotionTrigger; duration: numb
   parallax: { trigger: "scroll", duration: 0, easing: "linear" }, marquee: { trigger: "loop", duration: 30000, easing: "linear" }, counter: { trigger: "scroll", duration: 1200 },
   typing: { trigger: "scroll", duration: 1500, easing: "linear" }, scramble: { trigger: "hover", duration: 550, easing: "linear" }, hover: { trigger: "hover", duration: 200 },
   loop: { trigger: "loop", duration: 6000, easing: "ease-in-out" }, pin: { trigger: "scroll", duration: 0, easing: "linear" }, other: { trigger: "load", duration: 400 },
+  edges: { trigger: "loop", duration: 0, easing: "linear" }, "hide-nav": { trigger: "scroll", duration: 400 }, "video-bg": { trigger: "loop", duration: 0, easing: "linear" },
+  grow: { trigger: "scroll", duration: 0, easing: "linear" }, "canvas-bg": { trigger: "loop", duration: 0, easing: "linear" }, accordion: { trigger: "hover", duration: 350 },
+  "blur-in": { trigger: "scroll", duration: 800 }, scrub: { trigger: "scroll", duration: 0, easing: "linear" }, pointer: { trigger: "hover", duration: 0, easing: "linear" },
+  letters: { trigger: "scroll", duration: 900 }, stack: { trigger: "scroll", duration: 0, easing: "linear" }, lottie: { trigger: "loop", duration: 0, easing: "linear" }, cursor: { trigger: "hover", duration: 0, easing: "linear" },
 };
 
 const SPLIT_RE = /\b(word|words|char|chars|letter|letters|split|line-inner|split-line)\b|^span\.(w|c|l)\b/i;
@@ -296,7 +328,12 @@ function classify(c: CapturedMotion): Raw[] {
     else push({ kind: "hover", trigger: "hover", duration: KIND_DEFAULTS.hover.duration, delay: 0, easing: DEFAULT_EASINGS.standard, weight: changes.length, measured: false, observed: `under the pointer: ${changes.join("; ")} (timing not observed)` });
   }
   // hooks marked in the HTML whose timing was not seen
-  const HINT_KIND: [keyof CapturedHints, MotionKind, string][] = [["reveal", "reveal", "scroll-reveal"], ["split", "split-text", "split text"], ["marquee", "marquee", "marquee"], ["counter", "counter", "counter"], ["typing", "typing", "typing"], ["scramble", "scramble", "scramble"], ["parallax", "parallax", "parallax"]];
+  const HINT_KIND: [keyof CapturedHints, MotionKind, string][] = [["reveal", "reveal", "scroll-reveal"], ["split", "split-text", "split text"], ["marquee", "marquee", "marquee"], ["counter", "counter", "counter"], ["typing", "typing", "typing"], ["scramble", "scramble", "scramble"], ["parallax", "parallax", "parallax"],
+    ["edges", "edges", "a soft fade at the ends of a scrolling strip (gradient mask)"], ["hidenav", "hide-nav", "a menu that slides away while scrolling down"], ["video", "video-bg", "a muted looping background video"],
+    ["grow", "grow", "a big picture that grows (clip or size) with the scroll"], ["canvas", "canvas-bg", "a moving drawn or shader background (canvas)"], ["accordion", "accordion", "questions that open and close"],
+    ["blur", "blur-in", "entrances that come into focus (blur to sharp)"], ["scrub", "scrub", "elements whose size, turn or blur follows the scroll"], ["pointer", "pointer", "layers that drift with the mouse"],
+    ["letters", "letters", "headings that come in letter by letter"], ["stack", "stack", "cards that pile up while scrolling (sticky stack)"],
+    ["lottie", "lottie", "Lottie animations (After Effects exports)"], ["cursor", "cursor", "a custom cursor that follows the mouse"]];
   for (const [h, kind, label] of HINT_KIND) {
     const n = c.hints?.[h] ?? 0; if (!n || out.some((r) => r.kind === kind || (kind === "reveal" && r.kind === "stagger"))) continue;
     const d = KIND_DEFAULTS[kind];
@@ -328,8 +365,11 @@ function pickEasings(raws: Raw[]): MotionTheme["easings"] | null {
 
 /** Which kind of effect a client's words name ("staggered cards", "word-by-word heading", "hover lift", ...); "other" when none fits. */
 export function kindOfWords(s: string): MotionKind {
-  const RULES: [RegExp, MotionKind][] = [[/stagger|one after another|cascade/i, "stagger"], [/word|letter|split|text reveal|char/i, "split-text"], [/scramble/i, "scramble"], [/typing|typewriter/i, "typing"],
+  const RULES: [RegExp, MotionKind][] = [[/stagger|one after another|cascade/i, "stagger"], [/letter by letter|per letter|each letter/i, "letters"], [/word|letter|split|text reveal|char/i, "split-text"], [/scramble/i, "scramble"], [/typing|typewriter/i, "typing"],
     [/parallax/i, "parallax"], [/marquee|ticker|scrolling strip|logo strip/i, "marquee"], [/count/i, "counter"], [/sticky|stepper|steps|pin/i, "pin"], [/hover|lift|tilt/i, "hover"],
+    [/fade(d|s)? (the )?(edge|end|side)s?|edge fade|soft edges?/i, "edges"], [/hid(e|es|ing) (the )?(menu|nav|header)|(menu|nav|header) (that )?hides/i, "hide-nav"], [/video (background|hero|banner)|background video/i, "video-bg"],
+    [/grow|expand(s|ing)? (picture|image|photo)|zoom(s|ing)? out on scroll/i, "grow"], [/shader|wave|flowing lines|lines background|canvas/i, "canvas-bg"], [/faq|accordion|question/i, "accordion"], [/blur|focus/i, "blur-in"], [/letter by letter|per letter|each letter|character/i, "letters"],
+    [/lottie|after effects/i, "lottie"], [/custom cursor|cursor (dot|follower)|follows the cursor/i, "cursor"], [/stack(ed|ing)? cards|cards? (that )?(pile|stack)/i, "stack"], [/follow(s|ing)? the (mouse|cursor|pointer)|mouse (parallax|move)/i, "pointer"], [/scroll(-| )?(linked|scrub|driven)|scales? (up |down )?(on|with) scroll|rotates? (on|with) scroll/i, "scrub"],
     [/float|bob|pulse|spin|orbit|loop/i, "loop"], [/fade|reveal|rise|entrance|slide/i, "reveal"]];
   return RULES.find(([re]) => re.test(s))?.[1] ?? "other";
 }
@@ -420,11 +460,25 @@ const KIT_FOR: Partial<Record<MotionKind, { id: string; how: string }>> = {
   parallax: { id: "parallax", how: 'data-parallax="0.15" on the picture wrapper' }, marquee: { id: "marquee", how: "data-marquee with a .marquee-track" },
   counter: { id: "counters", how: "data-count on the number" }, typing: { id: "typing", how: "data-typing chat" }, scramble: { id: "scramble", how: "data-scramble on short labels" },
   pin: { id: "stepper", how: "data-stepper (a sticky list beside scrolling panels), or position: sticky" },
+  hover: { id: "hover", how: 'data-hover="zoom lift arrow" on the card or link (keep only what the reference does: zoom = the picture grows a little, lift = the card rises, arrow = the button arrow slides)' },
+  edges: { id: "edges", how: "data-edges on the strip (with data-marquee), --edge: 10% for the fade width" }, "hide-nav": { id: "hidenav", how: "data-hide-nav on the sticky <header>" },
+  "video-bg": { id: "videobg", how: "data-video-bg on the section with a muted looping <video> (the client's own file, a poster picture first) and a data-video-toggle pause button" },
+  grow: { id: "grow", how: 'data-grow="30" on the picture box (it opens from a small window to full size while its section scrolls in)' }, "canvas-bg": { id: "lines", how: "data-lines on the hero or band (flowing lines drawn in 2D, never WebGL)" },
+  accordion: { id: "faq", how: "data-faq on the section holding the <details> questions" },
+  "blur-in": { id: "reveal", how: 'data-reveal="blur" (or "blur-rise" when it also rises) on the elements that come into focus' }, scrub: { id: "scrub", how: 'data-scrub="scale .85 1; rotate -4 0" (the properties and values the reference moves) on the picture or card' },
+  pointer: { id: "pointer", how: 'data-pointer on the section, data-depth="20" to "50" on the pictures and shapes that drift (negative for back layers)' }, letters: { id: "letters", how: 'data-letters="blur" or "rise" on one short plain-text heading' },
+  stack: { id: "stack", how: "data-stack on the box whose direct children are the cards" },
+  lottie: { id: "lottie", how: 'data-lottie="animations/name.json" with role="img" and an aria-label (the client\'s own file; add the "lottie" library from the catalogue), or a still picture when the client has no animation file' },
+  cursor: { id: "cursor", how: 'data-cursor on <body>, data-cursor-label="View" on work cards' }, loop: { id: "floatfx", how: 'data-float="bob|spin|pulse|sway" on the element that floats' },
 };
 const HOW_ELSE: Record<MotionKind, string> = {
   reveal: "", stagger: "", parallax: "", marquee: "", counter: "", typing: "", scramble: "", pin: "",
   "split-text": "each word of the heading in its own span.word, rising in turn (animation-delay steps)", hover: "a :hover rule with transition timed by the tokens",
   loop: "an @keyframes animation with animation-iteration-count: infinite", other: "CSS transitions or animations timed by the tokens",
+  edges: "mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent) on the strip", "hide-nav": "a sticky header that gets transform: translateY(-100%) while scrolling down",
+  "video-bg": "a muted looping <video> behind the hero with a pause button", grow: "a picture whose clip-path inset shrinks to 0 as its section scrolls in", "canvas-bg": "a 2D canvas drawing behind the hero (never WebGL)",
+  accordion: "<details> questions whose answer height is animated",
+  "blur-in": "elements that start blurred and transparent and come into focus", scrub: "styles computed from the scroll position", pointer: "layers moved by the pointer position", letters: "each letter in its own span, rising in turn", stack: "sticky cards in one column", lottie: "the client's Lottie file played by the lottie library", cursor: "a small fixed dot moved by the pointer",
 };
 
 /** The orders for the build: use the tokens and reproduce each effect. */
@@ -465,6 +519,19 @@ const FIND: Record<MotionKind, (h: string, c: string, j: string) => boolean> = {
   "split-text": (h, c, j) => /class="[^"]*\b(word|split|char)\b|data-split|data-splitting/.test(h) || /splitting|SplitType|SplitText/i.test(j) || /\.(word|char)\b[^{]*\{[^}]*animation/.test(c),
   hover: (_h, c) => /:hover/.test(c) && /transition/.test(c),
   loop: (h, c, j) => /data-orbit|data-flow/.test(h) || /animation\s*:[^;]*infinite|animation-iteration-count\s*:\s*infinite/.test(c) || /repeat\s*:\s*-1/.test(j),
+  edges: (h, c) => /data-edges/.test(h) || /mask-image\s*:[^;]*gradient/.test(c),
+  "hide-nav": (h, _c, j) => /data-hide-nav/.test(h) || /translateY\(\s*-100%/.test(j),
+  "video-bg": (h) => /data-video-bg/.test(h) || /<video[^>]*\bautoplay/.test(h),
+  grow: (h, c) => /data-grow/.test(h) || /clip-path\s*:\s*inset\([^)]*var\(/.test(c),
+  "canvas-bg": (h, _c, j) => /data-lines|data-waves|data-mesh|data-aurora/.test(h) || /getContext\(\s*['"]2d/.test(j),
+  accordion: (h, _c, j) => /data-faq/.test(h) || (/<details/.test(h) && /animate\(/.test(j)),
+  "blur-in": (h, c) => /data-reveal="blur|data-letters="blur/.test(h) || /filter\s*:\s*blur\(/.test(c),
+  scrub: (h, _c, j) => /data-scrub=/.test(h) || /scrub\s*:/.test(j),
+  pointer: (h, _c, j) => /data-pointer\b|data-tilt/.test(h) || /(pointermove|mousemove)/.test(j),
+  letters: (h, _c, j) => /data-letters/.test(h) || /SplitText|SplitType|splitting/i.test(j),
+  lottie: (h, _c, j) => /data-lottie=|lottie-player/.test(h) || /loadAnimation\(/.test(j),
+  cursor: (h, _c, j) => /data-cursor(?![\w-])/.test(h) || /pointermove|mousemove/.test(j),
+  stack: (h, c) => /data-stack\b/.test(h) || (c.match(/position\s*:\s*sticky/g) ?? []).length >= 2,
   other: () => true,
 };
 

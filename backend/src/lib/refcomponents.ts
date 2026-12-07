@@ -3,7 +3,7 @@
    ticker, words that fill as you scroll, floating 3D shapes. The result becomes plain instructions for the build ("this reference has X: use the kit's data-Y"), so a
    site built from a reference gets the same component, not a fresh guess. Only structure is reported: never the reference's words, files or pictures. */
 
-export type SeenComponent = { id: "dust" | "bigtitle" | "accordion" | "marquee" | "scrollwords" | "poly" | "layerstack" | "isocube" | "pixels"; why: string; mode?: string };
+export type SeenComponent = { id: "dust" | "lines" | "bigtitle" | "accordion" | "marquee" | "scrollwords" | "poly" | "layerstack" | "isocube" | "pixels"; why: string; mode?: string };
 
 export const COMPONENT_PROBE = String.raw`(function(){var out=[];try{
 var vw=innerWidth,vh=innerHeight;
@@ -12,8 +12,11 @@ function lum(c){var m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c||'');return m?(+m[
 /* dust: a canvas that fills a large part of a screen, or a looping animation on many small round elements */
 /* a large canvas is either a field of particles behind the content (dust) or one drawn object that only uses part of it (a 3D cube or shape beside the hero text): the
    pixels decide. The canvas is shrunk to 96x54 and the cells with paint are counted: paint spread over most of the canvas is dust, paint gathered in one part is an object. */
-function paint(c){try{var t=document.createElement('canvas');t.width=96;t.height=54;var x=t.getContext('2d');x.drawImage(c,0,0,96,54);var px=x.getImageData(0,0,96,54).data,n=0,x0=96,x1=-1,y0=54,y1=-1;for(var yy=0;yy<54;yy++)for(var xx=0;xx<96;xx++){var o=(yy*96+xx)*4;if(px[o+3]>12){n++;if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy}}if(n<6)return null;return {n:n,area:(x1-x0+1)*(y1-y0+1)/(96*54),cx:(x0+x1+1)/2/96}}catch(e){return null}}
-var cv=document.querySelectorAll('canvas'),big=0,full=0,obj=null;for(var i=0;i<cv.length;i++){var r=R(cv[i]);if(r.width>vw*.5&&r.height>vh*.4){var pp=paint(cv[i]);if(pp&&pp.area<.55){if(!obj&&r.top+scrollY<vh)obj={side:pp.cx<.4?'left':pp.cx>.6?'right':'centre'};continue}big++;if(r.height>vh*.9)full++}}
+function paint(c){try{var t=document.createElement('canvas');t.width=96;t.height=54;var x=t.getContext('2d');x.drawImage(c,0,0,96,54);var px=x.getImageData(0,0,96,54).data,n=0,x0=96,x1=-1,y0=54,y1=-1;for(var yy=0;yy<54;yy++)for(var xx=0;xx<96;xx++){var o=(yy*96+xx)*4;if(px[o+3]>12){n++;if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy}}if(n<6)return null;return {n:n,area:(x1-x0+1)*(y1-y0+1)/(96*54),cx:(x0+x1+1)/2/96,lines:runs(c)}}catch(e){return null}}
+/* thin flowing lines: on a finer grid, painted cells run long sideways and short upright (particles and discs run about as long as they are tall) */
+function runs(c){try{var W,H,p,k2=c.width&&c.height&&c.width*c.height<=6e6?c.getContext('2d'):null;if(k2){W=c.width;H=c.height;p=k2.getImageData(0,0,W,H).data}else{W=240;H=135;var t=document.createElement('canvas');t.width=W;t.height=H;var x=t.getContext('2d');x.drawImage(c,0,0,W,H);p=x.getImageData(0,0,W,H).data}var on=0,hr=0,vr=0;function L(i){return p[i*4+3]>3}for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++){var i=yy*W+xx;if(!L(i))continue;on++;if(xx===0||!L(i-1))hr++;if(yy===0||!L(i-W))vr++}if(on<W*H*.003)return false;var ah=on/hr,av=on/vr;return ah>=4&&ah>=av*2.5}catch(e){return false}}
+var cv=document.querySelectorAll('canvas'),big=0,full=0,obj=null,lin=0;for(var i=0;i<cv.length;i++){var r=R(cv[i]);if(r.width>vw*.5&&r.height>vh*.4){var pp=paint(cv[i]);if(pp&&pp.lines){lin++;continue}if(pp&&pp.area<.55){if(!obj&&r.top+scrollY<vh)obj={side:pp.cx<.4?'left':pp.cx>.6?'right':'centre'};continue}big++;if(r.height>vh*.9)full++}}
+if(lin)out.push({id:'lines',why:'a large canvas that draws thin flowing lines behind the content'});
 if(big)out.push({id:'dust',why:big+' large canvas(es) fill a section',mode:full?'wave':'bokeh'});
 if(obj)out.push({id:'isocube',why:'an animated drawn object on the '+obj.side+' of the hero, painted on a canvas (it uses only part of the canvas, so it is an object, not a particle field)',mode:obj.side});
 /* bigtitle: very large text, not the page headline, in a muted colour */
@@ -43,6 +46,7 @@ if(pxg)out.push({id:'pixels',why:pxg+' picture(s) that appear square by square (
 }catch(err){}return out})()`;
 
 const HOW: Record<SeenComponent["id"], (c: SeenComponent) => string> = {
+  lines: () => `use the kit's data-lines on the hero (thin wavy lines flowing slowly behind the content), not data-dust`,
   dust: (c) => `use the kit's data-dust="${c.mode ?? "bokeh"}" on the ${c.mode === "wave" ? "full-screen statement section" : "hero"} (dark field, content above it)`,
   bigtitle: () => `put <p class="t-big" data-bigtitle aria-hidden="true">Section name</p> (huge, muted, about 9vw) above the real heading of each major section, with a small numbered row (001, 002) under it`,
   accordion: () => `use the kit's data-accordion with data-acc-item tiles for the services (one open in the accent colour, a feature panel on the right)`,
@@ -60,4 +64,19 @@ export function componentLines(found: SeenComponent[] | null | undefined): strin
   const seen = new Set<string>(); const out = ["COMPONENTS SEEN ON THE REFERENCE (build them with the kit's ready components, same style, not a fresh invention):"];
   for (const c of found) { if (!c || !HOW[c.id] || seen.has(c.id)) continue; seen.add(c.id); out.push(`- ${c.id}: the reference has ${String(c.why).slice(0, 120)}; ${HOW[c.id](c)}.`); }
   return out.length > 1 ? out : [];
+}
+
+/** What a large canvas draws, read from a picture of it (a WebGL canvas cannot be read back from the page): grey pixels, one byte each.
+ *  The light is judged against the picture's own spread (lines are often faint). Thin flowing lines leave long level runs of light and short upright ones; particles and soft discs leave runs about as long as they are tall. Null when nothing is drawn. */
+export function canvasLook(px: Uint8Array | Buffer, w: number, h: number): "lines" | "dust" | null {
+  if (!w || !h || px.length < w * h) return null;
+  const sorted = Array.from(px.subarray(0, w * h)).sort((a, b) => a - b); const bg = sorted[sorted.length >> 1];
+  const spread = Math.max(sorted[Math.floor(sorted.length * 0.99)] - bg, bg - sorted[Math.floor(sorted.length * 0.01)]);
+  if (spread < 8) return null;
+  const th = Math.max(5, spread * 0.35), lit = (i: number) => Math.abs(px[i] - bg) > th;
+  let on = 0, hr = 0, vr = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!lit(i)) continue; on++; if (x === 0 || !lit(i - 1)) hr++; if (y === 0 || !lit(i - w)) vr++; }
+  if (on < w * h * 0.003) return null;
+  const avgH = on / hr, avgV = on / vr;
+  return avgH >= 4 && avgH >= avgV * 2.5 ? "lines" : "dust";
 }

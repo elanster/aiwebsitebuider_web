@@ -223,12 +223,20 @@ const PAGE_ASK: Partial<Record<SlotKind, string>> = {
   welcome: "How would you introduce yourself on this page?", contact: "Which phone, email and address should this page show?",
 };
 
+/** Framer and Webflow menus print each label twice for their rolling hover ("Our ServicesOur Services"): keep one copy. */
+export function undoubled(t: string): string {
+  if (t.length < 4) return t;
+  const h = t.length / 2;
+  if (Number.isInteger(h) && t.slice(0, h) === t.slice(h)) return t.slice(0, h).trim();
+  const m = /^(.+?)\s+\1$/.exec(t); return m ? m[1] : t;
+}
+
 /** The reference's pages against the pages the client chose and the content they have. */
 export function pageCheck(menu: RefMenuItem[], chosen: string[], c: ClientContent): PageSlot[] {
   const have = new Set<PageKind>(chosen.map((p) => classifyPageName(p)).filter((k) => k !== "other"));
   let weekly = [...c.weekly]; const done = new Set<string>();
   const seen = new Set<string>();
-  const clean = menu.map((m) => ({ ...m, name: m.name.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "").replace(/\s+/g, " ").trim() }))
+  const clean = menu.map((m) => ({ ...m, name: undoubled(m.name.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "").replace(/\s+/g, " ").trim()) }))
     .filter((m) => { const k = m.name.toLowerCase(); if (!m.name || seen.has(k)) return false; seen.add(k); return true; });
   return clean.map((m): PageSlot => {
     const kind = classifyPageName(m.name, m.href); const base = { name: m.name, href: m.href, kind };
