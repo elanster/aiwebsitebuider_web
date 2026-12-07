@@ -56,7 +56,7 @@ export default function InboxPage({ params }: { params: Promise<{ id: string }> 
     {data && <div className="card" style={{ marginBottom: 14, display: "grid", gap: 8 }}>
       <label htmlFor="alert-email" style={{ fontWeight: 600 }}>Email me when a new message arrives</label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input id="alert-email" type="email" value={alert} onChange={(e) => setAlert(e.target.value)} placeholder={data.alertTo || "you@yourbusiness.com"} autoComplete="email" style={{ flex: "1 1 240px" }} aria-describedby="alert-help" />
+        <input id="alert-email" type="email" value={alert} onChange={(e) => setAlert(e.target.value)} placeholder="you@yourbusiness.com" autoComplete="email" style={{ flex: "1 1 240px" }} aria-describedby="alert-help" />
         <button className="btn dark" onClick={saveAlert} disabled={saving || alert.trim() === data.notifyEmail}>{saving ? "Saving…" : "Save"}</button>
       </div>
       <small id="alert-help" style={{ opacity: .75 }}>{data.emailReady
