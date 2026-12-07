@@ -57,7 +57,9 @@ export const PUT = admin<Ctx>(async (req, c, user) => {
       const r = setElementAttr(files, d.page, d.path, d.tags, "href", url); return r.ok ? done(r.files, "Changed a link") : fail(r.error, 422);
     }
     case "video": {
-      const src = embedSrc(d.url); if (!src) return fail("Paste an address from YouTube, Vimeo, Instagram (Reels), TikTok, Spotify, SoundCloud or Apple Music / Podcasts.", 422);
+      const src = embedSrc(d.url);
+      if (!src && /youtube\.com\/@/i.test(d.url)) return fail("YouTube @name addresses cannot be read directly. Open the channel, copy a playlist link (…/playlist?list=…), or use the channel address that starts with youtube.com/channel/UC…", 422);
+      if (!src) return fail("Paste an address from YouTube (a video, playlist or channel/UC… link), Vimeo, Instagram (Reels), TikTok, Spotify, SoundCloud or Apple Music / Podcasts.", 422);
       const r = setElementAttr(files, d.page, d.path, d.tags, "src", src); return r.ok ? done(r.files, "Changed a video") : fail(r.error, 422);
     }
     case "svgcolor": { const r = recolorSvg(files, d.page, d.index, d.color); return r.ok ? done(r.files, "Recoloured an icon", true) : fail(r.error, 422); }

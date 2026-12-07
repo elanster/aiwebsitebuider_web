@@ -9,7 +9,7 @@ import { forPublish } from "@/lib/pagemanager";
 import { forcedNote, publishProblems } from "@/lib/publishcheck";
 import { withSeoFiles } from "@/lib/sitemapgen";
 import { loadDraft } from "@/lib/draftcache";
-import { formEndpoint, wireForms } from "@/lib/forminbox";
+import { formEndpoint, unreachableEndpoint, wireForms } from "@/lib/forminbox";
 
 export const maxDuration = 60;
 const body = z.object({ slug: z.string().max(60).optional(), domain: z.string().max(200).default(""), gitRepo: z.string().trim().max(201), gitBranch: z.string().trim().max(100).default("main"), force: z.boolean().default(false) });
@@ -30,9 +30,11 @@ export const POST = admin<{ params: Promise<{ id: string }> }>(async (req, c, us
   if (domain) { const [same] = await db.select().from(schema.websites).where(and(eq(schema.websites.domain, domain), isNull(schema.websites.deletedAt)));
     if (same) return fail(`This address is already connected as “${same.name}”.`, 409); }
   const pub = forPublish(draft.files, draft.source);
-  const live = wireForms(pub.files, formEndpoint(draft.id, new URL(req.url).origin)).files;   // message forms post to the CMS inbox   // pages kept as drafts stay off the website
+  const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
+  const wiring = wireForms(pub.files, endpoint); const live = wiring.files;   // message forms post to the CMS inbox; pages kept as drafts stay off the website
   // the gate: a fill-in line, the reference's contact details, a broken link or a [placeholder] does not go live unless the person says so
   const problems = publishProblems(live, draft.source, pub.brokenLinks);
+  if (wiring.wired && unreachableEndpoint(endpoint)) problems.push({ id: "form-address", message: "The website's contact forms would send messages to a local address that visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish." });
   if (problems.length && !d.force) return fail("This website is not ready to publish yet. Fix these first, or publish anyway.", 422, { problems });
   const head = await getHead(repo, branch);
   if ((await listTree(repo, head.tree)).some((f) => !/^(readme(\.md)?|license(\.md|\.txt)?|\.gitignore)$/i.test(f.path))) return fail("This repository already has files. Create a new, empty repository for the new website.", 409);

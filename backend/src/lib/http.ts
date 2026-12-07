@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { getUser, type SessionUser } from "./auth";
+import { GitError, gitProblem } from "./github";
 
 export const json = (data: unknown, status = 200) => NextResponse.json(data, { status });
 export const fail = (message: string, status = 400, extra?: object) =>
@@ -27,6 +28,7 @@ export function admin<C = unknown>(h: Handler<C>, opts?: { superOnly?: boolean }
       if (e instanceof Error && /prerender|dynamic server usage|HANGING_PROMISE/i.test(e.message + (e as { digest?: string }).digest)) throw e;
       if (e instanceof ZodError) return fail("Invalid data", 422, { details: e.flatten().fieldErrors });
       console.error(e);
+      if (e instanceof GitError) { const g = gitProblem(e); return fail(g.message, g.status); }
       return fail("Server error", 500);
     }
   };

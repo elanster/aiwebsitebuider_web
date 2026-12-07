@@ -5,14 +5,32 @@ import type { DraftFile } from "@/db/schema";
    (/api/v1/forms/<key>), which keeps each message in `form_submissions` for the owner to read in the draft's Inbox.
    The key is the draft id signed with the server secret, so nobody can post into another site's inbox by guessing ids. */
 
-const secret = () => process.env.SESSION_SECRET || "dev-secret-change-me";
-const sig = (id: string) => createHmac("sha256", secret()).update(`form:${id}`).digest("base64url").slice(0, 16);
+/* Which secrets sign form keys. FORM_SIGNING_SECRET (optional) signs new keys, so the sign-in secret can be changed later without
+   breaking forms already on live websites; keys signed with SESSION_SECRET keep working. Without any secret, a fixed
+   development value is used on a developer's computer only: in production the form refuses instead of using a guessable key. */
+export function formSecrets(env: Record<string, string | undefined> = process.env): string[] {
+  const list = [env.FORM_SIGNING_SECRET, env.SESSION_SECRET].filter((s): s is string => !!s && s.length >= 16);
+  if (list.length) return list;
+  if (env.NODE_ENV === "production") throw new Error("SESSION_SECRET (or FORM_SIGNING_SECRET) must be set");
+  return ["dev-secret-change-me"];
+}
+const sig = (id: string, secret: string) => createHmac("sha256", secret).update(`form:${id}`).digest("base64url").slice(0, 16);
 
-export function formKey(draftId: string): string { return `${draftId}.${sig(draftId)}`; }
+export function formKey(draftId: string): string { return `${draftId}.${sig(draftId, formSecrets()[0])}`; }
 export function readFormKey(key: string): string | null {
   const m = /^([A-Za-z0-9_-]{6,64})\.([A-Za-z0-9_-]{16})$/.exec(key); if (!m) return null;
-  const a = Buffer.from(m[2]), b = Buffer.from(sig(m[1]));
-  return a.length === b.length && timingSafeEqual(a, b) ? m[1] : null;
+  const a = Buffer.from(m[2]);
+  return formSecrets().some((s) => { const b = Buffer.from(sig(m[1], s)); return a.length === b.length && timingSafeEqual(a, b); }) ? m[1] : null;
+}
+
+/** Would visitors of a live website be unable to reach this form address? True for a computer-local or private-network
+    address (localhost, 127.x, 10.x, 192.168.x, 172.16-31.x, *.local, plain http). The publish check reports it. */
+export function unreachableEndpoint(endpoint: string): boolean {
+  let u: URL; try { u = new URL(endpoint); } catch { return true; }
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (u.protocol !== "https:") return true;
+  return h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "::1" || h === "0.0.0.0"
+    || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || !h.includes(".");
 }
 
 /** The address forms post to. CMS_PUBLIC_URL wins (the CMS's public address); else the address this request came in on. */
@@ -42,13 +60,30 @@ export function inboxForm(openTag: string, endpoint: string): boolean {
   return method === "post" || action === "" || action === "#";
 }
 
+/** The note an "email app" form shows under its button. Once the form posts to the inbox it is no longer true, so it is replaced. */
+export const MAILTO_NOTE = "Sending opens your email app with the message ready to send to us.";
+const INBOX_NOTE = "We will get back to you soon.";
+
+/** Does the form have anything a visitor fills in? A form holding only a button (a "Cart" button, a sort toggle) is not a message form. */
+export function hasFillableField(formBody: string): boolean {
+  if (/<(textarea|select)\b/i.test(formBody)) return true;
+  for (const m of formBody.matchAll(/<input\b[^>]*>/gi)) {
+    const type = (attr(m[0], "type") ?? "text").toLowerCase();
+    if (!["submit", "button", "hidden", "reset", "image"].includes(type)) return true;
+  }
+  return false;
+}
+
 /** Points the site's message forms at the CMS inbox. The email the form used to open is kept as data-mailto, for the owner to see. */
 export function wireForms(files: DraftFile[], endpoint: string): { files: DraftFile[]; wired: number } {
   let wired = 0;
   const out = files.map((f) => {
     if (f.b64 || !/\.html?$/i.test(f.path) || !/<form\b/i.test(f.content)) return f;
-    const content = f.content.replace(/<form\b[^>]*>/gi, (open) => {
+    const before = wired;
+    let content = f.content.replace(/<form\b[^>]*>/gi, (open, at: number) => {
       if (!inboxForm(open, endpoint)) return open;
+      const close = f.content.indexOf("</form>", at);
+      if (!hasFillableField(f.content.slice(at + open.length, close < 0 ? undefined : close))) return open;
       const was = (attr(open, "action") ?? "").trim();
       let tag = setAttr(setAttr(open, "action", endpoint), "method", "post");
       tag = dropAttr(tag, "enctype");
@@ -56,6 +91,7 @@ export function wireForms(files: DraftFile[], endpoint: string): { files: DraftF
       wired++;
       return tag + HONEYPOT;
     });
+    if (wired > before) content = content.split(MAILTO_NOTE).join(INBOX_NOTE);
     return content === f.content ? f : { ...f, content };
   });
   return { files: out, wired };

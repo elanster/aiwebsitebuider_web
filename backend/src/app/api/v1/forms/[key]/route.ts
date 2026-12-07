@@ -3,6 +3,11 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { cleanFields, readFormKey } from "@/lib/forminbox";
 import { hit, ipOf } from "@/lib/ratelimit";
+import { after } from "next/server";
+import { emailReady, formMessageEmail, sendEmail } from "@/lib/email";
+import { alertAddress, inboxDraft } from "@/lib/inboxaccess";
+
+export const maxDuration = 30;   // room for the alert email after the answer is sent
 
 /* Public: a visitor's message from a website built in the CMS. Kept in the draft's form inbox (form_submissions).
    A normal form post gets a short thank-you page with a link back; a fetch() with Accept: application/json gets JSON. */
@@ -37,9 +42,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
   const { fields, spam } = cleanFields(entries);
   if (spam) return reply(req, true, "Your message was sent.", 200);   // a bot filled the hidden field: answer as if sent, keep nothing
   if (!Object.values(fields).some((v) => v.trim())) return reply(req, false, "The form was empty.", 422);
-  const [draft] = await db.select({ id: schema.siteDrafts.id }).from(schema.siteDrafts).where(eq(schema.siteDrafts.id, draftId));
+  const [draft] = await db.select({ id: schema.siteDrafts.id, deletedAt: schema.siteDrafts.deletedAt }).from(schema.siteDrafts).where(eq(schema.siteDrafts.id, draftId));
   if (!draft) return reply(req, false, "This form is not connected to an inbox.", 404);
+  // a deleted site's inbox can no longer be opened, so say so instead of keeping messages nobody will read
+  if (draft.deletedAt) return reply(req, false, "This form is no longer taking messages. Please contact the business another way.", 410);
   let page = ""; try { const r = req.headers.get("referer"); if (r) page = new URL(r).pathname.slice(0, 200); } catch { /* no page */ }
-  await db.insert(schema.formSubmissions).values({ draftId, page, fields });
+  const [saved] = await db.insert(schema.formSubmissions).values({ draftId, page, fields }).returning({ id: schema.formSubmissions.id });
+  // tell the owner by email after answering the visitor (a slow or failing email service never delays or loses the message: it is already saved)
+  after(async () => {
+    try {
+      const d = await inboxDraft(draftId); const to = d ? alertAddress(d) : "";
+      if (!d || !to || !emailReady()) return;
+      const r = await sendEmail({ to, ...formMessageEmail(d.name, page, fields) });
+      if (!r.sent) console.error("form alert email not sent", saved?.id, r.reason);
+    } catch (e) { console.error("form alert email failed", e); }
+  });
   return reply(req, true, "Your message was sent. We will get back to you soon.", 200);
 }

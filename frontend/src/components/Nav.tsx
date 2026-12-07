@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, CheckCircle2, MessageSquareWarning, ShieldCheck, UserPlus, ChevronDown, Check, FileText, Globe, LayoutDashboard, LogOut, Moon, Plus, Search, Sun, Users, UserCog, History, Tags, LayoutTemplate, Sparkles, FolderOpen } from "lucide-react";
+import { Bell, CheckCircle2, MessageSquareWarning, ShieldCheck, UserPlus, ChevronDown, Check, FileText, Globe, LayoutDashboard, LogOut, Moon, Plus, Search, Sun, Users, UserCog, History, Tags, LayoutTemplate, Sparkles, FolderOpen, Inbox } from "lucide-react";
 import { api } from "./ui";
 import { useSite } from "./site";
 import { CommandPalette } from "./CommandPalette";
@@ -21,9 +21,9 @@ function useOutside(ref: React.RefObject<HTMLElement | null>, close: () => void,
   }, [on]); // eslint-disable-line
 }
 
-const PAGE_NAMES: [string, string][] = [["/content", "Content"], ["/pages", "Website pages"], ["/blogs", "Article"], ["/websites", "Websites"], ["/templates", "Templates"], ["/ai", "Create with AI"], ["/inspiration", "Templates"], ["/drafts", "Drafts"], ["/users", "Users"],
+const PAGE_NAMES: [string, string][] = [["/content", "Content"], ["/pages", "Website pages"], ["/blogs", "Article"], ["/websites", "Websites"], ["/templates", "Templates"], ["/ai", "Create with AI"], ["/inspiration", "Templates"], ["/drafts", "Drafts"], ["/users", "Users"], ["/enquiries", "Enquiries"],
   ["/activity", "Activity log"], ["/categories", "Categories"], ["/account", "My account"]];
-const pageName = (p: string) => p === "/" ? "Dashboard" : (PAGE_NAMES.find(([k]) => p.startsWith(k))?.[1] ?? "Dashboard");
+const pageName = (p: string) => p === "/" ? "Dashboard" : /\/inbox(\/|$)/.test(p) ? "Enquiries" : (PAGE_NAMES.find(([k]) => p.startsWith(k))?.[1] ?? "Dashboard");
 
 type SiteRow = { id: string; name: string; domain?: string | null; active?: boolean };
 /* The light or dark choice lives in localStorage; reading it through a store (not setState in an effect) keeps the first render and the saved choice in step. */
@@ -64,10 +64,14 @@ export function Nav({ user }: { user: User }) {
   const items = [
     { href: "/", label: "Dashboard", icon: <LayoutDashboard size={16} />, key: "1" },
     { href: "/content", label: "Content", icon: <FileText size={16} />, key: "2" },
+    // website owners read the messages their visitors send; Editors do not (the messages hold visitors' personal details)
+    ...(isSuper || user.role === "WEBSITE_ADMIN" ? [{ href: "/enquiries", label: "Enquiries", icon: <Inbox size={16} />, key: "8" }] : []),
     ...(isSuper ? [{ href: "/websites", label: "Websites", icon: <Globe size={16} />, key: "3" }, { href: "/templates", label: "Templates", icon: <LayoutTemplate size={16} />, key: "5" }, { href: "/ai", label: "Create with AI", icon: <Sparkles size={16} />, key: "6" }, { href: "/drafts", label: "Drafts", icon: <FolderOpen size={16} />, key: "7" }, { href: "/users", label: "Users", icon: <Users size={16} />, key: "4" }] : []),
   ];
   // Content also covers the older Pages / Blogs screens.
-  const on = (h: string) => h === "/" ? path === "/" : h === "/content" ? ["/content", "/pages", "/blogs"].some((p) => path.startsWith(p)) : path.startsWith(h);
+  const inInbox = /\/inbox(\/|$)/.test(path);   // a website's messages belong to Enquiries, not Drafts
+  const on = (h: string) => h === "/" ? path === "/" : h === "/content" ? ["/content", "/pages", "/blogs"].some((p) => path.startsWith(p))
+    : h === "/enquiries" ? path.startsWith(h) || inInbox : h === "/drafts" ? path.startsWith(h) && !inInbox : path.startsWith(h);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCp((x) => !x); return; }

@@ -26,7 +26,7 @@ export default function Drafts() {
           </Link>
           <Link className="icon-btn" href={`/drafts/${r.id}/inbox`} aria-label={`Form messages for ${r.name}`} title="Form inbox" style={{ position: "absolute", right: 52, top: 10, background: "var(--card)", zIndex: 2 }}><Inbox size={15} /></Link>
           <button className="icon-btn danger-ic" aria-label={`Delete ${r.name}`} title="Delete draft" style={{ position: "absolute", right: 10, top: 10, background: "var(--card)", zIndex: 2 }}
-            onClick={async () => { if (!confirm(`Delete the draft “${r.name}”?`)) return; try { await api(`/api/v1/admin/drafts/${r.id}`, { method: "DELETE" }); toast("Draft deleted"); load(); } catch (e) { toast((e as Error).message, true); } }}><Trash2 size={15} /></button>
+            onClick={async () => { if (!confirm(r.websiteId ? `Delete the draft “${r.name}”? Its live website stays online, but its forms will stop taking messages and you will no longer be able to edit it here.` : `Delete the draft “${r.name}”?`)) return; try { await api(`/api/v1/admin/drafts/${r.id}`, { method: "DELETE" }); toast("Draft deleted"); load(); } catch (e) { toast((e as Error).message, true); } }}><Trash2 size={15} /></button>
         </div>))}</div>}
     {el}</>);
 }

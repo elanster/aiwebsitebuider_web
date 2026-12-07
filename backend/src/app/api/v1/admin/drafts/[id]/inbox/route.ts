@@ -1,33 +1,59 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { admin, fail, json } from "@/lib/http";
 import { formEndpoint } from "@/lib/forminbox";
+import { forgetDraft } from "@/lib/draftcache";
+import { emailReady, validEmail } from "@/lib/email";
+import { alertAddress, canOpenInbox, inboxDraft } from "@/lib/inboxaccess";
+import type { SessionUser } from "@/lib/auth";
 
 type Ctx = { params: Promise<{ id: string }> };
-const draftOf = async (id: string) => (await db.select({ id: schema.siteDrafts.id, name: schema.siteDrafts.name }).from(schema.siteDrafts).where(and(eq(schema.siteDrafts.id, id), isNull(schema.siteDrafts.deletedAt))))[0];
 
-/** The messages visitors sent through this website's forms, newest first, and the address its forms post to. */
-export const GET = admin<Ctx>(async (req, c) => {
-  const d = await draftOf((await c.params).id); if (!d) return fail("Not found", 404);
+/** The draft, when this person may read its messages (Super Admin, or a Website Admin of the website it was published as). */
+async function open(id: string, user: SessionUser) {
+  const d = await inboxDraft(id);
+  if (!d) return { err: fail("Not found", 404) };
+  if (!(await canOpenInbox(user, d))) return { err: fail("Only a Website Admin of this website can read its messages.", 403) };
+  return { d };
+}
+
+/** The messages visitors sent through this website's forms, newest first; the address its forms post to; where alerts go. */
+export const GET = admin<Ctx>(async (req, c, user) => {
+  const r = await open((await c.params).id, user); if (r.err) return r.err; const d = r.d;
   const items = await db.select().from(schema.formSubmissions).where(eq(schema.formSubmissions.draftId, d.id)).orderBy(desc(schema.formSubmissions.createdAt)).limit(500);
-  return json({ name: d.name, endpoint: formEndpoint(d.id, new URL(req.url).origin), unread: items.filter((i) => !i.readAt).length, items });
-}, { superOnly: true });
+  return json({
+    name: d.name, endpoint: formEndpoint(d.id, new URL(req.url).origin), unread: items.filter((i) => !i.readAt).length, items,
+    published: !!d.websiteId, notifyEmail: d.notifyEmail, alertTo: alertAddress(d), emailReady: emailReady(), canManageSite: user.role === "SUPER_ADMIN",
+  });
+});
 
 const patch = z.object({ ids: z.array(z.string().max(64)).min(1).max(500), read: z.boolean() });
 /** Mark messages read or unread. */
-export const PATCH = admin<Ctx>(async (req, c) => {
-  const d = await draftOf((await c.params).id); if (!d) return fail("Not found", 404);
+export const PATCH = admin<Ctx>(async (req, c, user) => {
+  const r = await open((await c.params).id, user); if (r.err) return r.err;
   const b = patch.parse(await req.json());
-  await db.update(schema.formSubmissions).set({ readAt: b.read ? new Date() : null }).where(and(eq(schema.formSubmissions.draftId, d.id), inArray(schema.formSubmissions.id, b.ids)));
+  await db.update(schema.formSubmissions).set({ readAt: b.read ? new Date() : null }).where(and(eq(schema.formSubmissions.draftId, r.d.id), inArray(schema.formSubmissions.id, b.ids)));
   return json({ ok: true });
-}, { superOnly: true });
+});
+
+const put = z.object({ notifyEmail: z.string().trim().max(254) });
+/** Where new-message emails go. Empty = the email given when the website was created. */
+export const PUT = admin<Ctx>(async (req, c, user) => {
+  const r = await open((await c.params).id, user); if (r.err) return r.err;
+  const b = put.parse(await req.json());
+  if (b.notifyEmail && !validEmail(b.notifyEmail)) return fail("That does not look like an email address.", 422);
+  // only this one setting changes; the rest of the draft's settings stay exactly as they are
+  await db.update(schema.siteDrafts).set({ source: sql`jsonb_set(coalesce(${schema.siteDrafts.source}, '{}'::jsonb), '{notifyEmail}', to_jsonb(${b.notifyEmail}::text))` }).where(eq(schema.siteDrafts.id, r.d.id));
+  forgetDraft(r.d.id);
+  return json({ ok: true, notifyEmail: b.notifyEmail, alertTo: alertAddress({ ...r.d, notifyEmail: b.notifyEmail }) });
+});
 
 const del = z.object({ ids: z.array(z.string().max(64)).min(1).max(500) });
 /** Delete messages (they cannot be brought back). */
-export const DELETE = admin<Ctx>(async (req, c) => {
-  const d = await draftOf((await c.params).id); if (!d) return fail("Not found", 404);
+export const DELETE = admin<Ctx>(async (req, c, user) => {
+  const r = await open((await c.params).id, user); if (r.err) return r.err;
   const b = del.parse(await req.json());
-  await db.delete(schema.formSubmissions).where(and(eq(schema.formSubmissions.draftId, d.id), inArray(schema.formSubmissions.id, b.ids)));
+  await db.delete(schema.formSubmissions).where(and(eq(schema.formSubmissions.draftId, r.d.id), inArray(schema.formSubmissions.id, b.ids)));
   return json({ ok: true });
-}, { superOnly: true });
+});

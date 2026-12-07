@@ -24,6 +24,9 @@ export const livePublished = () => or(
   and(eq(schema.blogs.status, "SCHEDULED"), lte(schema.blogs.scheduledAt, new Date())),
 )!;
 export const notDeleted = () => isNull(schema.blogs.deletedAt);
+/** The same rule as livePublished, for one article already loaded: is it on the website right now? */
+export const isLiveNow = (b: { status: string; scheduledAt: Date | null }, now = new Date()) =>
+  b.status === "PUBLISHED" || (b.status === "SCHEDULED" && !!b.scheduledAt && b.scheduledAt.getTime() <= now.getTime());
 
 /** Checks the API key and that it belongs to the website in the URL (id or short name). */
 export async function authorize(req: Request, websiteParam: string) {

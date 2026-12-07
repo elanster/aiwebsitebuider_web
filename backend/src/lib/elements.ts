@@ -6,6 +6,7 @@
 
 import { ICONS } from "./iconset";
 import { ICONS_MORE } from "./iconlib";
+import { MAILTO_NOTE } from "./forminbox";
 
 export type Field = { key: string; label: string; type: "text" | "url" | "urls" | "select" | "icon"; placeholder?: string; options?: string[]; default?: string };
 export type Rendered = { html: string; files: { path: string; content: string }[] } | { error: string };
@@ -154,7 +155,15 @@ const EMBED: Record<string, { name: string; example: string; to: (u: URL) => str
     let id = "";
     if (host(u, "youtu.be")) id = u.pathname.slice(1).split("/")[0];
     else if (host(u, "youtube.com", "youtube-nocookie.com")) id = u.searchParams.get("v") ?? u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/)?.[1] ?? "";
-    return /^[\w-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null; } },
+    if (/^[\w-]{11}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}`;
+    if (!host(u, "youtube.com", "youtube-nocookie.com")) return null;
+    // a playlist (sermons, episodes) plays in one player and shows new videos added to it without any change to the site
+    const list = u.searchParams.get("list") ?? "";
+    if (/^(PL|UU|FL|OL|LL)[\w-]{10,40}$/.test(list)) return `https://www.youtube-nocookie.com/embed/videoseries?list=${list}`;
+    // a channel address (/channel/UC…) becomes the channel's uploads list (UU…), so the newest uploads appear by themselves.
+    // @handle addresses are not accepted: turning a handle into a channel id needs the YouTube Data API.
+    const ch = u.pathname.match(/^\/channel\/UC([\w-]{22})(?:\/|$)/)?.[1];
+    return ch ? `https://www.youtube-nocookie.com/embed/videoseries?list=UU${ch}` : null; } },
   vimeo: { name: "Vimeo", example: "https://vimeo.com/123456789", h: 56.25, to: (u) => {
     if (!host(u, "vimeo.com")) return null; const id = u.pathname.match(/\/(?:video\/)?(\d{5,12})(?:\/|$)/)?.[1];
     return id ? `https://player.vimeo.com/video/${id}` : null; } },
@@ -474,7 +483,7 @@ function formTarget(p: Record<string, string>): { action: string; method: string
     return { action: esc(u.href), method: "post", extra, note: "Your message is sent securely and the team is notified by email." };
   }
   const to = (p.to ?? "").trim(); if (!EMAIL_RE.test(to)) return { error: "Type the email address that should receive the messages." };
-  return { action: `mailto:${esc(to)}?subject=${encodeURIComponent((p.title ?? "").trim() || "Website message")}`, method: "post", extra: ` `, note: "Sending opens your email app with the message ready to send to us." };
+  return { action: `mailto:${esc(to)}?subject=${encodeURIComponent((p.title ?? "").trim() || "Website message")}`, method: "post", extra: ` `, note: MAILTO_NOTE };
 }
 const ph = (label: string, style: string) => `<div role="img" aria-label="Placeholder ${label}" style="background:${surface};${style}"></div>`;
 const form = (layout: "minimal" | "split" | "card" | "inline" | "dark" | "twocol" | "imgleft" | "imgright" | "imgbg" | "imgtop" | "imground") => (p: Record<string, string>): Rendered => {

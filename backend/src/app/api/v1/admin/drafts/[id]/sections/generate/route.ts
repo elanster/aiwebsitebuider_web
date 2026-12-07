@@ -11,7 +11,7 @@ import { commitDraft } from "@/lib/drafthistory";
 import { apply as applyMotion } from "@/lib/motionedit";
 import { loadDraft } from "@/lib/draftcache";
 
-export const maxDuration = 60;
+export const maxDuration = 300;   // one AI answer can take up to 120 s, plus retries
 type Ctx = { params: Promise<{ id: string }> };
 const body = z.object({ file: z.string().min(1).max(200), want: z.string().trim().min(5).max(600), after: z.number().int().min(0).max(300).optional() });
 

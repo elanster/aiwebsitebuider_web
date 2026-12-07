@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { gitAfter } from "@/lib/gitpublish";
+import { isLiveNow } from "@/lib/public";
 import { saveVersion } from "@/lib/ratelimit";
 import { canEdit, canPublish, websiteRole } from "@/lib/auth";
 import { blogColumns, blogInput, checkBlogRefs, blogWithRelations, setBlogTags, uniqueBlogSlug } from "@/lib/blogs";
@@ -47,7 +48,7 @@ export const PUT = admin<Ctx>(async (req, { params }, user) => {
     await saveVersion("blog", b.id, b.websiteId, user.id, { title: b.title, excerpt: b.excerpt, content: b.content, seoTitle: b.seoTitle, metaDescription: b.metaDescription });
   await db.update(schema.blogs).set({ ...blogColumns(d), slug }).where(eq(schema.blogs.id, b.id));
   await setBlogTags(b.id, b.websiteId, d.tags);
-  const wasLive = b.status === "PUBLISHED";
+  const wasLive = isLiveNow(b);   // a scheduled article whose time has passed is live too
   await db.insert(schema.activityLogs).values({ userId: user.id, websiteId: b.websiteId, action: wasLive ? "BLOG_UPDATE_LIVE" : "BLOG_UPDATE", entity: "blog", entityId: b.id, summary: `${wasLive ? "Updated published article" : "Saved"} "${d.title}"` });
   if (wasLive) { await db.insert(schema.publishingHistory).values({ blogId: b.id, userId: user.id, action: "UPDATE" }); gitAfter(b.websiteId, `update article ${slug}`); }
   return json(await blogWithRelations(b.id));
@@ -60,6 +61,6 @@ export const DELETE = admin<Ctx>(async (_r, { params }, user) => {
   if (!canPublish(role ?? null) && b.status !== "DRAFT") return fail("Only a Website Admin can delete this", 403);
   await db.update(schema.blogs).set({ deletedAt: new Date(), status: "UNPUBLISHED" }).where(eq(schema.blogs.id, b.id)); // soft delete
   await db.insert(schema.activityLogs).values({ userId: user.id, websiteId: b.websiteId, action: "BLOG_DELETE", entity: "blog", entityId: b.id, summary: `Deleted "${b.title}"` });
-  if (b.status === "PUBLISHED") gitAfter(b.websiteId, `remove article ${b.slug}`);
+  if (isLiveNow(b)) gitAfter(b.websiteId, `remove article ${b.slug}`);
   return json({ ok: true });
 });

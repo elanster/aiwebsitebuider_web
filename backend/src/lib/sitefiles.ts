@@ -3,7 +3,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /* The page editor's preview shows the website's own files straight from GitHub (no script in the website).
    Its address carries a short-lived signed token, so the preview frame needs no sign-in cookie
    (the frame runs sandboxed, without access to the CMS's cookies). */
-const secret = () => process.env.SESSION_SECRET || "dev-secret-change-me";
+// In production a missing secret is an error, never a guessable default (anyone could make preview links).
+const secret = () => {
+  const s = process.env.SESSION_SECRET;
+  if (s) return s;
+  if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET must be set");
+  return "dev-secret-change-me";
+};
 const b64 = (b: Buffer) => b.toString("base64url");
 
 export function previewToken(websiteId: string, hours = 12) {

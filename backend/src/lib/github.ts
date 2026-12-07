@@ -10,6 +10,17 @@ export const validBranch = (b: string) => /^[A-Za-z0-9_./-]{1,100}$/.test(b) && 
 
 export class GitError extends Error { constructor(msg: string, public status = 0) { super(msg); } }
 
+/** What a GitHub failure means for the person publishing, in plain words, with what to do next. Never the raw GitHub reply. */
+export function gitProblem(e: GitError): { message: string; status: number } {
+  const m = e.message || "";
+  if (/GITHUB_TOKEN is not set/i.test(m)) return { message: "Publishing to GitHub is not set up on this CMS yet. Ask the person who manages the CMS to add a GitHub access token.", status: 503 };
+  if (e.status === 401) return { message: "GitHub did not accept the CMS's access token. It may have expired: ask the person who manages the CMS to renew it, then try again.", status: 502 };
+  if (e.status === 403) return { message: "GitHub refused to let the CMS write to this repository. Check that the access token is allowed to change it, then try again.", status: 502 };
+  if (e.status === 404) return { message: "The GitHub repository was not found. Check its name (owner/name) and that the CMS's access token can see it.", status: 404 };
+  if (e.status === 409 || e.status === 422 || /branch changed/i.test(m)) return { message: "The website's files changed on GitHub while publishing. Nothing was lost: please try again.", status: 409 };
+  return { message: "GitHub could not be reached just now. Nothing was changed: please try again in a minute.", status: 502 };
+}
+
 async function call(path: string, init: RequestInit & { raw?: boolean } = {}) {
   const token = process.env.GITHUB_TOKEN; if (!token) throw new GitError("GITHUB_TOKEN is not set on the server");
   let res: Response;

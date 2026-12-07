@@ -49,6 +49,14 @@ const isMap = (u: string) => { try { const x = new URL(u); return /(^|\.)(google
 const isWhatsApp = (u: string) => { try { return /(^|\.)(wa\.me|whatsapp\.com)$/i.test(new URL(u).hostname); } catch { return false; } };
 const emailOf = (h: string) => h.replace(/^mailto:/i, "").split("?")[0].trim().toLowerCase();
 const sameEmail = (a: string, b: string) => emailOf(a) === emailOf(b);
+/** A search box: role="search", a type="search" field, or a GET form whose only text field is a search term (q, s, search, query). */
+export function isSearchForm(formHtml: string): boolean {
+  const open = /^<form\b[^>]*>/i.exec(formHtml)?.[0] ?? "";
+  if (/\brole\s*=\s*["']?search/i.test(open) || /<input\b[^>]*\btype\s*=\s*["']?search/i.test(formHtml)) return true;
+  if (/\bmethod\s*=\s*["']?post/i.test(open)) return false;
+  const named = [...formHtml.matchAll(/<(?:input|textarea|select)\b[^>]*\bname\s*=\s*["']?([\w-]+)/gi)].map((m) => m[1].toLowerCase()).filter((n) => !n.startsWith("_"));
+  return named.length > 0 && named.every((n) => /^(q|s|search|query|keywords?|term)$/.test(n));
+}
 const samePhone = (a: string, b: string) => { const x = digits(a), y = digits(b); return !!x && !!y && (x === y || (x.length >= 7 && y.length >= 7 && x.slice(-7) === y.slice(-7))); };
 const sameUrl = (a: string, b: string) => canon(a) === canon(b);
 
@@ -135,6 +143,7 @@ export function bindContacts(files: DraftFile[], brief: ContactBrief): ContactRe
       if (insideDead(p)) return;
 
       if (n.name === "form") {
+        if (isSearchForm(p.tag)) return;   // a search box is not a contact form: leave it as it is
         if (mail) {
           const action = unesc((n.attribs.action ?? "").trim());
           if (!sameEmail(action, mail)) {

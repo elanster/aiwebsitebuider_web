@@ -291,9 +291,15 @@ export function gitAfter(websiteId: string, why: string) {
 
 /** Scheduled articles go live by time, without anyone pressing Publish. Websites on Git publishing get written again once
     an article's time has passed after their last Git write. Called often (every open CMS window checks the bell each minute); cheap when nothing is due. */
-export async function gitScheduledDue() {
+export async function gitScheduledDue(opts: { limit?: number; retryFailed?: boolean } = {}): Promise<number> {
+  const limit = Math.min(Math.max(opts.limit ?? 5, 1), 100);
+  // retryFailed (the timed tick only, not every open CMS window): a site whose last Git write FAILED is tried again
+  // 10 minutes later while it has a due article, because the failed attempt moved git_at past the article's time.
+  const retry = opts.retryFailed ? sql`OR (w.git_status = 'FAILED' AND w.git_at < now() - interval '10 minutes')` : sql``;
   const due = await db.execute(sql`SELECT DISTINCT w.id FROM websites w JOIN blogs b ON b.website_id = w.id
     WHERE w.git_repo <> '' AND w.deleted_at IS NULL AND w.git_status <> 'RUNNING' AND b.deleted_at IS NULL AND b.status = 'SCHEDULED'
-      AND b.scheduled_at <= now() AND (w.git_at IS NULL OR b.scheduled_at > w.git_at) LIMIT 5`);
-  for (const r of (due as unknown as { rows: { id: string }[] }).rows) gitAfter(r.id, "scheduled article is now live");
+      AND b.scheduled_at <= now() AND (w.git_at IS NULL OR b.scheduled_at > w.git_at ${retry}) LIMIT ${limit}`);
+  const rows = (due as unknown as { rows: { id: string }[] }).rows;
+  for (const r of rows) gitAfter(r.id, "scheduled article is now live");
+  return rows.length;
 }

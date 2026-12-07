@@ -11,7 +11,7 @@ export const SITE_TYPES: SiteType[] = [
   { id: "agency", match: /agency|studio|consult|marketing|design firm|creative/i, sections: "services, selected projects, process, team, clients, results, contact" },
   { id: "ecommerce", match: /shop|store|ecommerce|e-commerce|retail|boutique|products?/i, sections: "featured products, categories, product detail, reviews, shipping and returns, cart and checkout, contact" },
   { id: "portfolio", match: /portfolio|freelanc|photograph|artist|developer|designer|personal/i, sections: "projects, skills, experience, about, contact" },
-  { id: "healthcare", match: /clinic|doctor|dental|dentist|health|medical|therapy|hospital|care/i, sections: "treatments, doctors, appointments, opening hours, insurance, patient information, location, contact" },
+  { id: "healthcare", match: /clinic|doctor|dental|dentist|health|medical|therapy|hospital|\b(?:primary|urgent|patient|elder|aged|home|dementia|palliative) ?care\b/i, sections: "treatments, doctors, appointments, opening hours, insurance, patient information, location, contact" },
   { id: "restaurant", match: /restaurant|cafe|café|bar\b|bakery|catering|food/i, sections: "menu, opening hours, reservations, location, gallery, about, contact" },
   { id: "business", match: /./, sections: "what we do, services or products, about, proof (real clients, results or testimonials only if supplied), contact" },
 ];
