@@ -231,12 +231,29 @@ export function scoreRef(r: Ref, p: TasteProfile, groups: string[], design?: Des
 }
 
 /** Ranks the library. Only references with a live address are offered, because the build reads the live page. The kind of site comes first, then whether the build can open the live demo, then the points. Ties go to the one with the richer listing text, then the name (so the order never changes between runs). */
-export function matchTaste(input: unknown, refs: Ref[] = allRefs(), limit = 5, profiles: Record<string, DesignProfile> = loadProfiles()): TasteResult {
+export function matchTaste(input: unknown, refs: Ref[] = allRefs(), limit = 5, profiles: Record<string, DesignProfile> = loadProfiles(), vary: { recent?: string[]; random?: () => number } = {}): TasteResult {
   const profile = tasteSchema.parse(input); const groups = groupsFor(profile.kind);
   const pool = refs.filter((r) => !!r.preview);
   const ranked = pool.map((r) => ({ r, m: scoreRef(r, profile, groups, profiles[r.slug]) }))
     .sort((a, b) => Number(b.m.purposeMatch) - Number(a.m.purposeMatch) || Number(b.m.seeable) - Number(a.m.seeable) || b.m.points - a.m.points || Number(b.m.purposeMatch) - Number(a.m.purposeMatch) || b.r.description.length - a.r.description.length || a.r.name.localeCompare(b.r.name));
-  const matches = ranked.slice(0, Math.max(1, Math.min(limit, 8))).map((x) => x.m);
+  let matches = ranked.slice(0, Math.max(1, Math.min(limit, 8))).map((x) => x.m);
+  // Variety: the same answers ranked the same, so every church site was built from the same reference. Every reference that fits the
+  // purpose, can be opened and scores close to the best (within a fifth of the points) is a fair pick; the one recent drafts used least
+  // goes first (never used before wins), ties broken at random. `recent` lists the references of recent drafts, newest first.
+  if (vary.recent || vary.random) {
+    const top = ranked[0]?.m; const near = top ? Math.max(10, Math.round(top.outOf * 0.2)) : 0;
+    const close = ranked.map((x) => x.m).filter((m) => top && m.purposeMatch === top.purposeMatch && m.seeable && top.seeable && m.points >= top.points - near).slice(0, 12);
+    if (close.length > 1) {
+      const recent = vary.recent ?? []; const rnd = vary.random ?? Math.random;
+      const used = (s: string) => { const n = recent.filter((x) => x === s).length; const at = recent.indexOf(s); return n ? n * 100 + (100 - Math.min(99, at)) : 0; };   // used more, or more lately, comes later
+      const order = close.map((m) => ({ m, k: used(m.slug), r: rnd() })).sort((a, b) => a.k - b.k || a.r - b.r).map((x) => x.m);
+      const pick = order[0];
+      if (pick.slug !== matches[0]?.slug) {
+        pick.reasons = [...pick.reasons, `One of ${close.length} references that fit your answers almost equally well; chosen because ${used(pick.slug) ? "recent websites used it least" : "no recent website was built from it"}, so sites of the same kind do not all look alike.`];
+        matches = [pick, ...matches.filter((m) => m.slug !== pick.slug)].slice(0, Math.max(1, Math.min(limit, 8)));
+      }
+    }
+  }
   const best = matches[0];
   const asked = !!best && best.outOf > 0;
   const noGoodMatch = !best || !asked || (profile.kind.trim() !== "" && !best.purposeMatch) || best.points < best.outOf * 0.25;
