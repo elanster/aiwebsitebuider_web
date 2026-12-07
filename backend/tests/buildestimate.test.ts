@@ -76,3 +76,10 @@ test("runAgent in queue mode reports how many requests it made", async () => {
     assert.equal(r.usage.input, 0);
   } finally { if (old.p === undefined) delete process.env.AI_PROVIDER; else process.env.AI_PROVIDER = old.p; if (old.d === undefined) delete process.env.AI_QUEUE_DIR; else process.env.AI_QUEUE_DIR = old.d; rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("the time shown matches real builds: a 4-page build that took 20 minutes is inside the range, not under it", () => {
+  const e = estimateBuild({ pages: 4, hasSkills: true, model: "claude-opus-5-5" });
+  assert.ok(e.minutes.low <= 20 && e.minutes.high >= 20 && e.minutes.high <= 35, `${e.minutes.low} to ${e.minutes.high}`);
+  const five = estimateBuild({ pages: 5, hasSkills: true, model: "claude-opus-5-5" });
+  assert.ok(five.minutes.low <= 27 && five.minutes.high >= 27, `${five.minutes.low} to ${five.minutes.high}`);
+});
