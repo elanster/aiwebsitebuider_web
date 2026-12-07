@@ -57,7 +57,7 @@ export type PlanPage = { file: string; name: string; title: string; description:
 type PlanRef = { observed_sections?: string[]; responsive_behaviour?: string[]; interactions?: string[]; unavailable_information?: string[] };
 type Plan = { pages: PlanPage[]; design: string; libs?: string[]; motion?: string[]; missing?: string[]; output_type?: string; backend_required?: boolean; integrations?: string[]; assumptions?: string[]; reference?: PlanRef };
 /** The AI service is sometimes busy for a minute (free tiers especially). Every call here waits and tries again, up to five times, before giving up. */
-const askRetry: typeof askAI = async (opts) => {
+export const askRetry: typeof askAI = async (opts) => {
   for (let attempt = 0; ; attempt++) {
     try { return await askAI(opts); }
     catch (e) { if (attempt >= 4 || !/busy|too long|reach the AI/i.test((e as Error).message)) throw e; await new Promise((r) => setTimeout(r, 15_000 * (attempt + 1))); }
@@ -100,7 +100,7 @@ export const refKeeps = (facts: string | undefined): RegExp | undefined => {
   if (/uppercase label style|label above heading/i.test(facts ?? "")) keep.push("pills");   // the reference labels its headings: removing them made the build less like it and left empty grid columns
   return keep.length ? new RegExp(`^slop-(${keep.join("|")})$`) : undefined;
 };
-const PAGE_TASK = [PAGE_BASE, FUNCTIONAL, IMAGES, SEO_PERFORMANCE].join("\n\n");
+export const PAGE_TASK = [PAGE_BASE, FUNCTIONAL, IMAGES, SEO_PERFORMANCE].join("\n\n");
 
 /* The plan is the model's reply, so nothing in it is trusted: every field is checked, a list keeps only its strings, and a page
    without a name is dropped (before, a page whose name was not text crashed the build at name.toLowerCase()). */

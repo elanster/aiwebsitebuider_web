@@ -17,6 +17,7 @@ import { PACK_SAAS } from "./sectionpack-saas";
 import { PACK_H } from "./sectionpack-h";
 import { PACK_I } from "./sectionpack-i";
 import { PACK_J } from "./sectionpack-j";
+import { NAV_STYLES } from "./sectionpack-nav";
 
 export type SectionVariant = { id: string; name: string; description: string; html: string };
 /** `place`: where it goes when the person does not pick a spot: "header" and "footer" replace the page's own (one step in History), "top" goes at the start of the main area. */
@@ -707,6 +708,7 @@ export function withSmoothMotion(v: SectionVariant): SectionVariant {
 }
 const PACKS: Record<string, SectionVariant[]>[] = [PACK_J, PACK_I, PACK_A, PACK_B, PACK_C, PACK_D, PACK_E, PACK_F, PACK_G, PACK_H];
 const withPack = (t: SectionType): SectionType => {
+  if (t.key === "navbar") return { ...t, variants: [...t.variants, ...NAV_STYLES] };
   if (t.place === "header" || t.place === "footer") return t;
   const extra = PACKS.flatMap((p) => p[t.key] ?? []);
   return { ...t, variants: [...extra, ...t.variants.map(withMotion)].map(withSmoothMotion) };

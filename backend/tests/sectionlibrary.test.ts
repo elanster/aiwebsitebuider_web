@@ -50,7 +50,7 @@ test("every navbar layout, placed on a page, passes the navbar check (labelled n
     assert.match(html, /<main id="main">/, `navbar/${v.id}: the skip link needs a target`);
     assert.ok(!/Old<\/a>/.test(html), "the old header is gone");
     assert.match(html, /Page text\./, "the page content is kept");
-    assert.equal((html.match(/class="sx-skip"/g) ?? []).length, 1, "one skip link only");
+    assert.equal((html.match(/class="(sx|hx)-skip"/g) ?? []).length, 1, `navbar/${v.id}: one skip link only`);
   }
 });
 
