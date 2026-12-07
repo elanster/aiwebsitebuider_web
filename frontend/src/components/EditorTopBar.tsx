@@ -53,6 +53,10 @@ export function EditorTopBar(p: TopBarProps) {
   const put = (body: Record<string, unknown>, done: string) => api(`/api/v1/admin/drafts/${draftId}/element`, { method: "PUT", body: { page, ...body } })
     .then((r) => { p.onApplied(r.files, r.textFields); p.toast(done); }).catch((e) => p.toast((e as Error).message, true));
   const style = (props: Record<string, string>) => sel && put({ op: "style", path: sel.path, tags: sel.tags, props }, "Saved");
+  // a colour picker fires on every step of a drag: save once the hand stops, not dozens of times (each save reloaded the preview)
+  const soon = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (soon.current) clearTimeout(soon.current); }, []);
+  const later = (fn: () => void) => { if (soon.current) clearTimeout(soon.current); soon.current = setTimeout(fn, 500); };
   const move = async (action: "undo" | "redo") => {
     try { const r = await api(`/api/v1/admin/drafts/${draftId}/history`, { method: "POST", body: { action } }); p.onApplied(r.files, r.textFields); setHist(r.history); p.onClear(); }
     catch (e) { p.toast((e as Error).message, true); }
@@ -94,7 +98,7 @@ export function EditorTopBar(p: TopBarProps) {
       <select aria-label="Text size" value={SIZES.includes(st.fontSize) ? st.fontSize : ""} onChange={(e) => e.target.value && style({ fontSize: e.target.value })} style={{ width: 82 }}>
         {!SIZES.includes(st.fontSize) && <option value="">{Math.round(parseFloat(st.fontSize)) || st.fontSize}px</option>}{SIZES.map((s) => <option key={s} value={s}>{parseInt(s)}px</option>)}</select>
       <label title="Text colour" className="etb-ic" style={{ position: "relative", overflow: "hidden" }}><span style={{ width: 18, height: 18, borderRadius: "50%", background: hex6(st.color), boxShadow: "inset 0 0 0 1px rgba(0,0,0,.2)" }} />
-        <input type="color" aria-label="Text colour" value={hex6(st.color)} onChange={(e) => style({ color: e.target.value })} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} /></label>
+        <input type="color" aria-label="Text colour" value={hex6(st.color)} onChange={(e) => { const v = e.target.value; later(() => style({ color: v })); }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} /></label>
       {tog(+st.fontWeight >= 600, "Bold", () => style({ fontWeight: +st.fontWeight >= 600 ? "400" : "700" }), Bold)}
       {tog(st.fontStyle === "italic", "Italic", () => style({ fontStyle: st.fontStyle === "italic" ? "normal" : "italic" }), Italic)}
       {tog(st.textDecoration === "underline", "Underline", () => style({ textDecoration: st.textDecoration === "underline" ? "none" : "underline" }), Underline)}
@@ -116,13 +120,13 @@ export function EditorTopBar(p: TopBarProps) {
       {sep}
       <button type="button" className="etb-t" onClick={() => sel.index !== undefined && p.editVector(sel.index)}><Shapes size={15} /> Change icon</button>
       <label title="Icon colour" className="etb-ic" style={{ position: "relative", overflow: "hidden" }}><span style={{ width: 18, height: 18, borderRadius: "50%", background: hex6(sel.iconColor ?? "#000"), boxShadow: "inset 0 0 0 1px rgba(0,0,0,.2)" }} />
-        <input type="color" aria-label="Icon colour" value={hex6(sel.iconColor ?? "#000000")} onChange={(e) => sel.index !== undefined && put({ op: "svgcolor", page, index: sel.index, color: e.target.value }, "Icon colour changed")} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} /></label>
+        <input type="color" aria-label="Icon colour" value={hex6(sel.iconColor ?? "#000000")} onChange={(e) => { const v = e.target.value, at = sel.index; if (at !== undefined) later(() => put({ op: "svgcolor", page, index: at, color: v }, "Icon colour changed")); }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} /></label>
     </>}
 
     {sel && !wholeSection && sel.kind === "block" && st && <>
       {sep}
       <label title="Background colour" className="etb-ic" style={{ position: "relative", overflow: "hidden" }}><span style={{ width: 18, height: 18, borderRadius: 5, background: hex6(st.background), boxShadow: "inset 0 0 0 1px rgba(0,0,0,.2)" }} />
-        <input type="color" aria-label="Background colour" value={hex6(st.background)} onChange={(e) => style({ background: e.target.value })} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} /></label>
+        <input type="color" aria-label="Background colour" value={hex6(st.background)} onChange={(e) => { const v = e.target.value; later(() => style({ background: v })); }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} /></label>
     </>}
 
     {sel && !wholeSection && sel.link && <span style={{ position: "relative" }}>

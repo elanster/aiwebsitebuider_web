@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Palette } from "lucide-react";
 import { api } from "@/components/ui";
 import type { DFile } from "@/components/DraftPreview";
@@ -70,13 +70,27 @@ export function DraftBrandStyles({ draftId, files, onApplied }: { draftId: strin
     return [...KNOWN, ...extra];
   }, [vars]);
 
+  // One save per change, and only the newest answer is used: a colour picker fires on every step of a drag, and saving each step sent dozens
+  // of slow requests whose answers each reloaded the preview, some arriving out of order (so the colour that stuck was not the last one picked).
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const latest = useRef<Record<string, number>>({});
+  useEffect(() => () => { for (const t of Object.values(timers.current)) clearTimeout(t); }, []);
   const save = async (name: string, value: string) => {
-    setErr(""); setBusy(name);
+    clearTimeout(timers.current[name]);
+    const n = (latest.current[name] ?? 0) + 1; latest.current[name] = n;
+    setErr(""); setBusy(name); setEdits((v) => ({ ...v, [name]: value }));
     try {
       const r = await api(`/api/v1/admin/drafts/${draftId}/element`, { method: "PUT", body: { op: "theme", vars: { [name]: value } } });
-      setEdits((v) => ({ ...v, [name]: value })); onApplied(r.files, r.textFields);
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+      if (latest.current[name] === n) onApplied(r.files, r.textFields);
+    } catch (e) { if (latest.current[name] === n) setErr((e as Error).message); } finally { if (latest.current[name] === n) setBusy(""); }
   };
+  /** While the picker is being dragged the colour only changes on screen; it is saved once the hand has stopped for a moment. */
+  const saveSoon = (name: string, value: string) => {
+    setEdits((v) => ({ ...v, [name]: value }));
+    clearTimeout(timers.current[name]);
+    timers.current[name] = setTimeout(() => void save(name, value), 700);
+  };
+  const saved = (name: string) => vars[name] ?? "";
 
   return (<div className="card">
     <h2 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 8 }}><Palette size={16} /> Brand styles</h2>
@@ -103,12 +117,12 @@ export function DraftBrandStyles({ draftId, files, onApplied }: { draftId: strin
         return (<div key={f.name} style={{ display: "grid", gridTemplateColumns: "130px minmax(0,1fr) auto", gap: 8, alignItems: "center" }}>
           <label htmlFor={"brand-" + f.name} style={{ fontSize: 13, color: "var(--muted)" }}>{f.label}</label>
           {f.kind === "color" ? <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input type="color" aria-label={`${f.label} colour picker`} value={parseHex(value || f.fallback) ?? "#2563eb"} onChange={(e) => void save(f.name, e.target.value)} style={{ width: 44, height: 34, padding: 2 }} />
+            <input type="color" aria-label={`${f.label} colour picker`} value={parseHex(value || f.fallback) ?? "#2563eb"} onChange={(e) => saveSoon(f.name, e.target.value)} style={{ width: 44, height: 34, padding: 2 }} />
             <input id={"brand-" + f.name} type="text" value={value} maxLength={120} placeholder={f.fallback || "not set"} onChange={(e) => setEdits((v) => ({ ...v, [f.name]: e.target.value }))}
-              onBlur={(e) => { const v = e.target.value.trim(); if (v !== value && (!v || !!parseHex(v))) void save(f.name, v); }} style={{ width: "100%", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12 }} />
+              onBlur={(e) => { const v = e.target.value.trim(); if (v !== saved(f.name) && (!v || !!parseHex(v))) void save(f.name, v); }} style={{ width: "100%", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12 }} />
           </span>
             : <input id={"brand-" + f.name} type="text" value={value} maxLength={120} placeholder={f.fallback || "not set"} onChange={(e) => setEdits((v) => ({ ...v, [f.name]: e.target.value }))}
-              onBlur={(e) => { const v = e.target.value.trim(); if (v !== value) void save(f.name, v); }} style={{ width: "100%" }} />}
+              onBlur={(e) => { const v = e.target.value.trim(); if (v !== saved(f.name)) void save(f.name, v); }} style={{ width: "100%" }} />}
           {value && <button type="button" className="btn sm" disabled={!!busy} title="Use the design's original value" onClick={() => void save(f.name, "")}>Reset</button>}
         </div>);
       })}
