@@ -10,6 +10,8 @@ import { forPublish } from "@/lib/pagemanager";
 import { loadDraft } from "@/lib/draftcache";
 import { forcedNote, publishProblems } from "@/lib/publishcheck";
 import { formEndpoint, unreachableEndpoint, wireForms } from "@/lib/forminbox";
+import { wireFeeds } from "@/lib/feeds";
+import { applySeo, readSeo } from "@/lib/siteseo";
 
 export const maxDuration = 60;
 type Ctx = { params: Promise<{ id: string }> };
@@ -31,10 +33,13 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   const before = src.published ?? {};
   const pub = forPublish(draft.files as DraftFile[], draft.source);
   const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
-  const wiring = wireForms(pub.files, endpoint); const live = wiring.files;   // message forms post to the CMS inbox
+  const wiring = wireForms(pub.files, endpoint);
+  // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items
+  const feeds = wireFeeds(applySeo(wiring.files, readSeo(draft.source)), endpoint.split("/api/v1/forms/")[0]); const live = feeds.files;   // message forms post to the CMS inbox
   // the same check as the first publish: leftover placeholders, the contact fallback, broken links, a page still being built
   const problems = publishProblems(live, draft.source, pub.brokenLinks);
   if (wiring.wired && unreachableEndpoint(endpoint)) problems.push({ id: "form-address", message: "The website's contact forms would send messages to a local address that visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish." });
+  if (feeds.wired && unreachableEndpoint(endpoint)) problems.push({ id: "feed-address", message: "The live feeds would ask a local address for new videos and posts, which visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish again." });
   const want = new Map(live.map((f) => [f.path, toBuffer(f)] as const));
   const head = await getHead(site.gitRepo, site.gitBranch || "main");
   const tree = new Map((await listTree(site.gitRepo, head.tree)).map((t) => [t.path, t.sha] as const));

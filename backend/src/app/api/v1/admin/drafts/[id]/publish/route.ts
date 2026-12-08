@@ -10,6 +10,8 @@ import { forcedNote, publishProblems } from "@/lib/publishcheck";
 import { withSeoFiles } from "@/lib/sitemapgen";
 import { loadDraft } from "@/lib/draftcache";
 import { formEndpoint, unreachableEndpoint, wireForms } from "@/lib/forminbox";
+import { wireFeeds } from "@/lib/feeds";
+import { applySeo, readSeo } from "@/lib/siteseo";
 
 export const maxDuration = 60;
 const body = z.object({ slug: z.string().max(60).optional(), domain: z.string().max(200).default(""), gitRepo: z.string().trim().max(201), gitBranch: z.string().trim().max(100).default("main"), force: z.boolean().default(false) });
@@ -31,10 +33,13 @@ export const POST = admin<{ params: Promise<{ id: string }> }>(async (req, c, us
     if (same) return fail(`This address is already connected as “${same.name}”.`, 409); }
   const pub = forPublish(draft.files, draft.source);
   const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
-  const wiring = wireForms(pub.files, endpoint); const live = wiring.files;   // message forms post to the CMS inbox; pages kept as drafts stay off the website
+  const wiring = wireForms(pub.files, endpoint);
+  // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items
+  const feeds = wireFeeds(applySeo(wiring.files, readSeo(draft.source)), endpoint.split("/api/v1/forms/")[0]); const live = feeds.files;   // message forms post to the CMS inbox; pages kept as drafts stay off the website
   // the gate: a fill-in line, the reference's contact details, a broken link or a [placeholder] does not go live unless the person says so
   const problems = publishProblems(live, draft.source, pub.brokenLinks);
   if (wiring.wired && unreachableEndpoint(endpoint)) problems.push({ id: "form-address", message: "The website's contact forms would send messages to a local address that visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish." });
+  if (feeds.wired && unreachableEndpoint(endpoint)) problems.push({ id: "feed-address", message: "The live feeds would ask a local address for new videos and posts, which visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish again." });
   if (problems.length && !d.force) return fail("This website is not ready to publish yet. Fix these first, or publish anyway.", 422, { problems });
   const head = await getHead(repo, branch);
   if ((await listTree(repo, head.tree)).some((f) => !/^(readme(\.md)?|license(\.md|\.txt)?|\.gitignore)$/i.test(f.path))) return fail("This repository already has files. Create a new, empty repository for the new website.", 409);

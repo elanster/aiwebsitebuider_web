@@ -5,6 +5,7 @@ import { SECTION_LIBRARY, findVariant } from "@/lib/sections";
 import { ICONS } from "@/lib/iconset";
 import { ICONS_MORE } from "@/lib/iconlib";
 import { ELEMENT_LIBRARY, elementMeta, renderElement } from "@/lib/elements";
+import { liveFeedHtml } from "@/lib/livefeed";
 import { insertAt, insertSection, placeSection } from "@/lib/sectioninsert";
 import { repairPage } from "@/lib/sectionfix";
 import { listSections } from "@/lib/sectionstyles";
@@ -53,7 +54,12 @@ export const PUT = admin<Ctx>(async (req, c) => {
   const file = files.find((f) => f.path === d.file); if (!file || file.b64) return fail("That page was not found", 404);
 
   let snippet: string; let extra: { path: string; content: string }[] = []; let what: string;
-  if (d.kind === "element") {
+  if (d.kind === "element" && d.type === "livefeed") {
+    // a live feed looks up its source and takes the first items now (lib/livefeed.ts); on the live site it then refreshes itself
+    const r = await liveFeedHtml(d.variant, d.params, { draftId: cur.id, source: cur.source, base: (process.env.CMS_PUBLIC_URL || new URL(req.url).origin).replace(/\/+$/, "") });
+    if ("error" in r) return fail(r.error, 422);
+    snippet = r.html; what = "live feed";
+  } else if (d.kind === "element") {
     const r = renderElement(d.type, d.variant, d.params, new Set(files.map((f) => f.path)));
     if ("error" in r) return fail(r.error, 422);
     snippet = r.html; extra = r.files; what = ELEMENT_LIBRARY.find((t) => t.key === d.type)?.label ?? "element";

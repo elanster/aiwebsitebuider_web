@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, Copy, Eye, EyeOff, Files, ImageIcon, Italic, LayoutTemplate, Link2, Plus, Redo2, Shapes,
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, Copy, Eye, EyeOff, Files, ImageIcon, Italic, History, Inbox, LayoutTemplate, Link2, Palette, Plus, Radio, Redo2, Search, Shapes,
   SlidersHorizontal, Sparkles, Strikethrough, Trash2, Type, Underline, Undo2, Upload } from "lucide-react";
 import { api } from "@/components/ui";
 import type { DFile, Selection } from "@/components/DraftPreview";
@@ -30,7 +30,7 @@ type SecAct = "up" | "down" | "duplicate" | "hide" | "show" | "delete" | "copy" 
 export type TopBarProps = {
   draftId: string; files: DFile[]; page: string; sel: Selection | null; secs: PageSection[] | null; published: boolean;
   onApplied: (files: DFile[], textFields: DraftFields) => void; toast: (m: string, err?: boolean) => void;
-  onAdd: (what: "sections" | "elements") => void; onPages: () => void; onMore: () => void; onAskAi: () => void; onPublish: () => void; onPreview: () => void;
+  onAdd: (what: "sections" | "elements") => void; onPages: () => void; onMore: () => void; onSeo?: () => void; onConnect?: () => void; onDesign?: () => void; onHistory?: () => void; onInbox?: () => void; onAskAi: () => void; onPublish: () => void; onPreview: () => void;
   onEditText: () => void; onSelectSection: () => void; onClear: () => void; secAct: (index: number, action: SecAct) => void;
   chooseImage: (src: string) => void; editVector: (index: number) => void;
 };
@@ -81,10 +81,16 @@ export function EditorTopBar(p: TopBarProps) {
         <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onAdd("elements"); }}><Shapes size={20} /> Elements</button>
         <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onAdd("sections"); }}><LayoutTemplate size={20} /> Sections</button>
         <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onPages(); }}><Files size={20} /> Pages</button>
+        {p.onConnect && <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onConnect?.(); }}><Radio size={20} /> Live feed (YouTube, Instagram)</button>}
+        {p.onSeo && <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onSeo?.(); }}><Search size={20} /> SEO and Google</button>}
+        {p.onDesign && <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onDesign?.(); }}><Palette size={20} /> Design and colours</button>}
+        {p.onInbox && <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onInbox?.(); }}><Inbox size={20} /> Enquiries inbox</button>}
+        {p.onHistory && <button type="button" role="menuitem" onClick={() => { setMenu(false); p.onHistory?.(); }}><History size={20} /> History (undo)</button>}
       </div>}
     </div>
     {sep}
     <button type="button" className="etb-t ai" onClick={p.onAskAi}><Sparkles size={15} /> Ask AI</button>
+    {p.onSeo && <button type="button" className="etb-t" onClick={p.onSeo} title="Google, AI search and sharing settings"><Search size={15} /> SEO</button>}
 
     {sel && !wholeSection && sel.kind === "text" && st && <>
       {sep}

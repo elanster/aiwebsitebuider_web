@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Eye, Sparkles, Headphones, Image as ImageIcon, LayoutTemplate, Minus, MousePointerClick, Music, Plus, Podcast, Search, Share2, SquarePlay, Video, MoveVertical, Clapperboard, Film, Smile, MapPin, FormInput, GalleryHorizontal, type LucideIcon } from "lucide-react";
+import { Eye, Radio, Sparkles, Headphones, Image as ImageIcon, LayoutTemplate, Minus, MousePointerClick, Music, Plus, Podcast, Search, Share2, SquarePlay, Video, MoveVertical, Clapperboard, Film, Smile, MapPin, FormInput, GalleryHorizontal, type LucideIcon } from "lucide-react";
 import { api, useToast } from "@/components/ui";
 import { dataUrl, type DFile } from "@/components/DraftPreview";
 import type { DraftFields } from "@/components/DraftTextEditor";
@@ -15,7 +15,7 @@ type Meta = { types: SectionType[]; elements: ElementType[]; icons?: Record<stri
 type Sel = { kind: "cat"; key: string } | { kind: "sec"; key: string } | { kind: "grp"; key: string };
 
 const CATS = ["Media", "Social", "Buttons", "Icons", "Maps", "Forms", "Utility"];
-const ICON: Record<string, LucideIcon> = { image: ImageIcon, youtube: SquarePlay, vimeo: Video, spotify: Music, soundcloud: Headphones, applemusic: Music, podcasts: Podcast, instagram: Clapperboard, tiktok: Film, social: Share2, icon: Smile, map: MapPin, form: FormInput, videos: GalleryHorizontal, feed: GalleryHorizontal, reels: Clapperboard, ytgallery: SquarePlay, button: MousePointerClick, divider: Minus, spacer: MoveVertical };
+const ICON: Record<string, LucideIcon> = { livefeed: Radio, image: ImageIcon, youtube: SquarePlay, vimeo: Video, spotify: Music, soundcloud: Headphones, applemusic: Music, podcasts: Podcast, instagram: Clapperboard, tiktok: Film, social: Share2, icon: Smile, map: MapPin, form: FormInput, videos: GalleryHorizontal, feed: GalleryHorizontal, reels: Clapperboard, ytgallery: SquarePlay, button: MousePointerClick, divider: Minus, spacer: MoveVertical };
 
 /** Every stylesheet the page links to, so each section style is previewed in the site's own colours, fonts and spacing. */
 function siteCss(files: DFile[], page: string): string {
@@ -62,7 +62,7 @@ function usePreviewPhotos(files: DFile[], page: string, wanted?: string[]): Reco
     draft screen, or from "+ Add section" between two sections in the preview. Every addition is one step in History. */
 export function AddSection({ draftId, activePath, files, sections, onAdded, presetAfter = null, onClose, startGen = false, startOn = "sections" }: {
   draftId: string; activePath: string; files: DFile[]; sections: PageSection[] | null; onAdded: (files: DFile[], textFields: DraftFields) => void;
-  presetAfter?: number | null; onClose?: () => void; startGen?: boolean; startOn?: "sections" | "elements";
+  presetAfter?: number | null; onClose?: () => void; startGen?: boolean; startOn?: "sections" | "elements" | "livefeed";
 }) {
   const [open, setOpen] = useState(false);
   if (onClose) return <Panel {...{ draftId, activePath, files, sections, onAdded, presetAfter, onClose, startGen, startOn }} />;
@@ -75,13 +75,13 @@ export function AddSection({ draftId, activePath, files, sections, onAdded, pres
 }
 
 function Panel({ draftId, activePath, files, sections, onAdded, presetAfter, onClose, startGen = false, startOn = "sections" }: {
-  draftId: string; activePath: string; files: DFile[]; sections: PageSection[] | null; onAdded: (files: DFile[], textFields: DraftFields) => void; presetAfter: number | null; onClose: () => void; startGen?: boolean; startOn?: "sections" | "elements";
+  draftId: string; activePath: string; files: DFile[]; sections: PageSection[] | null; onAdded: (files: DFile[], textFields: DraftFields) => void; presetAfter: number | null; onClose: () => void; startGen?: boolean; startOn?: "sections" | "elements" | "livefeed";
 }) {
   const { toast, el } = useToast();
   const [meta, setMeta] = useState<Meta | null>(null);
   // while this window is open the page behind it must not scroll
   useEffect(() => { const h = document.documentElement, b = document.body, ph = h.style.overflow, pb = b.style.overflow; h.style.overflow = "hidden"; b.style.overflow = "hidden"; return () => { h.style.overflow = ph; b.style.overflow = pb; }; }, []);
-  const [sel, setSel] = useState<Sel>(startOn === "elements" ? { kind: "cat", key: "Media" } : { kind: "grp", key: "Welcome" }); const [elm, setElm] = useState<string | null>(null);
+  const [sel, setSel] = useState<Sel>(startOn === "livefeed" ? { kind: "cat", key: "Social" } : startOn === "elements" ? { kind: "cat", key: "Media" } : { kind: "grp", key: "Welcome" }); const [elm, setElm] = useState<string | null>(startOn === "livefeed" ? "livefeed" : null);
   const [q, setQ] = useState(""); const [after, setAfter] = useState<string>(presetAfter === null ? "end" : String(presetAfter));
   const [vals, setVals] = useState<Record<string, Record<string, string>>>({});
   const [gen, setGen] = useState(startGen); const [want, setWant] = useState(""); const [peek, setPeek] = useState<{ name: string; doc: string } | null>(null);
@@ -158,7 +158,7 @@ function Panel({ draftId, activePath, files, sections, onAdded, presetAfter, onC
           <label style={{ display: "flex", alignItems: "center", gap: 6, border: "1px solid var(--line)", borderRadius: 8, padding: "6px 8px", margin: "2px 2px 6px" }}><Search size={14} aria-hidden="true" />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search elements and sections" style={{ border: 0, outline: 0, background: "none", font: "inherit", fontSize: 14, width: "100%", color: "inherit" }} /></label>
           {meta?.types.some((t) => t.key === "blank") && <button type="button" style={{ ...side(sel.kind === "grp" && sel.key === "Blank" && !query), color: "var(--orange)", fontWeight: 650 }} onClick={() => { setSel({ kind: "grp", key: "Blank" }); setElm(null); setQ(""); }}><Plus size={13} aria-hidden="true" /> Blank section</button>}
-          <div style={head}>Sections</div>
+          <div style={head}>Sections</div>
           {groups.filter((g) => g !== "Blank").map((g) => { const go = () => { setSel({ kind: "grp", key: g }); setElm(null); setQ(""); };
             return <button key={g} type="button" style={side(sel.kind === "grp" && sel.key === g && !query)} aria-current={sel.kind === "grp" && sel.key === g && !query} onClick={go}
               onMouseEnter={() => { clearTimeout(hoverT.current); hoverT.current = setTimeout(go, 160); }} onMouseLeave={() => clearTimeout(hoverT.current)}>{g}</button>; })}

@@ -7,6 +7,7 @@
 import { ICONS } from "./iconset";
 import { ICONS_MORE } from "./iconlib";
 import { MAILTO_NOTE } from "./forminbox";
+import { LIVEFEED_EL } from "./livefeed";
 
 export type Field = { key: string; label: string; type: "text" | "url" | "urls" | "select" | "icon"; placeholder?: string; options?: string[]; default?: string };
 export type Rendered = { html: string; files: { path: string; content: string }[] } | { error: string };
@@ -568,7 +569,7 @@ export const ELEMENT_LIBRARY: ElementType[] = [
   embedType("spotify", "Paste a track, album, playlist or podcast link."), embedType("soundcloud", "Paste a track link."),
   embedType("applemusic", "Paste an album or playlist link."), embedType("podcasts", "Paste a show or episode link."),
   embedType("instagram", "Paste the address of a Reel or post (the account must be public)."), embedType("tiktok", "Paste the address of a TikTok video."),
-  VIDEOS_EL, REELS_EL, YT_EL, SOCIAL, FEED_EL, ICONS_EL, MAP_EL, FORM_EL, DIVIDER, SPACER,
+  VIDEOS_EL, REELS_EL, YT_EL, SOCIAL, FEED_EL, LIVEFEED_EL, ICONS_EL, MAP_EL, FORM_EL, DIVIDER, SPACER,
 ];
 
 /** Checks the person's details and returns the HTML (and any new files) for one element, or a plain-words error. */

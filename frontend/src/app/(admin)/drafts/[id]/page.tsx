@@ -2,7 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Files, History, Palette, PencilLine, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Files, History, Link2, Palette, PencilLine, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { api, useToast } from "@/components/ui";
 import { Preview, type DFile, type EditMsg, type PreviewHandle, type Selection } from "@/components/DraftPreview";
 import { DraftInspector } from "@/components/DraftInspector";
@@ -18,6 +18,8 @@ import { DraftImages } from "@/components/DraftImages";
 import { DraftStyles } from "@/components/DraftStyles";
 import { DraftBrandStyles } from "@/components/DraftBrandStyles";
 import { DraftPages } from "@/components/DraftPages";
+import { DraftSeo } from "@/components/DraftSeo";
+import { DraftConnections } from "@/components/DraftConnections";
 import { AnimationPanel } from "@/components/AnimationPanel";
 import { BuildReport } from "@/components/BuildReport";
 import { BlankPicturesBanner, DraftCheck, RepairBanner } from "@/components/DraftCheck";
@@ -41,11 +43,11 @@ export default function DraftPage() {
   const onClickSaved = useCallback((files: DFile[], textFields: DraftFields) => setD((x) => (x ? { ...x, files, textFields: textFields ?? x.textFields } : x)), []);
   const click = useClickEdit({ draftId: id, files: d?.files ?? [], textFields: d?.textFields, page, onSaved: onClickSaved, toast });
   const secs = useSections(id, page, d?.files);
-  const [addAfter, setAddAfter] = useState<number | null>(null); const [addGen, setAddGen] = useState(false); const [addStart, setAddStart] = useState<"sections" | "elements">("sections");
+  const [addAfter, setAddAfter] = useState<number | null>(null); const [addGen, setAddGen] = useState(false); const [addStart, setAddStart] = useState<"sections" | "elements" | "livefeed">("sections");
   const [pubOpen, setPubOpen] = useState(false); const [previewOpen, setPreviewOpen] = useState(false); const aiRef = useRef<AiPanelHandle>(null);
   const clickEdit = click.onEdit;
   const [sel, setSel] = useState<Selection | null>(null);
-  const [tab, setTab] = useState<"" | "edit" | "pages" | "page" | "history">("");
+  const [tab, setTab] = useState<"" | "edit" | "pages" | "page" | "seo" | "connect" | "history">("");
   const [stylesRun, setStylesRun] = useState<{ index: number; nonce: number } | null>(null);
   const prev = useRef<PreviewHandle>(null);
   // The Ask AI panel can be closed like Wix's Aria (the page gets the room); "Ask AI" anywhere opens it again. Remembered in this browser.
@@ -152,7 +154,7 @@ export default function DraftPage() {
 .ed-fly-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}.ed-fly-h b{font-size:15px}.ed-fly-h button{margin-left:auto;width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--panel,#f2f2f2);cursor:pointer;color:var(--ink)}
 .ed-fly-b{overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}.ed-fly-b>.card{box-shadow:none;border:1px solid var(--line);margin:0}.ed-fly-f{padding:12px;border-top:1px solid var(--line)}@media(max-width:1280px){.ed3{grid-template-columns:340px minmax(0,1fr)}.ed3.rail-only{grid-template-columns:72px minmax(0,1fr)}.ed3>.ed-pub{order:3;grid-column:1/-1;position:static!important}}@media(max-width:900px){.ed3{grid-template-columns:minmax(0,1fr)}.ed3>.ed-tools{order:2}}.ed2{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;align-items:start}`}</style>
     {d.kind === "ai" && <EditorTopBar draftId={id} files={d.files} page={page} sel={sel} secs={secs} published={!!d.websiteId} onApplied={onClickSaved} toast={toast}
-      onAdd={(what) => { setAddGen(false); setAddStart(what); setAddAfter(sel?.sec ? sel.sec.index : -1); }} onPages={() => setTab("pages")} onMore={() => setTab("edit")}
+      onAdd={(what) => { setAddGen(false); setAddStart(what); setAddAfter(sel?.sec ? sel.sec.index : -1); }} onPages={() => setTab("pages")} onMore={() => setTab("edit")} onSeo={() => setTab("seo")} onConnect={() => { setTab(""); setAddGen(false); setAddStart("livefeed"); setAddAfter(sel?.sec ? sel.sec.index : -1); }} onDesign={() => setTab("page")} onHistory={() => setTab("history")} onInbox={() => router.push(`/drafts/${id}/inbox`)}
       onAskAi={() => openAi()} onPublish={() => (d.websiteId ? router.push("/websites") : setPubOpen(true))}
       onEditText={() => prev.current?.post({ elStartEdit: true })} onSelectSection={() => prev.current?.post({ elSelect: "section" })} onClear={clearSel}
       secAct={secAct} chooseImage={click.chooseImage} editVector={click.editVector} onPreview={() => setPreviewOpen(true)} />}
@@ -184,7 +186,7 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
         : <>
           <div className="ed-sticky">
           <div role="tablist" aria-label="Editor tools" aria-orientation="vertical" className="ed-rail">
-            {([["edit", "Settings", PencilLine], ["pages", "Pages", Files], ["page", "Design", Palette], ["history", "History", History]] as const).map(([k, l, I]) => <button key={k} type="button" role="tab" aria-selected={tab === k} title={l} onClick={() => setTab((t) => (t === k ? "" : k))} className={"ed-rail-btn" + (tab === k ? " on" : "")}><I size={18} aria-hidden="true" /><span>{l}</span>{k === "edit" && sel ? <i aria-hidden="true" /> : null}</button>)}
+            {([["edit", "Settings", PencilLine], ["pages", "Pages", Files], ["page", "Design", Palette], ["seo", "SEO", Search], ["connect", "Connect", Link2], ["history", "History", History]] as const).map(([k, l, I]) => <button key={k} type="button" role="tab" aria-selected={tab === k} title={l} onClick={() => setTab((t) => (t === k ? "" : k))} className={"ed-rail-btn" + (tab === k ? " on" : "")}><I size={18} aria-hidden="true" /><span>{l}</span>{k === "edit" && sel ? <i aria-hidden="true" /> : null}</button>)}
             <button type="button" title="Add a section" onClick={() => { setAddGen(false); setAddAfter(sel?.sec ? sel.sec.index : -1); }} className="ed-rail-btn"><Plus size={18} aria-hidden="true" /><span>Add</span></button>
           </div>
           {/* The panels float over the page like Wix's (the page keeps its full width); Escape or ✕ closes them. */}
@@ -202,6 +204,8 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
             <DraftBrandStyles draftId={id} files={d.files} onApplied={onClickSaved} />
             <DraftImages draftId={id} files={d.files} onDone={onClickSaved} />
             {d.textFields && <DraftTextEditor draftId={id} textFields={d.textFields} activePath={page} onSaved={(files, textFields) => setD((x) => (x ? { ...x, files, textFields } : x))} />}</FlyPanel>}
+          {tab === "seo" && <FlyPanel title="SEO and AI search" onClose={closeTab}><DraftSeo draftId={id} onApplied={onClickSaved} /></FlyPanel>}
+          {tab === "connect" && <FlyPanel title="Connections and live feeds" onClose={closeTab}><DraftConnections draftId={id} onAddFeed={() => { setTab(""); setAddGen(false); setAddStart("livefeed"); setAddAfter(sel?.sec ? sel.sec.index : -1); }} /></FlyPanel>}
           {tab === "history" && <FlyPanel title="History" onClose={closeTab}><DraftHistory draftId={id} files={d.files} onMoved={(f, t) => { onClickSaved(f, t); clearSel(); }} /></FlyPanel>}
           </div>
           {stylesRun && <DraftStyles key={stylesRun.nonce} draftId={id} files={d.files} page={page} secs={secs} onApplied={(f, t) => { onApplied(f, t); clearSel(); }} autoRun={stylesRun.index} />}</>}
