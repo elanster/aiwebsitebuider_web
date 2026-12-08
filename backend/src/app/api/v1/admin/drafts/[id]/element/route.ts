@@ -4,7 +4,7 @@ import { admin, fail, json } from "@/lib/http";
 import { draftFields } from "@/lib/draftfields";
 import { commitDraft } from "@/lib/drafthistory";
 import { recolorSvg, setElementAttr, setElementAttrs, setElementStyle } from "@/lib/elementstyle";
-import { addFormField, FIELD_TYPES, setFormLayout, setFormStyle } from "@/lib/formstyle";
+import { addFormField, FIELD_TYPES, setFormChoices, setFormLayout, setFormStyle } from "@/lib/formstyle";
 import { repointImage } from "@/lib/draftassets";
 import { swapColour } from "@/lib/recolor";
 import { duplicateElement, moveElement, moveElementInto, removeElement } from "@/lib/elementremove";
@@ -27,6 +27,7 @@ const body = z.union([
   z.object({ op: z.literal("style"), ...where, props: z.record(z.string().max(30), z.string().max(180)) }),
   z.object({ op: z.literal("formstyle"), ...where, look: z.string().max(20), accent: z.string().max(9).default("") }),
   z.object({ op: z.literal("formlayout"), ...where, layout: z.string().max(20) }),
+  z.object({ op: z.literal("formchoices"), ...where, style: z.string().max(20), accent: z.string().max(9).default("") }),
   z.object({ op: z.literal("formfield"), ...where, field: newField.extend({ second: newField.nullable().default(null) }) }),
   z.object({ op: z.literal("attrs"), ...where, attrs: z.record(z.string().max(30), z.string().max(200)) }),
   z.object({ op: z.literal("link"), ...where, href: z.string().trim().max(500) }),
@@ -55,6 +56,7 @@ export const PUT = admin<Ctx>(async (req, c, user) => {
 
   switch (d.op) {
     case "formstyle": { const r = setFormStyle(files, d.page, d.path, d.tags, d.look, d.accent); return r.ok ? done(r.files, "Changed form style", true) : fail(r.error, 422); }
+    case "formchoices": { const r = setFormChoices(files, d.page, d.path, d.tags, d.style, d.accent); return r.ok ? done(r.files, "Changed choice style", true) : fail(r.error, 422); }
     case "formlayout": { const r = setFormLayout(files, d.page, d.path, d.tags, d.layout); return r.ok ? done(r.files, "Changed field layout", true) : fail(r.error, 422); }
     case "formfield": { const r = addFormField(files, d.page, d.path, d.tags, d.field); return r.ok ? done(r.files, `Added a form field (${d.field.label.trim().slice(0, 40)})`, true) : fail(r.error, 422); }
     case "style": { const r = setElementStyle(files, d.page, d.path, d.tags, d.props); return r.ok ? done(r.files, "Changed style", true) : fail(r.error, 422); }
@@ -66,6 +68,7 @@ export const PUT = admin<Ctx>(async (req, c, user) => {
       const r = setElementAttr(files, d.page, d.path, d.tags, "href", url); return r.ok ? done(r.files, "Changed a link") : fail(r.error, 422);
     }
     case "video": {
+      if (d.tags[d.tags.length - 1] === "video") return fail("This video is a video file. To play a YouTube or Vimeo video here instead, press Use the picture again, then choose Use a video instead.", 422);
       const src = embedSrc(d.url);
       if (!src && /youtube\.com\/@/i.test(d.url)) return fail("YouTube @name addresses cannot be read directly. Open the channel, copy a playlist link (…/playlist?list=…), or use the channel address that starts with youtube.com/channel/UC…", 422);
       if (!src) return fail("Paste an address from YouTube (a video, playlist or channel/UC… link), Vimeo, Instagram (Reels), TikTok, Spotify, SoundCloud or Apple Music / Podcasts.", 422);

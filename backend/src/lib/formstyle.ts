@@ -71,8 +71,9 @@ export function withFormStyles(html: string): string {
   html = html.replace(BLOCK_RE, "");
   const used = [...new Set([...html.matchAll(/<form\b[^>]*\sdata-fs\s*=\s*["']?([a-z]+)/gi)].map((m) => m[1].toLowerCase()))].filter((s): s is FormStyle => (FORM_STYLES as readonly string[]).includes(s));
   const lays = [...new Set([...html.matchAll(/<form\b[^>]*\sdata-fl\s*=\s*["']?([a-z]+)/gi)].map((m) => m[1].toLowerCase()))].filter((s): s is FieldLayout => (FIELD_LAYOUTS as readonly string[]).includes(s));
-  if (!used.length && !lays.length) return html;
-  const block = `<style ${MARK}>${used.map(rules).join("")}${lays.map(layoutRules).join("")}</style>\n`;
+  const chs = [...new Set([...html.matchAll(/<form\b[^>]*\sdata-fo\s*=\s*["']?([a-z]+)/gi)].map((m) => m[1].toLowerCase()))].filter((s): s is ChoiceStyle => (CHOICE_STYLES as readonly string[]).includes(s));
+  if (!used.length && !lays.length && !chs.length) return html;
+  const block = `<style ${MARK}>${used.map(rules).join("")}${lays.map(layoutRules).join("")}${chs.map(choiceRules).join("")}</style>\n`;
   return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${block}</head>`) : block + html;
 }
 
@@ -104,7 +105,7 @@ export function setFormStyle(files: DraftFile[], page: string, path: number[], t
     open = open.replace(/^<form\b/i, `<form data-fs="${look}"`);
     if (accent) open = /\sstyle\s*=\s*"/i.test(open) ? open.replace(/(\sstyle\s*=\s*")/i, `$1--fs-a:${accent};`) : open.replace(/^<form\b/i, `<form style="--fs-a:${accent}"`);
   }
-  const html = withFormStyles(f.content.slice(0, s) + open + f.content.slice(i + 1));
+  const html = withDropdownLook(files, page, withFormStyles(f.content.slice(0, s) + open + f.content.slice(i + 1)));
   return { ok: true, files: files.map((x) => (x === f ? { ...x, content: html } : x)) };
 }
 /** The look and button colour a form has now (for the editor's picker). */
@@ -237,7 +238,7 @@ export function addFormField(files: DraftFile[], page: string, path: number[], t
     const ind = indentOf(pos); const b = block(ind).slice(ind.length);
     out = !spec.second && spec.type !== "radio" && spec.type !== "checkboxes" ? `<p>${b}</p>\n${ind}` : `${b}\n${ind}`;
   }
-  const html = f.content.slice(0, pos) + out + f.content.slice(pos);
+  const html = withDropdownLook(files, page, f.content.slice(0, pos) + out + f.content.slice(pos));
   return { ok: true, name: made[0], names: made, files: files.map((x) => (x === f ? { ...x, content: html } : x)) };
 }
 
@@ -284,8 +285,108 @@ export function setFormLayout(files: DraftFile[], page: string, path: number[], 
   if (layout !== "site") open = open.replace(/^<form\b/i, `<form data-fl="${layout}"${parts.holder === form ? " data-fc" : ""}`);
   let html = f.content;
   for (const e of edits.sort((a, b) => b.pos - a.pos)) html = html.slice(0, e.pos) + e.text + html.slice(e.pos);
-  html = withFormStyles(html.slice(0, s) + open + html.slice(i + 1));
+  html = withDropdownLook(files, page, withFormStyles(html.slice(0, s) + open + html.slice(i + 1)));
   return { ok: true, files: files.map((x) => (x === f ? { ...x, content: html } : x)) };
 }
 /** The field layout a form has now (for the editor's picker). */
 export const formLayoutOf = (openTag: string) => /\sdata-fl\s*=\s*["']?([a-z]+)/i.exec(openTag)?.[1] ?? "site";
+
+/* Choice style, chosen in the editor (Form style → Choice style): how a form's choice buttons and tick boxes look, whatever its look.
+   The looks above style typing boxes and the button only, so choices kept the browser's small dots. The form gets data-fo="<style>";
+   the colour is the form's own button colour (--fs-a). Each choice stays a real radio or tick box underneath, for keyboards and screen readers. */
+export const CHOICE_STYLES = ["plain", "chips", "cards", "buttons"] as const;
+export type ChoiceStyle = (typeof CHOICE_STYLES)[number];
+function choiceRules(s: ChoiceStyle): string {
+  const O = `form[data-fo="${s}"][data-fo]`; const A = "var(--fs-a,#2563eb)";
+  // a choice: a label around a choice button, or around a tick box that sits with other tick boxes (a lone "I agree" box is left alone)
+  const opts = [`${O} label:has(> input[type=radio])`, `${O} label:has(> input[type=checkbox]):is(:has(+ label > input[type=checkbox]), label + label)`];
+  const opt = (x = "") => opts.map((o) => o + x).join(",");
+  const groups = [`${O} :is(fieldset,div,p,li,ul,span):has(> label > input[type=radio])`, `${O} :is(fieldset,div,p,li,ul,span):has(> label > input[type=checkbox]):has(> label + label > input[type=checkbox])`].join(",");
+  const hide = `${opt(" > input")}{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;margin:0!important;pointer-events:none}${opt()}{position:relative}`;
+  const dot = `${opt(" > input")}{width:18px!important;height:18px!important;margin:0!important;flex:none;accent-color:${A}}`;
+  const focus = `${opt(":has(> input:focus-visible)")}{outline:2px solid ${A};outline-offset:2px}`;
+  const base = `${opt()}{margin:0!important;cursor:pointer;line-height:1.25;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}${focus}`;
+  const edge = "1px solid color-mix(in srgb,currentColor 24%,transparent)";
+  switch (s) {
+    case "plain": return `${groups}{display:flex!important;flex-direction:column;gap:10px!important}${base}${opt()}{display:flex!important;align-items:center;gap:10px;font-weight:400;width:auto!important}${dot}`;
+    case "chips": return `${groups}{display:flex!important;flex-wrap:wrap;gap:8px!important}${base}${hide}${opt()}{display:inline-flex!important;align-items:center;padding:9px 18px!important;border:${edge};border-radius:999px;font-weight:500;width:auto!important}`
+      + `${opt(":has(> input:checked)")}{background:${A}!important;border-color:${A}!important;color:#fff!important}${opt(":hover")}{border-color:${A}}`;
+    case "cards": return `${groups}{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px!important}${base}${opt()}{display:flex!important;align-items:center;gap:10px;padding:14px 16px!important;border:${edge};border-radius:12px;font-weight:500;width:auto!important}${dot}`
+      + `${opt(":has(> input:checked)")}{border-color:${A}!important;background:color-mix(in srgb,${A} 9%,transparent)!important;box-shadow:0 0 0 1px ${A}}${opt(":hover")}{border-color:${A}}`;
+    case "buttons": return `${groups}{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px!important}${base}${hide}${opt()}{display:flex!important;justify-content:center;align-items:center;text-align:center;padding:11px 12px!important;border:${edge};border-radius:8px;font-weight:600;width:auto!important}`
+      + `${opt(":has(> input:checked)")}{background:${A}!important;border-color:${A}!important;color:#fff!important}${opt(":hover")}{border-color:${A}}`;
+  }
+}
+
+/** Gives the selected form's choices a style ("site" = the website's own again), and optionally the colour of the chosen ones. */
+export function setFormChoices(files: DraftFile[], page: string, path: number[], tags: string[], style: string, accent = ""): { ok: true; files: DraftFile[] } | { ok: false; error: string } {
+  if (style !== "site" && !(CHOICE_STYLES as readonly string[]).includes(style)) return { ok: false, error: "That choice style is not available." };
+  if (accent && !COLOR.test(accent)) return { ok: false, error: "The colour must be a colour code like #2563eb." };
+  const f = files.find((x) => x.path === page && !x.b64); if (!f) return { ok: false, error: "That page was not found." };
+  const form = findForm(f.content, path, tags); if (!form) return { ok: false, error: "Select a form, or a field inside one, to change its choices." };
+  if (style !== "site" && !descendants(form).some(choice)) return { ok: false, error: "This form has no choice buttons or tick boxes yet. Add some with Add a field, then pick their style." };
+  const s = at(form).startIndex; if (s == null) return { ok: false, error: "That form could not be found any more. Click it again." };
+  let q = "", i = s; for (; i < f.content.length; i++) { const ch = f.content[i]; if (q) { if (ch === q) q = ""; } else if (ch === '"' || ch === "'") q = ch; else if (ch === ">") break; }
+  let open = f.content.slice(s, i + 1).replace(/\sdata-fo\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  if (style !== "site") open = open.replace(/^<form\b/i, `<form data-fo="${style}"`);
+  // the colour is shared with the form's button colour (--fs-a); it changes only when one is given
+  if (accent) {
+    open = open.replace(/(\sstyle\s*=\s*")([^"]*)"/i, (_m, pre: string, css: string) => { const rest = css.split(";").map((x) => x.trim()).filter((x) => x && !/^--fs-a\s*:/i.test(x)); return rest.length ? `${pre}${rest.join(";")}"` : ""; });
+    open = /\sstyle\s*=\s*"/i.test(open) ? open.replace(/(\sstyle\s*=\s*")/i, `$1--fs-a:${accent};`) : open.replace(/^<form\b/i, `<form style="--fs-a:${accent}"`);
+  }
+  const html = withDropdownLook(files, page, withFormStyles(f.content.slice(0, s) + open + f.content.slice(i + 1)));
+  return { ok: true, files: files.map((x) => (x === f ? { ...x, content: html } : x)) };
+}
+/** The choice style a form has now (for the editor's picker). */
+export const formChoicesOf = (openTag: string) => /\sdata-fo\s*=\s*["']?([a-z]+)/i.exec(openTag)?.[1] ?? "site";
+
+/* Drop-downs that look like the website's own boxes. Many websites style only their text boxes (".form input, .form textarea"), so a
+   drop-down added to the form would keep the browser's plain grey look. The website's own rules for text boxes are copied for drop-downs
+   into one <style data-cms-selects> block, made again on every form change; a page with no drop-down in a form gets none. */
+const SELECTS = "data-cms-selects";
+const TEXTY = /\[type\s*=\s*["']?(radio|checkbox|hidden|submit|button|reset|range|file|image|color)/i;
+/** The page's own CSS: its style blocks (not ours) and the stylesheets it links to that are in the draft. */
+export function pageCss(files: DraftFile[], page: string, html: string): string {
+  const own = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)].filter((m) => !/data-cms-/i.test(m[1])).map((m) => m[2]);
+  const dir = page.includes("/") ? page.slice(0, page.lastIndexOf("/") + 1) : "";
+  const linked = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]).filter((t) => /rel\s*=\s*["']?stylesheet/i.test(t))
+    .map((t) => /href\s*=\s*["']([^"'#?]+)/i.exec(t)?.[1] ?? "").filter((h) => h && !/^(https?:)?\/\//i.test(h))
+    .map((h) => { const parts = (h.startsWith("/") ? h.slice(1) : dir + h).split("/"); const out: string[] = []; for (const p of parts) { if (p === "..") out.pop(); else if (p && p !== ".") out.push(p); } return out.join("/"); })
+    .map((p) => files.find((x) => x.path === p && !x.b64)?.content ?? "");
+  return [...linked, ...own].join("\n");
+}
+/** The top-level rules (not inside @media and the like), as selector and declarations. */
+export function topRules(css: string): [string, string][] {
+  css = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: [string, string][] = []; let depth = 0, start = 0, sel = "";
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    if (ch === "{") { if (depth === 0) { sel = css.slice(start, i).trim(); start = i + 1; } depth++; }
+    else if (ch === "}") { depth--; if (depth === 0) { if (sel && !sel.startsWith("@")) out.push([sel, css.slice(start, i).trim()]); start = i + 1; } if (depth < 0) depth = 0; }
+    else if (ch === ";" && depth === 0) start = i + 1;
+  }
+  return out;
+}
+export function dropdownRules(css: string): string {
+  const rules = topRules(css); const have = new Set(rules.flatMap(([s]) => s.split(",").map((x) => x.trim())));
+  let out = "";
+  for (const [sel, body] of rules) {
+    if (!body || /[{}<]/.test(body)) continue;
+    const made = sel.split(",").map((x) => x.trim()).filter((x) => !TEXTY.test(x)).flatMap((x) => {
+      // the last "input" in the selector, standing for the box itself (".form input", ".form input:focus", "input[type=email]")
+      const m = /(^|[\s>+~(])input((?:\[[^\]]*\]|:[\w-]+(?:\([^)]*\))?)*)\s*$/i.exec(x); if (!m) return [];
+      const rest = m[2].replace(/\[[^\]]*\]/g, ""); // a type is about text boxes; a state (:focus, :hover) carries over
+      if (/::?placeholder|::?-webkit|:autofill/i.test(rest)) return [];
+      const v = x.slice(0, m.index) + m[1] + "select" + rest; return have.has(v) ? [] : [v];
+    });
+    if (made.length) out += `${[...new Set(made)].join(",")}{${body}}`;
+  }
+  return out;
+}
+export function withDropdownLook(files: DraftFile[], page: string, html: string): string {
+  html = html.replace(/<style data-cms-selects>[\s\S]*?<\/style>\n?/gi, "");
+  if (!/<form\b[\s\S]*?<select\b[\s\S]*?<\/form>/i.test(html)) return html;
+  const rules = dropdownRules(pageCss(files, page, html)); if (!rules) return html;
+  const block = `<style ${SELECTS}>${rules}</style>\n`;
+  return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${block}</head>`) : block + html;
+}

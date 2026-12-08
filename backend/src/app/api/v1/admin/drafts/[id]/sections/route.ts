@@ -11,8 +11,7 @@ import { repairPage } from "@/lib/sectionfix";
 import { listSections } from "@/lib/sectionstyles";
 import { bindTokens, siteTokens } from "@/lib/sitetokens";
 import { artFrames, fillPhotos, siteAccent, sitePhotos } from "@/lib/sitephotos";
-import { fillContent, siteFacts } from "@/lib/sitecontent";
-type Brief = { brief?: { name?: string; phone?: string; email?: string; address?: string } };
+import { briefOf, fillContent, siteFacts } from "@/lib/sitecontent";
 import { draftFields } from "@/lib/draftfields";
 import { apply as applyMotion } from "@/lib/motionedit";
 import { addKitModules, kitInline, kitNeeds } from "@/lib/motionkit";
@@ -30,7 +29,7 @@ const kitForPreviews = () => (previewKit ??= kitInline([...new Set(SECTION_LIBRA
 export const GET = admin<Ctx>(async (req, c) => {
   // the previews are bound to this site's own colour variables, exactly as an added section will be
   const page = new URL(req.url).searchParams.get("page") ?? ""; const cur = await find((await c.params).id);
-  const files = (cur?.files ?? []) as DraftFile[]; const tok = cur && page ? siteTokens(files, page) : null; const photos = cur && page ? sitePhotos(files, page).slice(0, 6) : []; /* the picker shows them from small copies it makes of the draft's own files */ const facts = cur && page ? siteFacts(files, page, (cur.source as Brief | null)?.brief) : null;
+  const files = (cur?.files ?? []) as DraftFile[]; const tok = cur && page ? siteTokens(files, page) : null; const photos = cur && page ? sitePhotos(files, page).slice(0, 6) : []; /* the picker shows them from small copies it makes of the draft's own files */ const facts = cur && page ? siteFacts(files, page, briefOf(cur.source)) : null;
   return json({
     types: SECTION_LIBRARY.map((t) => ({ key: t.key, label: t.label, cat: t.cat ?? "More", variants: t.variants.map((v, i) => ({ id: v.id, name: v.name, description: v.description, html: artFrames(fillPhotos(facts ? fillContent(tok ? bindTokens(v.html, tok) : v.html, facts) : v.html, [...photos.slice(i % (photos.length || 1)), ...photos.slice(0, i % (photos.length || 1))]), siteAccent(files), (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`) })) })),
     elements: elementMeta(),
@@ -69,7 +68,7 @@ export const PUT = admin<Ctx>(async (req, c) => {
   }
 
   snippet = bindTokens(snippet, siteTokens(files, d.file));
-  if (d.kind === "section") snippet = fillContent(fillPhotos(snippet, sitePhotos(files, d.file)), siteFacts(files, d.file, (cur.source as Brief | null)?.brief));   // this site's photos, name, contact details and pages   // the site's own photos in the new block's picture frames   // the block uses this site's own colour variables, not our blue fallbacks
+  if (d.kind === "section") snippet = fillContent(fillPhotos(snippet, sitePhotos(files, d.file)), siteFacts(files, d.file, briefOf(cur.source)));   // this site's photos, name, contact details and pages   // the site's own photos in the new block's picture frames   // the block uses this site's own colour variables, not our blue fallbacks
   if (d.kind === "section") {
     const taken = new Set(files.map((f) => f.path)); let k = 1; const up = "../".repeat(d.file.split("/").length - 1);
     snippet = artFrames(snippet, siteAccent(files), (svg) => { while (taken.has(`images/art-${k}.svg`)) k++; const path = `images/art-${k}.svg`; taken.add(path); extra = [...extra, { path, content: svg }]; return up + path; });

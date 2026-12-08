@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { canPublish, websiteRole } from "@/lib/auth";
+import { canEdit, canPublish, websiteRole } from "@/lib/auth";
 import { admin, fail, json } from "@/lib/http";
 import { readContent, writeContent } from "@/lib/pagecontent";
 import { saveVersion } from "@/lib/ratelimit";
@@ -19,7 +19,9 @@ export const POST = admin<{ params: Promise<{ id: string }> }>(async (_r, { para
     await db.insert(schema.activityLogs).values({ userId: user.id, websiteId: b.websiteId, action: "VERSION_RESTORE", entity: "blog", entityId: b.id, summary: `Restored an older version of "${b.title}"` });
   } else {
     const [p] = await db.select().from(schema.pages).where(eq(schema.pages.id, v.entityId)); if (!p) return fail("Not found", 404);
-    if (!(await websiteRole(user, p.websiteId))) return fail("Forbidden", 403);
+    const role = await websiteRole(user, p.websiteId); if (!canEdit(role)) return fail("Forbidden", 403);
+    // the same rule as saving: while the page waits for review, only an admin may change it (CMS-22)
+    if (p.reviewState === "WAITING" && !canPublish(role)) return fail("This page is waiting for review. You can restore an older version after an admin publishes it or sends it back, or take it back from review.", 409);
     const c = readContent(p.content); await saveVersion("page", p.id, p.websiteId, user.id, { draft: c.draft });
     await db.update(schema.pages).set({ content: writeContent({ ...c, draft: (data.draft as Record<string, string>) ?? {} }) }).where(eq(schema.pages.id, p.id));
     await db.insert(schema.activityLogs).values({ userId: user.id, websiteId: p.websiteId, action: "VERSION_RESTORE", entity: "page", entityId: p.id, summary: `Restored an older draft of page "${p.title}"` });

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, CheckCircle2, MessageSquareWarning, ShieldCheck, UserPlus, ChevronDown, Check, FileText, Globe, LayoutDashboard, LogOut, Moon, Plus, Search, Sun, Users, UserCog, History, Tags, LayoutTemplate, Sparkles, FolderOpen, Inbox } from "lucide-react";
+import { Bell, CheckCircle2, MessageSquareWarning, Mail, AlertTriangle, ShieldCheck, UserPlus, ChevronDown, Check, FileText, Globe, LayoutDashboard, LogOut, Moon, Plus, Search, Sun, Users, UserCog, History, Tags, LayoutTemplate, Sparkles, FolderOpen, Inbox } from "lucide-react";
 import { api } from "./ui";
 import { useSite } from "./site";
 import { CommandPalette } from "./CommandPalette";
@@ -55,7 +55,7 @@ export function Nav({ user }: { user: User }) {
   const fresh = notes.filter((n) => !n.seen), earlier = notes.filter((n) => n.seen);
   const unread = fresh.length;
   const openBell = () => { if (bell) { closeBell(); return; } onScreen.current = fresh.map((n) => n.key); setBell(true); };
-  const NOTE_IC: Record<string, React.ReactNode> = { approve: <UserPlus size={15} />, review: <ShieldCheck size={15} />, changes: <MessageSquareWarning size={15} />, live: <CheckCircle2 size={15} /> };
+  const NOTE_IC: Record<string, React.ReactNode> = { approve: <UserPlus size={15} />, review: <ShieldCheck size={15} />, changes: <MessageSquareWarning size={15} />, live: <CheckCircle2 size={15} />, message: <Mail size={15} />, failed: <AlertTriangle size={15} /> };
   useOutside(swRef, () => setSwOpen(false), swOpen); useOutside(menuRef, () => setMenu(false), menu);
   useEffect(() => { api("/api/v1/admin/websites").then(setSites).catch(() => {}); }, []);
   // A remembered website that was removed (or that this person lost access to) falls back to "All websites".

@@ -4,6 +4,7 @@ import { admin, fail, json } from "@/lib/http";
 import { hasAiKey } from "@/lib/aisite";
 import { hit } from "@/lib/ratelimit";
 import { generateSection } from "@/lib/sectiongen";
+import { briefOf } from "@/lib/sitecontent";
 import { insertAt, insertSection } from "@/lib/sectioninsert";
 import { listSections } from "@/lib/sectionstyles";
 import { draftFields } from "@/lib/draftfields";
@@ -23,7 +24,7 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   if (!cur) return fail("Not found", 404);
   const d = body.parse(await req.json()); const files = cur.files as DraftFile[];
   const file = files.find((f) => f.path === d.file); if (!file || file.b64) return fail("That page was not found", 404);
-  const r = await generateSection(files, d.file, d.want, (cur.source as { brief?: Parameters<typeof generateSection>[3] } | null)?.brief); if ("error" in r) return fail(r.error, 422);
+  const r = await generateSection(files, d.file, d.want, briefOf(cur.source)); if ("error" in r) return fail(r.error, 422);
   let html: string;
   if (d.after !== undefined) {
     const sec = listSections(file.content)[d.after]; if (!sec) return fail("That place on the page was not found. Reload and try again.", 404);

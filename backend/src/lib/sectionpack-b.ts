@@ -118,14 +118,15 @@ const CONTACT: SectionVariant[] = [
 
 /* ---------------------------------------------------------------- events */
 const EVENTS: SectionVariant[] = [
-  { id: "wb6", name: "Countdown date blocks", description: "The next event with its day, month, start time and seats in big counting blocks, beside a photo that is uncovered.", html: sec(`background:${bg};color:${text}`, `
+  { id: "wb6", name: "Countdown date blocks", description: "The next event with its day, month, start time and seats with a live countdown to it, beside a photo that is uncovered.", html: sec(`background:${bg};color:${text}`, `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(28px,5vw,72px);align-items:center">
       ${pic("aspect-ratio:5/4;border-radius:0", `data-mask="right"`)}
       <div>${kick("Next up")}${h2w("Summer open evening")}
         ${lede("Meet the team, take a look around and ask anything. Drinks and snacks on us.")}
-        <div style="display:flex;flex-wrap:wrap;gap:12px;margin:28px 0">
-          ${[["<span data-count>14</span>", "Day"], ["Jun", "Month"], ["18:30", "Starts"], ["<span data-count>120</span>", "Seats"]].map(([v, k]) => `<div style="flex:1 1 90px;border:1px solid ${border};border-radius:8px;padding:16px 14px;text-align:center"><div style="font-size:clamp(28px,3.6vw,44px);font-weight:800;line-height:1;color:${primary}">${v}</div><div style="margin-top:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:${muted}">${k}</div></div>`).join("")}
-        </div>
+        <div data-countdown><p style="margin:22px 0 0;font-weight:600">Starts <time datetime="2027-06-14T18:30">14 Jun 2027, 18:30</time></p>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 28px">
+          ${[['<b data-cd="d" style="font-weight:inherit">00</b>', "Days"], ['<b data-cd="h" style="font-weight:inherit">00</b>', "Hours"], ['<b data-cd="m" style="font-weight:inherit">00</b>', "Mins"], ['<b data-cd="s" style="font-weight:inherit">00</b>', "Secs"]].map(([v, k]) => `<div style="flex:1 1 90px;border:1px solid ${border};border-radius:8px;padding:16px 14px;text-align:center"><div style="font-size:clamp(28px,3.6vw,44px);font-weight:800;line-height:1;color:${primary}">${v}</div><div style="margin-top:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:${muted}">${k}</div></div>`).join("")}
+        </div></div>
         <p style="margin:0 0 22px;color:${muted}">[street, city]</p>
         ${btn("Reserve a place", "events.html", "", "data-magnetic")}</div>
     </div>`) },

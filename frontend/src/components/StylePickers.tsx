@@ -165,3 +165,30 @@ export function FieldLayoutPicker({ onPick }: { onPick: (layout: string) => void
       <LayoutDrawing id={id} />{name}</button>)}
   </div>);
 }
+
+/** Choice style: how choice buttons and tick-box lists look (dots, chips, cards, buttons), each shown as a tiny drawing, plus the colour of the chosen ones. */
+const CHOICE_LOOKS: [string, string, string][] = [["site", "Website’s own", "As the website made them"], ["plain", "Dots & ticks", "Neat dots and ticks, one per line"],
+  ["chips", "Chips", "Round chips; the chosen one fills with colour"], ["cards", "Cards", "A box for each choice"], ["buttons", "Buttons", "A row of buttons, like a switch"]];
+function ChoiceDrawing({ id, accent }: { id: string; accent: string }) {
+  const wrap: React.CSSProperties = { display: "grid", gap: 4, padding: 6, height: 52, alignContent: "center", borderRadius: 6, background: "var(--panel, #f4f4f5)" };
+  const edge = "1px solid rgba(100,116,139,.55)";
+  const words = (w: string, on = false): React.CSSProperties => ({ display: "block", width: w, height: 3, borderRadius: 2, background: on ? "#fff" : "rgba(100,116,139,.45)" });
+  const dot = (on: boolean): React.CSSProperties => ({ width: 8, height: 8, borderRadius: 99, flex: "none", border: on ? `3px solid ${accent}` : edge, boxSizing: "border-box", background: "var(--card)" });
+  if (id === "plain") return <span aria-hidden="true" style={wrap}>{[true, false, false].map((on, i) => <span key={i} style={{ display: "flex", gap: 4, alignItems: "center" }}><span style={dot(on)} /><span style={words("55%")} /></span>)}</span>;
+  if (id === "chips") return <span aria-hidden="true" style={{ ...wrap, display: "flex", flexWrap: "wrap", gap: 3 }}>{[true, false, false].map((on, i) => <span key={i} style={{ display: "inline-flex", alignItems: "center", padding: "4px 7px", borderRadius: 99, border: on ? `1px solid ${accent}` : edge, background: on ? accent : "var(--card)" }}><span style={words("14px", on)} /></span>)}</span>;
+  if (id === "cards") return <span aria-hidden="true" style={{ ...wrap, gridTemplateColumns: "1fr 1fr" }}>{[true, false].map((on, i) => <span key={i} style={{ display: "flex", gap: 3, alignItems: "center", padding: "8px 4px", borderRadius: 5, border: on ? `1px solid ${accent}` : edge, background: "var(--card)", boxShadow: on ? `0 0 0 1px ${accent}` : undefined }}><span style={dot(on)} /><span style={words("60%")} /></span>)}</span>;
+  if (id === "buttons") return <span aria-hidden="true" style={{ ...wrap, gridTemplateColumns: "1fr 1fr 1fr", gap: 2 }}>{[true, false, false].map((on, i) => <span key={i} style={{ display: "grid", placeItems: "center", padding: "6px 0", borderRadius: 4, border: on ? `1px solid ${accent}` : edge, background: on ? accent : "var(--card)" }}><span style={words("60%", on)} /></span>)}</span>;
+  return <span aria-hidden="true" style={{ ...wrap, placeItems: "center", fontSize: 18, color: "var(--muted)" }}>⟲</span>;
+}
+export function ChoiceStylePicker({ onPick }: { onPick: (style: string, accent: string) => void }) {
+  const [accent, setAccent] = useState("#2563eb"); const [picked, setPicked] = useState("");
+  return (<div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+    <div role="group" aria-label="Choice style" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 6, minWidth: 0 }}>
+      {CHOICE_LOOKS.map(([id, name, hint]) => <button key={id} type="button" aria-pressed={picked === id} title={hint} onClick={() => { setPicked(id); onPick(id, id === "site" ? "" : accent); }}
+        style={{ display: "grid", gap: 4, padding: 6, minWidth: 0, border: `1px solid ${picked === id ? "var(--orange)" : "var(--line)"}`, borderRadius: 10, background: "var(--card)", cursor: "pointer", color: "var(--ink)", font: "600 10.5px system-ui,sans-serif", lineHeight: 1.2, textAlign: "center" }}>
+        <ChoiceDrawing id={id} accent={accent} />{name}</button>)}
+    </div>
+    <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>Chosen colour <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} onBlur={() => { if (picked && picked !== "site") onPick(picked, accent); }} aria-label="Colour of the chosen choice" style={{ width: 40, height: 28, padding: 0, border: 0, background: "none" }} /></label>
+    <span className="mut" style={{ fontSize: 12 }}>For choice buttons and lists of tick boxes. A single &ldquo;I agree&rdquo; tick box keeps its own look. The colour is shared with the form&apos;s button colour.</span>
+  </div>);
+}

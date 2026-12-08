@@ -8,7 +8,7 @@ import { assetPathFor, dataUrl, type DFile, type SelAttrs, type Selection } from
 import type { DraftFields } from "@/components/DraftTextEditor";
 import type { PageSection } from "@/components/useSections";
 import { parseHex } from "@/components/colour";
-import { AddFieldForm, FieldLayoutPicker, FormStylePicker, GradientPicker, ShapePicker } from "@/components/StylePickers";
+import { AddFieldForm, ChoiceStylePicker, FieldLayoutPicker, FormStylePicker, GradientPicker, ShapePicker } from "@/components/StylePickers";
 
 type Applied = (files: DFile[], textFields: DraftFields) => void;
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
@@ -38,6 +38,37 @@ function LogoBox({ logo, send, setErr, done }: { done: () => void; logo: { isIma
       </select></label>
     {logo.isImage && <button type="button" className="btn sm" onClick={async () => { if (await send({ kind: "logotext" }, "Bringing back the text logo…", "Text logo is back")) done(); }}>Use the text logo again</button>}
   </div>);
+}
+/** "Use a video instead": the picture becomes a video from a YouTube or Vimeo link, a link to a video file, or a video file from the computer.
+    Background = plays by itself, silent, looping (a banner video); with a play button = a normal player with sound. */
+const VIDEO_TYPES = ["video/mp4", "video/webm"];
+function VideoBox({ send, setErr, done, background }: { done: () => void; background: boolean; send: (body: Record<string, unknown>, doing: string, done: string) => Promise<boolean>; setErr: (m: string) => void }) {
+  const input = useRef<HTMLInputElement>(null); const [link, setLink] = useState(""); const [mode, setMode] = useState<"background" | "player">("background");
+  const how = background ? "background" : mode;
+  const go = async (body: Record<string, unknown>) => { if (await send({ kind: "tovideo", mode: how, ...body }, "Putting the video in…", how === "background" ? "The picture is now a video that plays by itself" : "The picture is now a video")) { setLink(""); done(); } };
+  const pick = async (f?: File) => {
+    if (input.current) input.current.value = ""; if (!f) return;
+    if (!VIDEO_TYPES.includes(f.type)) { setErr("Use an MP4 or WebM video file."); return; }
+    if (f.size > 6_000_000) { setErr("That video is larger than 6 MB. Use a shorter or smaller clip; 10 to 20 seconds is usually enough for a banner."); return; }
+    await go({ video: { name: f.name, type: f.type, b64: await readFile64(f) } });
+  };
+  const opt = (v: "background" | "player", title: string, hint: string) => (<label style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", border: `1px solid ${how === v ? "var(--orange)" : "var(--line)"}`, borderRadius: 10, cursor: "pointer" }}>
+    <input type="radio" name="video-mode" checked={how === v} onChange={() => setMode(v)} style={{ marginTop: 2 }} /><span><b style={{ fontSize: 13 }}>{title}</b><br /><span className="mut" style={{ fontSize: 12 }}>{hint}</span></span></label>);
+  return (<details style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "6px 10px", margin: "12px 0 4px" }}>
+    <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Use a video instead</summary>
+    <div style={{ display: "grid", gap: 8, marginTop: 8, fontSize: 13 }}>
+      {background ? <span className="mut" style={{ fontSize: 12 }}>This is a background picture, so the video plays behind the words: by itself, silent and looping.</span>
+        : <div role="radiogroup" aria-label="How the video plays" style={{ display: "grid", gap: 6 }}>
+          {opt("background", "Background video", "Plays by itself, silent, over and over. No buttons. Best for a banner.")}
+          {opt("player", "Video with a play button", "Visitors press play and hear the sound.")}</div>}
+      <label style={{ display: "grid", gap: 4 }}>Paste a YouTube or Vimeo address, or a link to an .mp4 file
+        <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" autoComplete="off" spellCheck={false} style={{ width: "100%" }}
+          onKeyDown={(e) => { if (e.key === "Enter" && link.trim()) { e.preventDefault(); void go({ link: link.trim() }); } }} /></label>
+      <button type="button" className="btn dark sm" disabled={!link.trim()} onClick={() => void go({ link: link.trim() })}>Use this video</button>
+      <input ref={input} type="file" accept={VIDEO_TYPES.join(",")} hidden aria-hidden="true" tabIndex={-1} onChange={(e) => pick(e.target.files?.[0])} />
+      <button type="button" className="btn sm" onClick={() => input.current?.click()}>Or upload a video file (MP4, up to 6 MB)</button>
+      <span className="mut" style={{ fontSize: 12 }}>The picture is kept: it shows while the video loads, and you can go back to it any time from the video&apos;s settings.</span>
+    </div></details>);
 }
 export type InspectorActions = { saveText: (before: string, after: string) => void; chooseImage: (src: string) => void; editVector: (index: number) => void };
 const IMG = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
@@ -199,6 +230,7 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
             <img src={dataUrl(f)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></button>))}
         </div></>}
       {!curPath && <p className="mut" style={{ fontSize: 12.5 }}>This picture is drawn by the page&apos;s code, so it can only be changed by asking the AI.</p>}
+      {!sel.logo && <VideoBox send={asset} setErr={setErr} done={onClear} background={sel.tag !== "img"} />}
       <Head icon={<Type size={14} />}>Picture details</Head>
       <div style={{ display: "grid", gap: 8 }}>
         <label style={{ fontSize: 12, color: "var(--muted)" }}>Alternative text (for search and screen readers)
@@ -223,6 +255,7 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
     {sel.kind === "video" && <>
       <input type="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="Paste a new YouTube, Vimeo, Spotify… address" aria-label="New video address" autoComplete="off" spellCheck={false} style={{ width: "100%" }} />
       <button type="button" className="btn dark sm" style={{ marginTop: 8 }} disabled={!video.trim() || !!busy} onClick={() => call({ op: "video", page, path: sel.path, tags: sel.tags, url: video.trim() }, "Changing video…", "Video changed")}>Change video</button>
+      <button type="button" className="btn sm" style={{ marginTop: 8, marginLeft: 6 }} disabled={!!busy} onClick={async () => { if (await asset({ kind: "videoback" }, "Bringing the picture back…", "The picture is back")) onClear(); }}>Use the picture again</button>
     </>}
 
     {(showColor || sel.kind === "image") && <>
@@ -241,7 +274,9 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
       {sel.tags.includes("form") && <details open style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "6px 10px" }}><summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Form style</summary>
         <FormStylePicker onPick={(look, accent) => call({ op: "formstyle", page, path: sel.path, tags: sel.tags, look, accent }, "Changing the form…", look === "site" ? "The form has the website’s own look again" : "Form style changed")} />
         <div style={{ fontWeight: 600, fontSize: 13, margin: "12px 0 6px" }}>Field layout</div>
-        <FieldLayoutPicker onPick={(layout) => call({ op: "formlayout", page, path: sel.path, tags: sel.tags, layout }, "Arranging the fields…", layout === "site" ? "The fields sit as the website made them again" : "Field layout changed")} /></details>}
+        <FieldLayoutPicker onPick={(layout) => call({ op: "formlayout", page, path: sel.path, tags: sel.tags, layout }, "Arranging the fields…", layout === "site" ? "The fields sit as the website made them again" : "Field layout changed")} />
+        <div style={{ fontWeight: 600, fontSize: 13, margin: "12px 0 6px" }}>Choice buttons &amp; tick boxes</div>
+        <ChoiceStylePicker onPick={(style, accent) => call({ op: "formchoices", page, path: sel.path, tags: sel.tags, style, accent }, "Styling the choices…", style === "site" ? "The choices look as the website made them again" : "Choice style changed")} /></details>}
       {sel.tags.includes("form") && <details style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "6px 10px" }}><summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Add a field</summary>
         <div style={{ paddingTop: 8 }}><AddFieldForm busy={!!busy} onAdd={(field) => call({ op: "formfield", page, path: sel.path, tags: sel.tags, field }, "Adding the field…", field.second ? `Fields added: ${field.label} and ${field.second.label}` : `Field added: ${field.label}`)} /></div></details>}
       {(sel.kind === "image" || sel.kind === "block") && <Row label="Shape"><ShapePicker onPick={(s) => style({ shape: s })} /></Row>}

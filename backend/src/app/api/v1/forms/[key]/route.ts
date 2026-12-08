@@ -44,6 +44,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
   const { fields, spam, meta } = cleanFields(entries);
   if (spam) return reply(req, true, SENT_TEXT[meta.kind], 200);   // a bot filled the hidden field: answer as if sent, keep nothing
   if (!Object.values(fields).some((v) => v.trim())) return reply(req, false, "The form was empty.", 422);
+  const missing = meta.req.filter((n) => !(fields[n] ?? "").trim());
+  if (missing.length) return reply(req, false, `Please fill in: ${missing.map((n) => n.replace(/[_-]+/g, " ")).join(", ")}.`, 422);
   const visitor = emailField(fields);
   if (visitor && !validEmail(visitor)) return reply(req, false, "Please check the email address: it does not look complete.", 422);
   const [draft] = await db.select({ id: schema.siteDrafts.id, deletedAt: schema.siteDrafts.deletedAt }).from(schema.siteDrafts).where(eq(schema.siteDrafts.id, draftId));

@@ -25,7 +25,21 @@ export function FlyPanel({ title, onClose, children, footer }: { title: string; 
       el.style.position = "fixed"; el.style.top = `${top}px`; el.style.left = `${r.right + 12}px`; el.style.maxHeight = `${Math.max(240, window.innerHeight - top - 12)}px`;
     };
     place(); window.addEventListener("scroll", place, { passive: true }); window.addEventListener("resize", place);
-    return () => { window.removeEventListener("scroll", place); window.removeEventListener("resize", place); };
+    // Some browsers (seen in Edge) sometimes do not scroll the panel when the wheel turns over it. If a wheel turn has not moved the
+    // panel's content shortly after, it is scrolled here by the same amount; when the browser does scroll it, nothing more happens.
+    const body = el.querySelector<HTMLElement>(".ed-fly-b");
+    const wheel = (e: WheelEvent) => {
+      if (!body || e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      for (let n = e.target as HTMLElement | null; n && n !== body; n = n.parentElement) {   // an inner box that scrolls itself (a long text box) keeps the wheel
+        const cs = getComputedStyle(n); if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return;
+      }
+      const before = body.scrollTop, room = e.deltaY > 0 ? body.scrollHeight - body.clientHeight - before : before;
+      if (room <= 1) return;
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * body.clientHeight : e.deltaY;
+      setTimeout(() => { if (Math.abs(body.scrollTop - before) < 1) body.scrollTop = before + dy; }, 60);
+    };
+    el.addEventListener("wheel", wheel, { passive: true });
+    return () => { window.removeEventListener("scroll", place); window.removeEventListener("resize", place); el.removeEventListener("wheel", wheel); };
   }, []);
   return (<section ref={ref} className="ed-fly" aria-label={title}>
     <div className="ed-fly-h"><b>{title}</b><button type="button" onClick={onClose} aria-label={`Close ${title}`}><X size={15} /></button></div>

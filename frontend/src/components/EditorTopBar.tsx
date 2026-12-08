@@ -45,6 +45,15 @@ export function EditorTopBar(p: TopBarProps) {
   const fonts = useMemo(() => siteFonts(files), [files]);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => { api(`/api/v1/admin/drafts/${draftId}/history`).then((h) => setHist(h)).catch(() => setHist(null)); }, [draftId, files]);
+  // how many files differ from what is live (PUB-06): checked a moment after each change, without asking GitHub
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    if (!p.published) { setPending(0); return; }
+    const t = setTimeout(() => { api(`/api/v1/admin/drafts/${draftId}/republish`).then((r) => setPending(r.pending ?? 0)).catch(() => setPending(0)); }, 700);
+    const done = () => setPending(0);   // Pages says the changes went live
+    window.addEventListener("cms:published", done);
+    return () => { clearTimeout(t); window.removeEventListener("cms:published", done); };
+  }, [draftId, files, p.published]);
   useEffect(() => { if (!menu) return; const h = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, [menu]);
   const selKey = sel ? sel.path.join(".") : "";
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -161,7 +170,10 @@ export function EditorTopBar(p: TopBarProps) {
       <button type="button" className="etb-ic" title="Redo" aria-label="Redo" disabled={!hist?.canRedo} onClick={() => move("redo")}><Redo2 size={16} /></button>
       {sel && <button type="button" className="btn sm" onClick={p.onClear} style={{ marginLeft: 4 }}>Done</button>}
       <button type="button" className="etb-t" onClick={p.onPreview} title="See the site as visitors do" style={{ marginLeft: 6 }}><Eye size={15} /> Preview</button>
-      <button type="button" className="btn sm dark" onClick={p.onPublish} style={{ marginLeft: 6 }}>{p.published ? "Published" : "Publish"}</button>
+      {p.published && pending > 0
+        ? <button type="button" className="btn sm dark" onClick={p.onPages} style={{ marginLeft: 6 }} title={`${pending} file${pending > 1 ? "s" : ""} changed since the last publish. The live website does not show ${pending > 1 ? "them" : "it"} yet. Open Pages to publish.`}>
+            <span aria-hidden="true" style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: "#f59e0b", marginRight: 6 }} />Not live yet · {pending}</button>
+        : <button type="button" className="btn sm dark" onClick={p.onPublish} style={{ marginLeft: 6 }}>{p.published ? "Published" : "Publish"}</button>}
     </span>
   </div>);
 }

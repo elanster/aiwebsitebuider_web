@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { db, schema } from "@/db";
@@ -11,7 +11,7 @@ async function nameMap(ids: (string | null)[]) {
   if (!list.length) return new Map<string, string>();
   return new Map((await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, list))).map((u) => [u.id, u.name]));
 }
-type Note = { id: string; kind: "approve" | "review" | "changes" | "live"; title: string; text: string; href: string; at: string; action: boolean; stamp?: string };
+type Note = { id: string; kind: "approve" | "review" | "changes" | "live" | "message" | "failed"; title: string; text: string; href: string; at: string; action: boolean; stamp?: string };
 
 /** The bell in the top bar. Each person only gets what concerns them:
  *  Super Admin: new accounts to approve + articles waiting for review on every website.
@@ -70,6 +70,23 @@ async function buildNotes(user: User) {
       const live = await db.query.blogs.findMany({ where: and(isNull(schema.blogs.deletedAt), eq(schema.blogs.authorId, user.id), inArray(schema.blogs.websiteId, all), eq(schema.blogs.status, "PUBLISHED"), gte(schema.blogs.publishedAt, new Date(Date.now() - 14 * 864e5))),
         orderBy: desc(schema.blogs.publishedAt), limit: 5, columns: { id: true, title: true, publishedAt: true }, with: { website: { columns: { name: true } } } });
       for (const b of live) notes.push({ id: "l" + b.id, kind: "live", title: `“${b.title}” is live`, text: `Published on ${b.website?.name ?? "your website"}`, href: `/content?open=blogs:${b.id}`, at: (b.publishedAt ?? new Date()).toISOString(), action: false });
+    }
+  }
+  // Publishing that failed, on the websites this person publishes for (PUB-13): it stays in the bell until a publish works again.
+  if (publishFor.length) {
+    const failed = await db.select({ id: schema.websites.id, name: schema.websites.name, msg: schema.websites.gitMessage, at: schema.websites.gitAt }).from(schema.websites)
+      .where(and(inArray(schema.websites.id, publishFor), eq(schema.websites.gitStatus, "FAILED"), isNull(schema.websites.deletedAt))).limit(10);
+    for (const w of failed) notes.push({ id: "gf" + w.id, kind: "failed", title: `Publishing failed: ${w.name}`, text: (w.msg || "The website could not be updated. Open it to try again.").slice(0, 140), href: "/websites", at: (w.at ?? new Date()).toISOString(), action: true });
+  }
+  // New form messages (EML-04), for those who may read the inbox: a Super Admin for every website, a Website Admin for their own websites.
+  if (isSuper || user.role === "WEBSITE_ADMIN") {
+    const D = schema.siteDrafts, F = schema.formSubmissions, W = schema.websites;
+    const mine = isSuper ? null : (await db.select({ id: schema.websiteUsers.websiteId }).from(schema.websiteUsers).where(eq(schema.websiteUsers.userId, user.id))).map((r) => r.id);
+    if (!mine || mine.length) {
+      const rows = await db.select({ draftId: F.draftId, name: sql<string>`coalesce(max(${W.name}), max(${D.name}))`, n: sql<number>`count(*)::int`, last: sql<Date>`max(${F.createdAt})` })
+        .from(F).innerJoin(D, and(eq(D.id, F.draftId), isNull(D.deletedAt))).leftJoin(W, and(eq(W.id, D.websiteId), isNull(W.deletedAt)))
+        .where(and(isNull(F.readAt), mine ? inArray(D.websiteId, mine) : undefined)).groupBy(F.draftId).orderBy(desc(sql`max(${F.createdAt})`)).limit(10);
+      for (const r of rows) notes.push({ id: "m" + r.draftId, stamp: "m" + new Date(r.last).getTime(), kind: "message", title: `${r.n} new message${r.n === 1 ? "" : "s"}: ${r.name}`, text: "From the website’s forms. Open Enquiries to read and reply.", href: `/drafts/${r.draftId}/inbox`, at: new Date(r.last).toISOString(), action: true });
     }
   }
   notes.sort((a, b) => +new Date(b.at) - +new Date(a.at));

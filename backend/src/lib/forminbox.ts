@@ -132,8 +132,10 @@ export function wireForms(files: DraftFile[], endpoint: string, opts: { thanks?:
       tag = dropAttr(tag, "enctype");
       if (/^mailto:/i.test(was) && !/\sdata-mailto\s*=/i.test(tag)) tag = tag.replace(/^<form\b/i, `<form data-mailto="${was.replace(/^mailto:/i, "").split("?")[0].replace(/"/g, "")}"`);
       wired++;
+      // the fields the form marks as required, so the server can refuse a message without them even when sent with no script (FRM-11)
+      const req = /name\s*=\s*["']?_req\b/i.test(body) ? [] : [...new Set([...body.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)].map((m) => m[0]).filter((t) => /\srequired\b/i.test(t) && !/\stype\s*=\s*["']?(hidden|submit|button|file|image|reset)\b/i.test(t)).map((t) => (attr(t, "name") ?? "").trim()).filter((n) => n && !n.startsWith("_")))].slice(0, 30);
       const next = thanks && thanks !== f.path && !/name\s*=\s*["']?_next\b/i.test(body) ? `<input type="hidden" name="_next" value="${relLink(f.path, thanks).replace(/"/g, "")}">` : "";
-      return tag + HONEYPOT + `<input type="hidden" name="_page" value="${pageOf(f.path).replace(/"/g, "")}"><input type="hidden" name="_kind" value="${kind}">` + next + (opts.test ? `<input type="hidden" name="_test" value="${opts.test.replace(/[^\w-]/g, "")}">` : "");   // the page the message came from (FRM-20) and what the form is for
+      return tag + HONEYPOT + `<input type="hidden" name="_page" value="${pageOf(f.path).replace(/"/g, "")}"><input type="hidden" name="_kind" value="${kind}">` + next + (req.length ? `<input type="hidden" name="_req" value="${req.join(",").replace(/"/g, "")}">` : "") + (opts.test ? `<input type="hidden" name="_test" value="${opts.test.replace(/[^\w-]/g, "")}">` : "");   // the page the message came from (FRM-20) and what the form is for
     });
     if (wired > before) {
       content = content.split(MAILTO_NOTE).join(INBOX_NOTE);
@@ -144,16 +146,17 @@ export function wireForms(files: DraftFile[], endpoint: string, opts: { thanks?:
   return { files: out, wired, accountForms };
 }
 
-export type FormMeta = { page: string; ms: number | null; next: string; kind: FormKind; test: string };
+export type FormMeta = { page: string; ms: number | null; next: string; kind: FormKind; test: string; req: string[] };
 /** Cleans what a visitor sent: at most 30 fields, names up to 60 characters, values up to 5,000; files and the honeypot are dropped.
     Spam: the hidden field filled in, sent within 2.5 seconds of opening the page, or a message full of links. */
 export function cleanFields(entries: [string, unknown][]): { fields: Record<string, string>; spam: boolean; meta: FormMeta } {
-  const fields: Record<string, string> = {}; let spam = false; const meta: FormMeta = { page: "", ms: null, next: "", kind: "message", test: "" };
+  const fields: Record<string, string> = {}; let spam = false; const meta: FormMeta = { page: "", ms: null, next: "", kind: "message", test: "", req: [] };
   for (const [k, v] of entries) {
     if (typeof v !== "string") continue;
     if (k === "_gotcha") { if (v.trim()) spam = true; continue; }
     if (k === "_page") { if (/^\/[\w./-]{0,199}$/.test(v)) meta.page = v; continue; }
     if (k === "_t") { const n = Number(v); if (Number.isFinite(n) && n >= 0) meta.ms = n; continue; }
+    if (k === "_req") { meta.req = v.split(",").map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 30); continue; }
     if (k === "_test") { meta.test = v.slice(0, 64); continue; }
     if (k === "_next") { meta.next = v.trim().slice(0, 500); continue; }
     if (k === "_kind") { if (v === "subscribe" || v === "booking") meta.kind = v; continue; }

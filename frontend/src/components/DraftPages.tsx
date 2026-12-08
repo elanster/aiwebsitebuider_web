@@ -50,7 +50,7 @@ export function DraftPages({ draftId, page, files, published, onApplied, onOpen,
     setErr(""); setMsg(""); setBusy(dry ? "Checking what would change…" : "Publishing to the live website…");
     try {
       const r = await api(`${base}/republish`, { method: "POST", body: { dry, force, ignoreProblems } });
-      setChanges(r); if (!dry) { setMsg(r.nothing ? "The live website already matches." : `Published: ${r.added.length} added, ${r.changed.length} changed, ${r.removed.length} removed.`); if (!r.nothing) setChanges(null); }
+      setChanges(r); if (!dry) { setMsg(r.nothing ? "The live website already matches." : `Published: ${r.added.length} added, ${r.changed.length} changed, ${r.removed.length} removed.`); if (!r.nothing) setChanges(null); window.dispatchEvent(new Event("cms:published")); }
     } catch (e) {
       setErr((e as Error).message);
     } finally { setBusy(""); }

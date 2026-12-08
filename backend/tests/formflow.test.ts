@@ -35,7 +35,7 @@ test("Forms: wiring marks the kind, adds the page and the script once, and never
 test("Forms: the page, the kind and the thank-you page are read; quick sends and link spam are caught", () => {
   const r = cleanFields([["name", "Ann"], ["_page", "/contact.html"], ["_kind", "booking"], ["_t", "8000"], ["_next", "thanks.html"]]);
   assert.deepEqual(r.fields, { name: "Ann" }); assert.equal(r.spam, false);
-  assert.deepEqual(r.meta, { page: "/contact.html", ms: 8000, next: "thanks.html", kind: "booking", test: "" });
+  assert.deepEqual(r.meta, { page: "/contact.html", ms: 8000, next: "thanks.html", kind: "booking", test: "", req: [] });
   assert.equal(cleanFields([["name", "Bot"], ["_t", "300"]]).spam, true);
   assert.equal(cleanFields([["message", "http://a http://b http://c http://d http://e"]]).spam, true);
   assert.equal(cleanFields([["_page", "javascript:alert(1)"]]).meta.page, "");
@@ -51,7 +51,7 @@ test("Forms: the thank-you page must be on the same website; the visitor's email
   assert.match(mail.text, /Thank you for your message/); assert.equal(mail.replyTo, "owner@glow.example");
 });
 
-import { addFormField, FIELD_LAYOUTS, FORM_STYLES, formLayoutOf, formStyleOf, setFormLayout, setFormStyle, withFormStyles } from "../src/lib/formstyle";
+import { addFormField, CHOICE_STYLES, FIELD_LAYOUTS, FORM_STYLES, formChoicesOf, formLayoutOf, formStyleOf, setFormChoices, setFormLayout, setFormStyle, withFormStyles } from "../src/lib/formstyle";
 test("Form style: picking a look marks the form, adds one style block, changes cleanly, and 'site' takes it away", () => {
   const html = `<!doctype html><html><head><title>C</title></head><body><section><form method="post" style="margin:0"><label>Name <input name="name"></label><button>Send</button></form></section></body></html>`;
   const files = [{ path: "contact.html", content: html }];
@@ -232,4 +232,60 @@ test("Field layout: marks the form's boxes, rows and holder, writes the rules on
   const bare = [{ path: "p.html", content: `<html><body><form><label for="n">Name</label>\n<input id="n" name="name"><button>Send</button></form></body></html>` }];
   const w = setFormLayout(bare, "p.html", [0], ["form"], "stacked"); assert.ok(w.ok); if (!w.ok) return;
   assert.match(w.files[0].content, /<form data-fl="stacked" data-fc><div data-fb><label for="n">Name<\/label>\n<input id="n" name="name"><\/div><button>/);
+});
+
+test("Choice style: marks the form, writes the rules once, keeps a lone tick box alone, shares the colour, and 'site' takes it away", () => {
+  const FORM = `<html><head></head><body><form class="form" style="gap:8px">
+      <fieldset><legend>Topic</legend><label><input type="radio" name="t" value="x"> x</label><label><input type="radio" name="t" value="y"> y</label></fieldset>
+      <label><input type="checkbox" name="agree"> I agree</label>
+      <button type="submit">Send</button>
+    </form></body></html>`;
+  const files = [{ path: "c.html", content: FORM }];
+  const a = setFormChoices(files, "c.html", [0], ["form"], "chips", "#ff0000"); assert.ok(a.ok); if (!a.ok) return;
+  const html = a.files[0].content;
+  assert.match(html, /<form data-fo="chips" class="form" style="--fs-a:#ff0000;gap:8px">/);
+  assert.equal((html.match(/<style data-cms-formstyles>/g) ?? []).length, 1);
+  assert.match(html, /form\[data-fo="chips"\]\[data-fo\] label:has\(> input\[type=radio\]\):has\(> input:checked\)/);
+  // a lone tick box (I agree) is only styled when it sits beside other tick boxes
+  assert.match(html, /label:has\(> input\[type=checkbox\]\):is\(:has\(\+ label > input\[type=checkbox\]\), label \+ label\)/);
+  assert.equal(formChoicesOf(/<form\b[^>]*>/.exec(html)![0]), "chips");
+  // another style replaces it; no colour given keeps the colour
+  const b = setFormChoices(a.files, "c.html", [0], ["form"], "cards"); assert.ok(b.ok); if (!b.ok) return;
+  assert.match(b.files[0].content, /<form data-fo="cards" class="form" style="--fs-a:#ff0000;gap:8px">/);
+  for (const s of CHOICE_STYLES) { const r = setFormChoices(files, "c.html", [0], ["form"], s); assert.ok(r.ok); if (r.ok) assert.match(r.files[0].content, new RegExp(`form\[data-fo="${s}"\]`)); }
+  // with a form style too: both sets of rules in the one block
+  const both = setFormStyle(b.files, "c.html", [0], ["form"], "rounded"); assert.ok(both.ok); if (!both.ok) return;
+  assert.match(both.files[0].content, /data-fs="rounded"/); assert.match(both.files[0].content, /data-fo="cards"/);
+  assert.equal((both.files[0].content.match(/<style data-cms-formstyles>/g) ?? []).length, 1);
+  // back to the website's own
+  const s = setFormChoices(b.files, "c.html", [0], ["form"], "site"); assert.ok(s.ok); if (!s.ok) return;
+  assert.doesNotMatch(s.files[0].content, /data-fo=|data-cms-formstyles/);
+  assert.equal(setFormChoices(files, "c.html", [0], ["form"], "zigzag").ok, false);
+  assert.equal(setFormChoices(files, "c.html", [0], ["form"], "chips", "red").ok, false);
+  const none = [{ path: "p.html", content: `<html><body><form><input name="name"><button>Send</button></form></body></html>` }];
+  const n = setFormChoices(none, "p.html", [0], ["form"], "chips"); assert.equal(n.ok, false); if (!n.ok) assert.match(n.error, /no choice buttons/);
+});
+
+test("Drop-downs: a website that styles only its text boxes gets the same look for drop-downs, from its own CSS", async () => {
+  const { dropdownRules } = await import("../src/lib/formstyle");
+  const css = `.form input,.form textarea{font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+    .form input:focus,.form textarea:focus{outline:3px solid red}
+    .form input[type=checkbox]{width:auto}
+    .form input::placeholder{color:#999}
+    @media (max-width:600px){.form input{padding:8px}}
+    .box select{color:blue} .box input{color:blue}`;
+  const r = dropdownRules(css);
+  assert.match(r, /\.form select\{font:inherit;padding:12px 14px;border:1px solid var\(--line\);border-radius:10px\}/);
+  assert.match(r, /\.form select:focus\{outline:3px solid red\}/);
+  assert.doesNotMatch(r, /checkbox|placeholder|padding:8px|\.box select/);
+  const page = `<html><head><link rel="stylesheet" href="css/style.css"></head><body><form class="form"><label>Name<input name="name"></label><button>Send</button></form></body></html>`;
+  const files = [{ path: "c.html", content: page }, { path: "css/style.css", content: css }];
+  const a = addFormField(files, "c.html", [0], ["form"], { type: "select", label: "Topic", options: ["A", "B"] }); assert.ok(a.ok); if (!a.ok) return;
+  assert.equal((a.files[0].content.match(/<style data-cms-selects>/g) ?? []).length, 1);
+  assert.match(a.files[0].content, /<style data-cms-selects>\.form select\{/);
+  // made again on every form change, never twice; a form with no drop-down gets none
+  const b = setFormStyle(a.files, "c.html", [0], ["form"], "site"); assert.ok(b.ok); if (!b.ok) return;
+  assert.equal((b.files[0].content.match(/<style data-cms-selects>/g) ?? []).length, 1);
+  const t = addFormField(files, "c.html", [0], ["form"], { type: "text", label: "City" }); assert.ok(t.ok); if (!t.ok) return;
+  assert.doesNotMatch(t.files[0].content, /data-cms-selects/);
 });

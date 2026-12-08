@@ -32,11 +32,11 @@ export function siteVocabulary(files: DraftFile[]): { classes: string[]; vars: s
   return { classes, vars };
 }
 
-type Facts = { name?: string; phone?: string; email?: string; address?: string; notes?: string; services?: string; about?: string };
+type Facts = { name?: string; phone?: string; email?: string; address?: string; hours?: string; notes?: string; services?: string; about?: string };
 /** The client's own facts for the section: the only facts it may state. */
 export function factLines(b?: Facts): string {
   if (!b) return "";
-  const rows = [["Name", b.name], ["What it is", b.about], ["Phone", b.phone], ["Email", b.email], ["Address", b.address], ["Offer", b.services?.replace(/\s*\n\s*/g, "; ")], ["Other facts (times, notes)", b.notes]].filter(([, v]) => v && String(v).trim());
+  const rows = [["Name", b.name], ["What it is", b.about], ["Phone", b.phone], ["Email", b.email], ["Address", b.address], ["Opening hours", b.hours?.replace(/\s*\n\s*/g, "; ")], ["Offer", b.services?.replace(/\s*\n\s*/g, "; ")], ["Other facts (times, notes)", b.notes]].filter(([, v]) => v && String(v).trim());
   return rows.length ? `CLIENT FACTS (use exactly; these are the only facts you may state):\n${rows.map(([k, v]) => `- ${k}: ${String(v).trim().slice(0, 400)}`).join("\n")}\n` : "";
 }
 

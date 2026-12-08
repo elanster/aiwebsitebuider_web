@@ -247,8 +247,12 @@ export async function gitPublish(websiteId: string, opts: { force?: string[]; wh
           commit = await commitFiles(repo, branch, head, P.changes, `CMS: ${opts.why || "publish"} (${names})`);
         }
         // Remember what is now in the repo (also when nothing changed: the first run records every page's untouched original).
-        for (const s of P.state) await db.insert(schema.gitFiles).values({ websiteId, ...s }).onConflictDoUpdate({ target: [schema.gitFiles.websiteId, schema.gitFiles.path], set: { kind: s.kind, original: s.original, lastSha: s.lastSha, updatedAt: new Date() } });
-        for (const d of P.drop) await db.delete(schema.gitFiles).where(and(eq(schema.gitFiles.websiteId, websiteId), eq(schema.gitFiles.path, d)));
+        // All in one transaction: if the server stops half-way, the records are not left half-updated (which made the next publish
+        // think files had been "changed outside the CMS").
+        await db.transaction(async (tx) => {
+          for (const s of P.state) await tx.insert(schema.gitFiles).values({ websiteId, ...s }).onConflictDoUpdate({ target: [schema.gitFiles.websiteId, schema.gitFiles.path], set: { kind: s.kind, original: s.original, lastSha: s.lastSha, updatedAt: new Date() } });
+          for (const d of P.drop) await tx.delete(schema.gitFiles).where(and(eq(schema.gitFiles.websiteId, websiteId), eq(schema.gitFiles.path, d)));
+        });
         const extra = { written: P.touched.slice(0, 200), mode: P.dir ? `folder ${P.dir}/` : "design article.html" };
         result = P.warnings.length
           ? { status: "WARN", message: `${P.changes.length ? `${P.changes.length} file(s) written. ` : ""}${P.warnings.join(" · ")}`, files: P.changes.length, commit: P.changes.length ? commit : undefined, warnings: P.warnings, ...extra }

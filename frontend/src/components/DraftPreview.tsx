@@ -4,7 +4,7 @@ import { resizeBox } from "@/lib/vectorGeometry";
 
 export type DFile = { path: string; content: string; b64?: boolean };
 const MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", ico: "image/x-icon",
-  woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf", mp4: "video/mp4", json: "application/json", txt: "text/plain" };
+  woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf", mp4: "video/mp4", webm: "video/webm", json: "application/json", txt: "text/plain" };
 const ext = (p: string) => p.split(".").pop()!.toLowerCase();
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
 const norm = (base: string, rel: string) => { const out: string[] = []; for (const s of (base + rel.split(/[?#]/)[0]).split("/")) { if (s === ".") continue; if (s === "..") out.pop(); else out.push(s); } return out.join("/"); };
@@ -287,6 +287,6 @@ export const Preview = forwardRef<PreviewHandle, { files: DFile[]; page: string;
     </div>);
     return (<div className="card" style={{ padding: 12 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>{pages.map((p) => <button key={p} className={"btn sm" + (page === p ? " dark" : "")} onClick={() => setPage(p)}>{p}</button>)}</div>
-      <iframe ref={frame} onLoad={restore} title="Website preview" sandbox={forms ? "allow-scripts allow-forms" : "allow-scripts"} srcDoc={doc} style={{ width: "100%", height, border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff" }} />
+      <iframe ref={frame} onLoad={restore} title="Website preview" sandbox={`allow-scripts allow-popups allow-popups-to-escape-sandbox${forms ? " allow-forms" : ""}`} srcDoc={doc} style={{ width: "100%", height, border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff" }} />
     </div>);
   });

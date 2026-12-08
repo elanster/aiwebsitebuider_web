@@ -3244,3 +3244,85 @@ Each item lists, where they apply: priority, screen, problem, impact, root cause
 - The fixes make forms and inboxes work for an agency team that runs the sites.
 - Self-serve use by customers is still blocked by the editor, publishing and ownership issues above.
 - None of these fixes has been tried in a running app, so the checks in section G are needed before any release.
+
+## Elanster CMS: gap work and recheck (8 Dec 2026)
+
+**Branch:** `dev_hensalin`. These changes are not committed and not deployed.
+
+**How this was checked:**
+- Backend tests: 500 pass, including a new `backend/tests/auditgaps.test.ts`.
+- Type checks pass for both the backend and the frontend.
+- Part of the section G walkthrough in the in-app browser (Chromium):
+  - Every editor side panel opens with no console errors.
+  - The mouse wheel scrolls the settings panels.
+  - The tick route answers 503 when no `CRON_SECRET` is set.
+
+**Not checked:**
+- Microsoft Edge itself.
+- Real email.
+- Real publishing to Git or hosting.
+- A real scheduler calling the tick route.
+
+### A. Fixed in this round
+
+| ID | What changed |
+|---|---|
+| FRM-11 | Each form sends the list of its required fields (`_req`). The server refuses a message that leaves one empty ("Please fill in: …"), even when the page script is off. |
+| GEN-09 | `[hours]` placeholders are filled from the opening hours in the SEO panel's business details. A day-by-day list gets each day's times, or "Closed". Name, phone, email and address also fall back to the business details. The AI section writer is given the hours too. |
+| JOB-03 | The tick route also publishes blog posts whose scheduled time has passed. |
+| PUB-13 / EML-04 | The bell shows failed Git publishes, and unread form messages grouped by website (Super Admin sees all; Website Admin sees their own). |
+| CMS-22 | Restoring an old version of a page that is waiting for review needs publish rights. Restoring any version needs edit rights. |
+| PUB-11 | Git file changes are saved in one database transaction, so a failure no longer leaves half a set. |
+| PUB-16 | After publishing, the sync from Git runs in the background (`after()`), so the request no longer waits on it. |
+| INT-09 | Search-engine files on a publish use the live domain, falling back to the SEO site URL. |
+| UX (Edge) | Settings side panels scroll again. The panel body is a scroll box with `min-height:0`, and a wheel fallback moves it if the browser did not. **Needs confirming in Edge.** |
+| BKG-05 | The countdown section now counts down live to the date written in it (days, hours, minutes, seconds), using a new countdown kit module. Editing the date text changes the countdown. |
+| PUB-06 | Once a website is published, the editor top bar shows **Not live yet · N** when the draft has changes the live site does not have. It is worked out from the saved file fingerprints, without asking GitHub, and clicking it opens Pages to publish. **Not seen live: no draft here is published.** |
+| CMS-19 | Picking a section background colour also sets white or near-black text, whichever reads better, unless a text colour is chosen at the same time. |
+| Forms (asked for) | Choice button styles, a dropdown look that matches the form style, links in Preview (maps), and "Use a video instead" for pictures and backgrounds. |
+
+### B. Rechecked and already fixed by earlier work
+
+FRM-06, FRM-14, FRM-20, FEED-02, FEED-04, GEN-11, INT-02, and INT-03 (manual entry).
+
+**Partly fixed:**
+- **Forms:** FRM-03, FRM-09, FRM-10, FRM-12.
+- **Feeds:** FEED-03, FEED-05, FEED-08, FEED-10.
+- **Commerce:** COM-07.
+- **Content editing:** CMS-01, CMS-02, CMS-06, CMS-08, CMS-10, CMS-11.
+- **Generation:** GEN-05, GEN-08.
+- **Integrations:** INT-01, INT-04, INT-10.
+- **Jobs, email and security:** JOB-01, EML-01, SEC-01.
+
+### C. Waiting on a decision (no code can close these alone)
+
+| Decision | Findings |
+|---|---|
+| Payments provider | COM-01, COM-04, INT-05 |
+| Bookings: embed a service or build one | BKG-01, BKG-03 |
+| CAPTCHA provider | FRM-10 |
+| Cookie consent policy | FEED-09, INT-01 |
+| File storage (object store) | FEED-08, FRM-18, CMS-14 |
+| GitHub App and organisation | PUB-01, PUB-02 |
+| Hosting provider | PUB-03, PUB-04, PUB-07 |
+| Scheduler and `CRON_SECRET` | JOB-01 |
+| Email account (`RESEND_API_KEY`, `EMAIL_FROM`) | EML-01 |
+| Owners in the visual editor; may owners publish | CMS-01, CMS-04, PUB-05 |
+| Accounts, tenancy and billing | ACC-01, ACC-06, ACC-07 |
+| Revoke the committed Groq key (it is still in git history and `backend/.env.local`) | SEC-01 |
+| Fonts, menu model, templates, webhooks, delete or offline behaviour | CMS-07, CMS-09, GEN-02, GEN-03, JOB-07, PUB-12 |
+
+### D. Small code-only items still open
+
+- **Publishing:** PUB-09, PUB-10.
+- **Content editing:**
+  - CMS-05 (favicon)
+  - CMS-06 (canonical override)
+  - CMS-12, CMS-13, CMS-15 to CMS-18
+  - CMS-21 (link fields)
+- **Generation:** GEN-04, GEN-06.
+- **Feeds:** FEED-05 (change a map's address).
+- **Bookings:** BKG-02.
+- **Others:** EML-02, ACC-05, INT-08, FRM-09 (server paging), COM-02, COM-03, COM-06.
+
+**Release readiness: unchanged. Not ready for customers to use on their own.** The blockers in section C come first.

@@ -102,6 +102,18 @@ export function mergeStyleAttr(tag: string, decls: Record<string, string | null>
 }
 
 export type Result = { ok: true; files: DraftFile[] } | { ok: false; error: string };
+
+/** Relative luminance of a #rgb or #rrggbb colour (WCAG). */
+function luminance(hex: string): number {
+  const h = hex.replace("#", ""); const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+  const [r, g, b] = [0, 2, 4].map((i) => { const c = parseInt(full.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** White or near-black text, whichever reads better on this background (the higher contrast ratio). */
+export function readableOn(hex: string): string {
+  const l = luminance(hex); const onWhite = 1.05 / (l + 0.05), onDark = (l + 0.05) / (luminance("#111111") + 0.05);
+  return onWhite >= onDark ? "#ffffff" : "#111111";
+}
 const withPage = (files: DraftFile[], page: string, fn: (html: string) => string | null): Result => {
   const f = files.find((x) => x.path === page && !x.b64); if (!f) return { ok: false, error: "That page was not found." };
   const next = fn(f.content); if (next === null) return { ok: false, error: "That part of the page could not be found any more. Click it again." };
@@ -111,6 +123,9 @@ const withPage = (files: DraftFile[], page: string, fn: (html: string) => string
 /** Sets or clears style properties on one element. `props`: { color: "#e86a2a", fontSize: "32px", fontWeight: "" } (empty = remove). */
 export function setElementStyle(files: DraftFile[], page: string, path: number[], tags: string[], props: Record<string, string>): Result {
   const decls: Record<string, string | null> = {};
+  // a new background colour brings a readable text colour with it, unless one was chosen too (CMS-19)
+  const bg = typeof props.background === "string" ? props.background.trim() : "";
+  if (props.color === undefined && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(bg)) props = { ...props, color: readableOn(bg) };
   for (const [k, raw] of Object.entries(props)) {
     if (k === "backgroundPhoto") {   // a section background picture (like the builders' "Replace background"): one of the site's own pictures, under a dark tint so text stays readable
       const v = String(raw).trim();

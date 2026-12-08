@@ -3,12 +3,21 @@
    point to the site's real pages (a "Get in touch" button goes to the contact page) instead of "#". Only facts the site already has are used;
    a placeholder with no known fact stays in [brackets] so the person sees what to write. Nothing is invented. */
 import type { DraftFile } from "@/db/schema";
+import { readSeo } from "@/lib/siteseo";
 
-export type SiteFacts = { name: string; phone: string; phoneLink?: string; email: string; address: string; pages: { href: string; label: string }[] };
-type Brief = { name?: string; phone?: string; email?: string; address?: string } | undefined;
+export type SiteFacts = { name: string; phone: string; phoneLink?: string; email: string; address: string; hours?: string; pages: { href: string; label: string }[] };
+type Brief = { name?: string; phone?: string; email?: string; address?: string; hours?: string } | undefined;
 
 const strip = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The facts a draft keeps: what was typed when the site was made, and where that is empty, the business details from the SEO panel. */
+export function briefOf(source: unknown): NonNullable<Brief> & Record<string, string | undefined> {
+  const brief = ((source && typeof source === "object" ? (source as { brief?: unknown }).brief : null) ?? {}) as Record<string, string | undefined>;
+  const b = readSeo(source).business;
+  const address = [b.street, b.city, b.region, b.postcode].filter(Boolean).join(", ");
+  return { ...brief, name: brief.name || b.name, phone: brief.phone || b.phone, email: brief.email || b.email, address: brief.address || address, hours: brief.hours || b.hours };
+}
 
 export function siteFacts(files: DraftFile[], page: string, brief?: Brief): SiteFacts {
   const pages = files.filter((f) => /\.html?$/i.test(f.path) && !f.b64);
@@ -27,6 +36,7 @@ export function siteFacts(files: DraftFile[], page: string, brief?: Brief): Site
     phoneLink: brief?.phone ? undefined : tel?.[1].trim(),
     email: (brief?.email || mail).slice(0, 120),
     address: (brief?.address || addr).slice(0, 160),
+    hours: (brief?.hours || "").slice(0, 600),
     pages: [...new Map(navLinks.map((l) => [l.href, l])).values()],
   };
 }
@@ -47,11 +57,30 @@ export function routeFor(label: string, pages: SiteFacts["pages"]): string | nul
   return null;
 }
 
+const DAY_ORDER = ["mo", "tu", "we", "th", "fr", "sa", "su"];
+/** The opening times typed in the SEO panel ("Mon-Fri 9:00-17:00" lines) for a row labelled with a day ("Saturday", "Monday to Friday"):
+    the time part of the line that covers that day, "Closed" when no line does, or null when the label names no day. */
+export function hoursFor(label: string, text: string): string | null {
+  const day = /\b(mo|tu|we|th|fr|sa|su)[a-z]*/i.exec(label)?.[1].toLowerCase(); if (!day) return null;
+  for (const line of text.split(/\n|;/).map((x) => x.trim()).filter(Boolean)) {
+    const m = /^([a-z]{2})[a-z]*\.?\s*(?:(?:-|–|to)\s*([a-z]{2})[a-z]*\.?)?\s*[:,]?\s*(.+)$/i.exec(line); if (!m) continue;
+    const a = DAY_ORDER.indexOf(m[1].toLowerCase()), b = m[2] ? DAY_ORDER.indexOf(m[2].toLowerCase()) : a, at = DAY_ORDER.indexOf(day);
+    if (a < 0 || b < 0) continue;
+    if (a <= b ? at >= a && at <= b : at >= a || at <= b) return m[3].trim();
+  }
+  return "Closed";
+}
+
 export function fillContent(html: string, f: SiteFacts): string {
   const put = (s: string, k: string, v: string) => (v ? s.split(k).join(esc(v)) : s);
   let out = html;
   out = put(out, "[Name]", f.name); out = put(out, "[phone number]", f.phone); out = put(out, "[email address]", f.email);
   out = put(out, "[street, city]", f.address); out = out.split("[year]").join(String(new Date().getFullYear()));
+  // opening hours from the business details: a row with a day name gets that day's times, any other [hours] gets them all
+  if (f.hours) {
+    out = out.replace(/(<span\b[^>]*>([^<]*)<\/span>\s*<b\b[^>]*>)\[hours\]/gi, (all, head: string, label: string) => { const t = hoursFor(label, f.hours!); return t === null ? all : head + esc(t); });
+    out = put(out, "[hours]", f.hours.split(/\n|;/).map((x) => x.trim()).filter(Boolean).join(" · "));
+  }
   // the contact links follow the filled-in facts
   if (f.phone) out = out.replace(/href=["']tel:[^"']*["']/gi, `href="tel:${esc(f.phoneLink || f.phone.replace(/[^\d+]/g, ""))}"`);
   if (f.email) out = out.replace(/href=["']mailto:(?:\[[^\]]*\]|)["']/gi, `href="mailto:${esc(f.email)}"`);

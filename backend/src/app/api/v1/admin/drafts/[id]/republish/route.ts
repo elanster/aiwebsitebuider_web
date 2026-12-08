@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -17,6 +18,23 @@ export const maxDuration = 60;
 type Ctx = { params: Promise<{ id: string }> };
 /** `force` overwrites newer changes in the repository; `ignoreProblems` publishes although the publish check found problems (both are recorded). */
 const body = z.object({ force: z.boolean().default(false), dry: z.boolean().default(false), ignoreProblems: z.boolean().default(false) });
+
+/** How many files would change on the live website, worked out from the fingerprints saved at the last publish, without asking GitHub,
+    so the editor can show "not live yet" whenever it opens (PUB-06). The sitemap is left out: its dates change every day. */
+export const GET = admin<Ctx>(async (req, c) => {
+  const draft = await loadDraft((await c.params).id);
+  if (!draft) return fail("Not found", 404);
+  const before = (draft.source as { published?: Record<string, string> } | null)?.published;
+  if (!draft.websiteId || !before) return json({ published: false, pending: 0, paths: [] });
+  const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
+  const pub = forPublish(draft.files as DraftFile[], draft.source);
+  const wiring = wireForms(pub.files, endpoint, { thanks: (draft.source as { formThanks?: string })?.formThanks });
+  const siteSeo = readSeo(draft.source);
+  const live = publishExtras(wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]).files, siteSeo);
+  const now = new Map(live.filter((f) => f.path !== "sitemap.xml").map((f) => [f.path, blobSha(toBuffer(f))] as const));
+  const paths = [...[...now].filter(([p, sha]) => before[p] !== sha).map(([p]) => p), ...Object.keys(before).filter((p) => p !== "sitemap.xml" && !now.has(p))];
+  return json({ published: true, pending: paths.length, paths: paths.slice(0, 50) });
+});
 
 /** Sends the changes of an already published draft to its website's GitHub repository as one commit: new and changed pages and files are written,
     pages and files the draft removed are deleted (only files this draft itself published earlier, never anything else in the repository),
@@ -64,6 +82,8 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   await db.update(schema.siteDrafts).set({ source: { ...(draft.source as object), published: nowShas } }).where(eq(schema.siteDrafts.id, draft.id));
   await db.insert(schema.activityLogs).values({ userId: user.id, websiteId: site.id, action: "WEBSITE_UPDATE", entity: "website", entityId: site.id, summary: `Published editor changes to ${site.name} (${changes.length} files)${problems.length ? ` (${forcedNote(problems)})` : ""}` });
   const indexNow = await pingIndexNow(siteSeo, changes.map((x) => x.path));   // Bing and others hear about the changed pages; a failure is only reported
-  let sync = null; try { sync = await syncFromGit(site.id, user.id); } catch (e) { sync = { error: (e as Error).message }; }
+  // The pages are read back from Git after the answer is sent, so a slow import cannot push the publish past its time limit (PUB-16).
+  after(async () => { try { await syncFromGit(site.id, user.id); } catch (e) { console.error("sync after publish failed", (e as Error).message); } });
+  const sync = { started: true };
   return json({ ok: true, ...summary, sync, indexNow });
 }, { superOnly: true });
