@@ -8,9 +8,37 @@ import { assetPathFor, dataUrl, type DFile, type SelAttrs, type Selection } from
 import type { DraftFields } from "@/components/DraftTextEditor";
 import type { PageSection } from "@/components/useSections";
 import { parseHex } from "@/components/colour";
-import { GradientPicker, ShapePicker } from "@/components/StylePickers";
+import { AddFieldForm, FieldLayoutPicker, FormStylePicker, GradientPicker, ShapePicker } from "@/components/StylePickers";
 
 type Applied = (files: DFile[], textFields: DraftFields) => void;
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+const LOGO_SIZES: [number, string][] = [[32, "Small"], [44, "Medium"], [60, "Large"], [80, "Extra large"]];
+const readFile64 = (f: File) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => bad(new Error("The file could not be read.")); r.readAsDataURL(f); });
+
+/** The website's logo: a picture in place of the text (on every page), its size, or back to the text logo. */
+function LogoBox({ logo, send, setErr, done }: { done: () => void; logo: { isImage: boolean; height: number }; send: (body: Record<string, unknown>, doing: string, done: string) => Promise<boolean>; setErr: (m: string) => void }) {
+  const input = useRef<HTMLInputElement>(null); const [h, setH] = useState(logo.height);
+  useEffect(() => setH(logo.height), [logo.height]);
+  const pick = async (f?: File) => {
+    if (input.current) input.current.value = ""; if (!f) return;
+    if (!LOGO_TYPES.includes(f.type)) { setErr("Use a PNG, JPG, WebP, GIF or SVG picture. A PNG or SVG with a see-through background looks best."); return; }
+    if (f.size > 2_500_000) { setErr("That picture is larger than 2.5 MB. Use a smaller one."); return; }
+    // the clicked text or picture is gone after the swap, so the selection is cleared (click the logo again to change it more)
+    if (await send({ kind: "logo", file: { name: f.name, type: f.type, b64: await readFile64(f) }, height: h }, "Putting the logo picture on every page…", "Logo picture added on every page")) done();
+  };
+  return (<div style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px", margin: "6px 0 12px", display: "grid", gap: 8 }}>
+    <b style={{ fontSize: 14 }}>Logo</b>
+    <span className="mut" style={{ fontSize: 12.5 }}>{logo.isImage ? "Your logo is a picture. It shows on every page." : "Your logo is text now. Put a picture in its place: it changes on every page."}</span>
+    <input ref={input} type="file" accept={LOGO_TYPES.join(",")} hidden aria-hidden="true" tabIndex={-1} onChange={(e) => pick(e.target.files?.[0])} />
+    <button type="button" className="btn dark sm" onClick={() => input.current?.click()}>{logo.isImage ? "Change the logo picture" : "Use a picture for the logo"}</button>
+    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>Size
+      <select value={LOGO_SIZES.some(([n]) => n === h) ? h : ""} aria-label="Logo size" onChange={(e) => { const n = Number(e.target.value); setH(n); if (logo.isImage) send({ kind: "logosize", height: n }, "Resizing the logo…", "Logo size changed"); }}>
+        {!LOGO_SIZES.some(([n]) => n === h) && <option value="">{h}px</option>}
+        {LOGO_SIZES.map(([n, l]) => <option key={n} value={n}>{l} ({n}px tall)</option>)}
+      </select></label>
+    {logo.isImage && <button type="button" className="btn sm" onClick={async () => { if (await send({ kind: "logotext" }, "Bringing back the text logo…", "Text logo is back")) done(); }}>Use the text logo again</button>}
+  </div>);
+}
 export type InspectorActions = { saveText: (before: string, after: string) => void; chooseImage: (src: string) => void; editVector: (index: number) => void };
 const IMG = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
 const SIZES = ["14px", "16px", "18px", "20px", "24px", "28px", "32px", "40px", "48px", "56px", "64px", "72px"];
@@ -78,6 +106,12 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
     if (wait) timer.current = setTimeout(go, wait); else go();
   };
 
+  // the logo's changes go to the asset route (they store a picture), on every page
+  const asset = async (body: Record<string, unknown>, doing: string, done: string) => {
+    if (!sel) return false; setErr(""); setOk(""); setBusy(doing);
+    try { const r = await api(`/api/v1/admin/drafts/${draftId}/asset`, { method: "PUT", body: { ...body, page, path: sel.path, tags: sel.tags } }); onApplied(r.files, r.textFields); setOk(done); setTimeout(() => setOk(""), 1800); return true; }
+    catch (e) { setErr((e as Error).message); return false; } finally { setBusy(""); }
+  };
   const saveAttrs = (path: number[], tags: string[], patch: Record<string, string>, done = "Details saved") =>
     call({ op: "attrs", page, path, tags, attrs: patch }, "Saving details…", done);
   const sectionAction = async (action: "up" | "down" | "first" | "last" | "duplicate" | "hide" | "show" | "delete", doing: string, done: string) => {
@@ -118,6 +152,7 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
     </div>
     <div role="status" aria-live="polite" style={{ minHeight: 18, fontSize: 12.5, marginTop: 6 }}>{busy ? <span className="mut">{busy}</span> : ok ? <span style={{ color: "var(--ok, #16a34a)" }}>{ok}</span> : null}</div>
     {err && <p className="err-text" role="alert" style={{ margin: "4px 0" }}>{err}</p>}
+    {sel.logo && <LogoBox logo={sel.logo} send={asset} setErr={setErr} done={onClear} />}
 
     {sel.kind === "text" && <>
       <label htmlFor="in-text" style={{ fontSize: 13, color: "var(--muted)" }}>Words</label>
@@ -203,6 +238,12 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
         <ColorField label="Background colour" value={st?.background ?? ""} onChange={(c, typed) => style({ background: c }, typed ? 0 : 500)} />
         <button type="button" className="btn sm" onClick={() => style({ background: "transparent" })}>None</button></span></Row>}
       {sel.kind === "block" && <details style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "6px 10px" }}><summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Gradient background</summary><GradientPicker label="Gradient background" siteColours={siteColours} onApply={(g) => style({ gradient: g })} onRemove={() => style({ gradient: "" })} /></details>}
+      {sel.tags.includes("form") && <details open style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "6px 10px" }}><summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Form style</summary>
+        <FormStylePicker onPick={(look, accent) => call({ op: "formstyle", page, path: sel.path, tags: sel.tags, look, accent }, "Changing the form…", look === "site" ? "The form has the website’s own look again" : "Form style changed")} />
+        <div style={{ fontWeight: 600, fontSize: 13, margin: "12px 0 6px" }}>Field layout</div>
+        <FieldLayoutPicker onPick={(layout) => call({ op: "formlayout", page, path: sel.path, tags: sel.tags, layout }, "Arranging the fields…", layout === "site" ? "The fields sit as the website made them again" : "Field layout changed")} /></details>}
+      {sel.tags.includes("form") && <details style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "6px 10px" }}><summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Add a field</summary>
+        <div style={{ paddingTop: 8 }}><AddFieldForm busy={!!busy} onAdd={(field) => call({ op: "formfield", page, path: sel.path, tags: sel.tags, field }, "Adding the field…", field.second ? `Fields added: ${field.label} and ${field.second.label}` : `Field added: ${field.label}`)} /></div></details>}
       {(sel.kind === "image" || sel.kind === "block") && <Row label="Shape"><ShapePicker onPick={(s) => style({ shape: s })} /></Row>}
       {sel.kind === "text" && <>
         <Row label="Size"><select aria-label="Text size" value={st?.fontSize ?? ""} onChange={(e) => style({ fontSize: e.target.value })} style={{ width: "100%" }}>{sizes.map((s) => <option key={s} value={s}>{s}</option>)}</select></Row>

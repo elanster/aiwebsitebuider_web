@@ -158,7 +158,7 @@ export default function DraftPage() {
       onAskAi={() => openAi()} onPublish={() => (d.websiteId ? router.push("/websites") : setPubOpen(true))}
       onEditText={() => prev.current?.post({ elStartEdit: true })} onSelectSection={() => prev.current?.post({ elSelect: "section" })} onClear={clearSel}
       secAct={secAct} chooseImage={click.chooseImage} editVector={click.editVector} onPreview={() => setPreviewOpen(true)} />}
-    {previewOpen && <SitePreview files={d.files} start={page} onClose={() => setPreviewOpen(false)} />}
+    {previewOpen && <SitePreview files={d.files} start={page} draftId={id} onClose={() => setPreviewOpen(false)} />}
     {/* With the Ask AI panel closed, a round AI button floats in the corner (our own take on Wix's Aria bubble): it shows what is selected and opens the panel. */}
     {d.kind === "ai" && !aiOpen && <button type="button" className="ai-fab" onClick={() => openAi()} aria-label={sel ? "Ask AI about the selected part" : "Ask AI"}>
       <style>{`.ai-fab{position:fixed;right:28px;bottom:28px;z-index:40;display:flex;align-items:center;gap:0;height:58px;min-width:58px;padding:0 17px;border:0;border-radius:999px;cursor:pointer;color:#fff;

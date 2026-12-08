@@ -4,6 +4,7 @@ import { admin, fail, json } from "@/lib/http";
 import { draftFields } from "@/lib/draftfields";
 import { commitDraft } from "@/lib/drafthistory";
 import { recolorSvg, setElementAttr, setElementAttrs, setElementStyle } from "@/lib/elementstyle";
+import { addFormField, FIELD_TYPES, setFormLayout, setFormStyle } from "@/lib/formstyle";
 import { repointImage } from "@/lib/draftassets";
 import { swapColour } from "@/lib/recolor";
 import { duplicateElement, moveElement, moveElementInto, removeElement } from "@/lib/elementremove";
@@ -20,8 +21,13 @@ type Ctx = { params: Promise<{ id: string }> };
 const find = loadDraft;   // cached: only a changed draft is read again from the database (lib/draftcache.ts)
 
 const where = { page: z.string().min(1).max(200), path: z.array(z.number().int().min(0).max(5000)).min(1).max(40), tags: z.array(z.string().max(20)).min(1).max(40) };
+/** A field for Add field (type, label, whether it must be filled in, a hint, choices). */
+const newField = z.object({ type: z.enum(FIELD_TYPES), label: z.string().max(200), required: z.boolean().default(false), placeholder: z.string().max(200).default(""), options: z.array(z.string().max(200)).max(30).default([]) });
 const body = z.union([
   z.object({ op: z.literal("style"), ...where, props: z.record(z.string().max(30), z.string().max(180)) }),
+  z.object({ op: z.literal("formstyle"), ...where, look: z.string().max(20), accent: z.string().max(9).default("") }),
+  z.object({ op: z.literal("formlayout"), ...where, layout: z.string().max(20) }),
+  z.object({ op: z.literal("formfield"), ...where, field: newField.extend({ second: newField.nullable().default(null) }) }),
   z.object({ op: z.literal("attrs"), ...where, attrs: z.record(z.string().max(30), z.string().max(200)) }),
   z.object({ op: z.literal("link"), ...where, href: z.string().trim().max(500) }),
   z.object({ op: z.literal("video"), ...where, url: z.string().trim().max(500) }),
@@ -48,6 +54,9 @@ export const PUT = admin<Ctx>(async (req, c, user) => {
   const done = async (next: DraftFile[], label: string, coalesce = false) => { await commitDraft(cur, next, label, { coalesce }); return json({ ok: true, files: next, textFields: draftFields(next) }); };
 
   switch (d.op) {
+    case "formstyle": { const r = setFormStyle(files, d.page, d.path, d.tags, d.look, d.accent); return r.ok ? done(r.files, "Changed form style", true) : fail(r.error, 422); }
+    case "formlayout": { const r = setFormLayout(files, d.page, d.path, d.tags, d.layout); return r.ok ? done(r.files, "Changed field layout", true) : fail(r.error, 422); }
+    case "formfield": { const r = addFormField(files, d.page, d.path, d.tags, d.field); return r.ok ? done(r.files, `Added a form field (${d.field.label.trim().slice(0, 40)})`, true) : fail(r.error, 422); }
     case "style": { const r = setElementStyle(files, d.page, d.path, d.tags, d.props); return r.ok ? done(r.files, "Changed style", true) : fail(r.error, 422); }
     case "attrs": { const r = setElementAttrs(files, d.page, d.path, d.tags, d.attrs); return r.ok ? done(r.files, "Changed details", true) : fail(r.error, 422); }
     case "recolor": { const r = swapColour(files, d.from, d.to); return r.ok ? done(r.files, `Changed a colour (${r.changed} places)`, true) : fail(r.error, 422); }

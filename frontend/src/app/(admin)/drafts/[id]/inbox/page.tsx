@@ -5,7 +5,8 @@ import { ArrowLeft, Download, Mail, MailOpen, MailWarning, Trash2 } from "lucide
 import { api, fmt, useToast } from "@/components/ui";
 
 type Item = { id: string; page: string; fields: Record<string, string>; readAt: string | null; createdAt: string };
-type Inbox = { name: string; endpoint: string; unread: number; items: Item[]; published: boolean; notifyEmail: string; alertTo: string; emailReady: boolean; canManageSite: boolean };
+type Inbox = { name: string; endpoint: string; unread: number; items: Item[]; published: boolean; notifyEmail: string; alertTo: string; emailReady: boolean; canManageSite: boolean; autoReply?: { on: boolean; text: string }; formThanks?: string; pages?: { path: string; title: string }[] };
+const REPLY_DEFAULT = "Thank you for your message. We have received it and will get back to you soon.";
 
 /** A spreadsheet-safe CSV of the messages: every field becomes a column; cells that start like a formula are made plain text. */
 function toCsv(items: Item[]): string {
@@ -20,7 +21,8 @@ export default function InboxPage({ params }: { params: Promise<{ id: string }> 
   const { id } = use(params);
   const [data, setData] = useState<Inbox | null>(null); const [err, setErr] = useState(""); const [open, setOpen] = useState<string | null>(null); const { toast, el } = useToast();
   const [alert, setAlert] = useState(""); const [saving, setSaving] = useState(false); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api<Inbox>(`/api/v1/admin/drafts/${id}/inbox`).then((d) => { setData(d); setAlert(d.notifyEmail); setErr(""); }).catch((e) => setErr((e as Error).message)), [id]);
+  const [replyOn, setReplyOn] = useState(false); const [replyText, setReplyText] = useState(""); const [q, setQ] = useState(""); const [thanks, setThanks] = useState("");
+  const load = useCallback(() => api<Inbox>(`/api/v1/admin/drafts/${id}/inbox`).then((d) => { setData(d); setAlert(d.notifyEmail); setReplyOn(!!d.autoReply?.on); setReplyText(d.autoReply?.text ?? ""); setThanks(d.formThanks ?? ""); setErr(""); }).catch((e) => setErr((e as Error).message)), [id]);
   useEffect(() => { load(); }, [load]);
   const mark = async (ids: string[], read: boolean) => { try { await api(`/api/v1/admin/drafts/${id}/inbox`, { method: "PATCH", body: { ids, read } }); load(); } catch (e) { toast((e as Error).message, true); } };
   const remove = async (ids: string[]) => {
@@ -31,7 +33,7 @@ export default function InboxPage({ params }: { params: Promise<{ id: string }> 
   };
   const saveAlert = async () => {
     setSaving(true);
-    try { const r = await api<{ alertTo: string }>(`/api/v1/admin/drafts/${id}/inbox`, { method: "PUT", body: { notifyEmail: alert.trim() } }); toast(r.alertTo ? `New messages will be emailed to ${r.alertTo}` : "Saved"); load(); }
+    try { const r = await api<{ alertTo: string }>(`/api/v1/admin/drafts/${id}/inbox`, { method: "PUT", body: { notifyEmail: alert.trim(), autoReply: { on: replyOn, text: replyText.trim() }, formThanks: thanks } }); toast(r.alertTo ? `Saved. New messages will be emailed to ${r.alertTo}` : "Saved"); load(); }
     catch (e) { toast((e as Error).message, true); } finally { setSaving(false); }
   };
   const exportCsv = () => {
@@ -57,17 +59,26 @@ export default function InboxPage({ params }: { params: Promise<{ id: string }> 
       <label htmlFor="alert-email" style={{ fontWeight: 600 }}>Email me when a new message arrives</label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input id="alert-email" type="email" value={alert} onChange={(e) => setAlert(e.target.value)} placeholder="you@yourbusiness.com" autoComplete="email" style={{ flex: "1 1 240px" }} aria-describedby="alert-help" />
-        <button className="btn dark" onClick={saveAlert} disabled={saving || alert.trim() === data.notifyEmail}>{saving ? "Saving…" : "Save"}</button>
       </div>
       <small id="alert-help" style={{ opacity: .75 }}>{data.emailReady
         ? (data.alertTo ? `Alerts go to ${data.alertTo}.` : "No address yet: add one to get an email for every message.")
         : <><MailWarning size={13} aria-hidden style={{ verticalAlign: "-2px" }} /> Email alerts are not switched on for this CMS yet, so the address is kept but nothing is sent. The person who manages the CMS can turn them on.</>}</small>
+      <label htmlFor="auto-reply-on" style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600, marginTop: 6 }}><input id="auto-reply-on" type="checkbox" checked={replyOn} onChange={(e) => setReplyOn(e.target.checked)} /> Send visitors a thank-you email</label>
+      {replyOn && <textarea aria-label="Thank-you email text" rows={3} maxLength={2000} value={replyText} placeholder={REPLY_DEFAULT} onChange={(e) => setReplyText(e.target.value)} />}
+      <small style={{ opacity: .75 }}>Only when the form asks for an email address. At most one a day to the same person; their replies come to your alert address.</small>
+      <label htmlFor="form-thanks" style={{ fontWeight: 600, marginTop: 6 }}>After a visitor sends a form</label>
+      <select id="form-thanks" value={thanks} onChange={(e) => setThanks(e.target.value)} style={{ maxWidth: 420 }}>
+        <option value="">Stay on the page and show a thank-you message</option>
+        {(data.pages ?? []).map((pg) => <option key={pg.path} value={pg.path}>Go to the page: {pg.title} ({pg.path})</option>)}</select>
+      <small style={{ opacity: .75 }}>A form that already names its own thank-you page keeps it. Takes effect when you publish.</small>
+      <div><button className="btn dark" onClick={saveAlert} disabled={saving || (alert.trim() === data.notifyEmail && replyOn === !!data.autoReply?.on && replyText.trim() === (data.autoReply?.text ?? "") && thanks === (data.formThanks ?? ""))}>{saving ? "Saving…" : "Save"}</button></div>
     </div>}
+    {!!data?.items.length && <input type="search" aria-label="Search messages" placeholder="Search messages" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10, width: "100%", maxWidth: 360 }} />}
 
     {err ? <div className="empty" role="alert">{err} <button className="btn" onClick={load}>Try again</button></div>
       : !data ? <div className="skel" aria-busy="true"><div /><div /></div>
       : !data.items.length ? <div className="empty">No messages yet. When a visitor fills in a form on the website, it appears here.</div> :
-      <div style={{ display: "grid", gap: 8 }}>{data.items.map((it) => (
+      <div style={{ display: "grid", gap: 8 }}>{data.items.filter((it) => !q.trim() || [it.page, ...Object.values(it.fields)].join(" ").toLowerCase().includes(q.trim().toLowerCase())).map((it) => (
         <div key={it.id} className="card" style={{ padding: 0, overflow: "hidden" }}>
           <button onClick={() => toggle(it)} aria-expanded={open === it.id} style={{ all: "unset", cursor: "pointer", display: "flex", gap: 12, alignItems: "center", width: "100%", boxSizing: "border-box", padding: "12px 16px" }}>
             {it.readAt ? <MailOpen size={16} aria-label="Read" /> : <Mail size={16} aria-label="Unread" />}

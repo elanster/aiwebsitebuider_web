@@ -33,7 +33,7 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   const before = src.published ?? {};
   const pub = forPublish(draft.files as DraftFile[], draft.source);
   const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
-  const wiring = wireForms(pub.files, endpoint);
+  const wiring = wireForms(pub.files, endpoint, { thanks: (draft.source as { formThanks?: string })?.formThanks });
   // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items
   const siteSeo = readSeo(draft.source);
   const feeds = wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]);
@@ -42,6 +42,7 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   // the same check as the first publish: leftover placeholders, the contact fallback, broken links, a page still being built
   const problems = publishProblems(live, draft.source, pub.brokenLinks);
   if (wiring.wired && unreachableEndpoint(endpoint)) problems.push({ id: "form-address", message: "The website's contact forms would send messages to a local address that visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish." });
+  if (wiring.accountForms.length) problems.push({ id: "account-forms", message: `${wiring.accountForms.join(", ")} ${wiring.accountForms.length > 1 ? "have" : "has"} a login, sign-up or password form. Visitor accounts are not available, so these forms do nothing; remove them or link to your booking or shop service instead.` });
   if (feeds.wired && unreachableEndpoint(endpoint)) problems.push({ id: "feed-address", message: "The live feeds would ask a local address for new videos and posts, which visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish again." });
   const want = new Map(live.map((f) => [f.path, toBuffer(f)] as const));
   const head = await getHead(site.gitRepo, site.gitBranch || "main");

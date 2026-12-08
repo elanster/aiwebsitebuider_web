@@ -29,6 +29,13 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
   }
 }
 
+export const AUTO_REPLY_DEFAULT = "Thank you for your message. We have received it and will get back to you soon.";
+/** The thank-you email a visitor gets after sending a form, when the owner switched it on. Replies go to the owner. */
+export function autoReplyEmail(site: string, text: string, ownerEmail: string): { subject: string; text: string; replyTo?: string } {
+  const body = (text || AUTO_REPLY_DEFAULT).replace(/\r\n/g, "\n").slice(0, 2000);
+  return { subject: `Thank you for your message to ${site}`.slice(0, 150), text: `${body}\n\n${site}\n`, ...(ownerEmail && validEmail(ownerEmail) ? { replyTo: ownerEmail } : {}) };
+}
+
 /** The email text for a new form message: every field, one per line, and where it came from. */
 export function formMessageEmail(site: string, page: string, fields: Record<string, string>): { subject: string; text: string; replyTo?: string } {
   const who = fields.name || fields.Name || fields.email || fields.Email || "Someone";

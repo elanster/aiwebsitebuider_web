@@ -8,7 +8,7 @@ import { websiteRole, type SessionUser } from "./auth";
    - Editors do not: the messages hold visitors' personal details.
    The alert address is the draft's `source.notifyEmail` when the owner set one, else the email given in the AI brief. */
 
-export type InboxDraft = { id: string; name: string; websiteId: string | null; notifyEmail: string; briefEmail: string };
+export type InboxDraft = { id: string; name: string; websiteId: string | null; notifyEmail: string; briefEmail: string; autoReplyOn: boolean; autoReplyText: string; formThanks: string };
 
 export async function inboxDraft(id: string): Promise<InboxDraft | undefined> {
   const D = schema.siteDrafts;
@@ -16,6 +16,9 @@ export async function inboxDraft(id: string): Promise<InboxDraft | undefined> {
     id: D.id, name: D.name, websiteId: D.websiteId,
     notifyEmail: sql<string>`coalesce(${D.source}->>'notifyEmail', '')`,
     briefEmail: sql<string>`coalesce(${D.source}->'brief'->>'email', '')`,
+    autoReplyOn: sql<boolean>`coalesce((${D.source}->'autoReply'->>'on')::boolean, false)`,
+    autoReplyText: sql<string>`coalesce(${D.source}->'autoReply'->>'text', '')`,
+    formThanks: sql<string>`coalesce(${D.source}->>'formThanks', '')`,
   }).from(D).where(and(eq(D.id, id), isNull(D.deletedAt)));
   return d;
 }

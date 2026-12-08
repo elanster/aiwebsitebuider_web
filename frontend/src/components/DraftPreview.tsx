@@ -129,7 +129,9 @@ return{color:hex(cs.color),background:hex(cs.backgroundColor),fontSize:cs.fontSi
 function info(el,kind,extra){var cs=getComputedStyle(el),pt=pathOf(el),sec=el.closest("[data-el-sec]"),a=el.closest("a[href]");
 var o={type:"select",kind:kind,tag:el.tagName.toLowerCase(),path:pt.path,tags:pt.tags,style:styleOf(cs),attrs:attrs(el),sec:sec?{index:+sec.getAttribute("data-el-sec"),kind:sec.getAttribute("data-el-kind")||"",hidden:sec.hasAttribute("data-el-hidden")}:null,link:null};
 if(a&&document.body.contains(a)){var ap=pathOf(a);o.link=Object.assign({href:a.getAttribute("href")||"",path:ap.path,tags:ap.tags},attrs(a))}
+var lg=logoOf(el);if(lg){var li=lg.querySelector("img[data-cms-logo-img]");o.logo={isImage:lg.hasAttribute("data-cms-logo-text"),height:li?parseInt(li.style.height,10)||44:44}}
 for(var k in extra)o[k]=extra[k];return o}
+function logoOf(el){var top=el.closest("header,[class*=header],[class*=navbar]");for(var n=el;n&&n!==document.body;n=n.parentElement){if(n.hasAttribute("data-cms-logo-text"))return n;if(/^(NAV|UL|OL|HEADER|FOOTER|SECTION|MAIN|FORM)$/.test(n.tagName))return null;var t=(n.textContent||"").trim().length<=60&&n.querySelectorAll("*").length<=8;var w=((n.getAttribute("class")||"")+" "+(n.id||"")).toLowerCase().split(/[ _-]+/);if(t&&(w.indexOf("logo")>=0||w.indexOf("brand")>=0||w.indexOf("wordmark")>=0||w.indexOf("sitename")>=0))return n;if(t&&top&&n.tagName==="A"&&/home/i.test(n.getAttribute("aria-label")||"")&&/^(|[.]?[/]?|index[.]html?|[/]index[.]html?|#|#top)$/i.test((n.getAttribute("href")||"").trim()))return n}return null}
 function iconColor(el){var all=[el].concat([].slice.call(el.querySelectorAll("*")));for(var i=0;i<all.length;i++){var cs=getComputedStyle(all[i]),s=cs.stroke,f=cs.fill;if(s&&s!=="none"&&hex(s))return hex(s);if(all[i]!==el&&f&&f!=="none"&&hex(f))return hex(f)}return hex(getComputedStyle(el).color)}
 function choose(p,layers){if(hov){hov.classList.remove("el-hover");hov=null}selEl=p.el;selKind=p.k;lay=layers||[];lm.style.display="none";try{window.focus()}catch(_){}box(p.el);var x={};if(p.k==="text")x.text=txt(p.el);else if(p.k==="image"||p.k==="video")x.src=p.src;else if(p.k==="svg"){x.index=+p.el.getAttribute("data-el-svg");x.iconColor=iconColor(p.el)}post(info(p.el,p.k==="block"?"block":p.k,x))}
 function clear(){selEl=null;box(null)}
@@ -227,14 +229,14 @@ export type SelAttrs = { alt: string; target: string; rel: string; ariaLabel: st
 /** What the editor script reports when something in the preview is clicked. */
 export type Selection = { type: "select"; kind: "text" | "image" | "svg" | "video" | "block"; tag: string; path: number[]; tags: string[]; style: SelStyle; attrs: SelAttrs;
   sec: { index: number; kind: string; hidden?: boolean } | null;
-  link: { href: string; path: number[]; tags: string[] } & Partial<SelAttrs> | null; text?: string; src?: string; index?: number; iconColor?: string };
+  link: { href: string; path: number[]; tags: string[] } & Partial<SelAttrs> | null; text?: string; src?: string; index?: number; iconColor?: string; logo?: { isImage: boolean; height: number } };
 export type EditMsg = { type: "text"; before: string; after: string; tag: string } | Selection | { type: "deselect" } | { type: "addAfter"; index: number } | { type: "float"; action: "ai" | "settings" } | { type: "move"; path: number[]; tags: string[]; to: number } | { type: "moveInto"; path: number[]; tags: string[]; toPath: number[]; toTags: string[]; at: number } | { type: "imgpos"; path: number[]; tags: string[]; prop: "objectPosition" | "backgroundPosition"; value: string; fit: string } | { type: "geom"; path: number[]; tags: string[]; props: Record<string, string> } | { type: "secAction"; index: number; action: "up" | "down" | "duplicate" | "hide" | "show" | "delete" | "copy" | "cut" | "paste" };
 export type PreviewHandle = { post: (msg: Record<string, unknown>) => void };
 
 /** The website preview: page buttons and a sandboxed frame (the site's scripts can never touch the CMS).
-    With `editable` + `onEdit`, clicks inside the page report what was clicked (see EDITOR_JS). `highlight` re-draws the selection box after the page is rebuilt. */
-export const Preview = forwardRef<PreviewHandle, { files: DFile[]; page: string; setPage: (p: string) => void; height?: string; editable?: boolean; onEdit?: (m: EditMsg) => void; sections?: PreviewSection[] | null; highlight?: { path: number[]; tags: string[]; kind?: string } | null }>(
-  function Preview({ files, page, setPage, height = "74vh", editable = false, onEdit, sections, highlight }, ref) {
+    With `editable` + `onEdit`, clicks inside the page report what was clicked (see EDITOR_JS). `highlight` re-draws the selection box after the page is rebuilt. With `forms`, the page's forms may send (Preview's Test forms). */
+export const Preview = forwardRef<PreviewHandle, { files: DFile[]; page: string; setPage: (p: string) => void; height?: string; editable?: boolean; onEdit?: (m: EditMsg) => void; sections?: PreviewSection[] | null; highlight?: { path: number[]; tags: string[]; kind?: string } | null; forms?: boolean }>(
+  function Preview({ files, page, setPage, height = "74vh", editable = false, onEdit, sections, highlight, forms = false }, ref) {
     const pages = files.filter((f) => /\.html?$/i.test(f.path)).map((f) => f.path);
     const scroll = useRef<Record<string, number>>({});
     const frame = useRef<HTMLIFrameElement>(null);
@@ -285,6 +287,6 @@ export const Preview = forwardRef<PreviewHandle, { files: DFile[]; page: string;
     </div>);
     return (<div className="card" style={{ padding: 12 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>{pages.map((p) => <button key={p} className={"btn sm" + (page === p ? " dark" : "")} onClick={() => setPage(p)}>{p}</button>)}</div>
-      <iframe ref={frame} onLoad={restore} title="Website preview" sandbox="allow-scripts" srcDoc={doc} style={{ width: "100%", height, border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff" }} />
+      <iframe ref={frame} onLoad={restore} title="Website preview" sandbox={forms ? "allow-scripts allow-forms" : "allow-scripts"} srcDoc={doc} style={{ width: "100%", height, border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff" }} />
     </div>);
   });

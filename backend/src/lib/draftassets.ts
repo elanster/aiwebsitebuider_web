@@ -58,17 +58,26 @@ function imageRefs(f: DraftFile) {
 
 /** Replaces one picture with an uploaded one across every text file of the draft. `from` is a file path in the draft
     (as resolved from the site root) or an outside address used by the site. */
-export function replaceImage(files: DraftFile[], from: string, up: z.infer<typeof uploadSchema>): { ok: true; files: DraftFile[]; changed: number; path: string } | { ok: false; error: string } {
+/** An uploaded picture as a new draft file under images/, with a name no other file has (SVG is safety-checked first). */
+export function newImageFile(files: DraftFile[], up: z.infer<typeof uploadSchema>): { ok: true; file: DraftFile } | { ok: false; error: string } {
   const ext = MIME_EXT[up.type];
-  let newFile: DraftFile;
+  let file: DraftFile;
   if (ext === "svg") {
     const c = cleanSvg(Buffer.from(up.b64, "base64").toString("utf8")); if (!c.ok) return c;
-    newFile = { path: "", content: c.svg };
-  } else newFile = { path: "", content: up.b64, b64: true };
+    file = { path: "", content: c.svg };
+  } else file = { path: "", content: up.b64, b64: true };
   const taken = new Set(files.map((f) => f.path));
   const safe = up.name.toLowerCase().replace(/\.[a-z0-9]+$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "image";
   let n = 1, path = `images/${safe}.${ext}`; while (taken.has(path)) path = `images/${safe}-${++n}.${ext}`;
-  newFile.path = path;
+  file.path = path;
+  return { ok: true, file };
+}
+/** The address of a site file as written in a page at `page` (a relative link from that page's folder). */
+export const linkFrom = (page: string, target: string) => relFrom(dirOf(page), target);
+
+export function replaceImage(files: DraftFile[], from: string, up: z.infer<typeof uploadSchema>): { ok: true; files: DraftFile[]; changed: number; path: string } | { ok: false; error: string } {
+  const made = newImageFile(files, up); if (!made.ok) return made;
+  const newFile = made.file; const path = newFile.path;
 
   const target = isExternal(from) ? from : resolve("", from.replace(/^\//, ""));
   let changed = 0;

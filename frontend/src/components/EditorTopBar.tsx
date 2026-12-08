@@ -111,7 +111,12 @@ export function EditorTopBar(p: TopBarProps) {
       {tog(st.textAlign === "right", "Align right", () => style({ textAlign: "right" }), AlignRight)}
     </>}
 
-    {sel && !wholeSection && sel.kind === "image" && <>
+    {sel && !wholeSection && sel.logo && <>
+      {sep}
+      <button type="button" className="etb-t" onClick={p.onMore} title="Put a picture in place of the logo, on every page"><ImageIcon size={15} /> {sel.logo.isImage ? "Logo picture" : "Use logo picture"}</button>
+    </>}
+
+    {sel && !wholeSection && sel.kind === "image" && !sel.logo && <>
       {sep}
       <button type="button" className="etb-t" onClick={() => p.chooseImage(sel.src ?? "")}><Upload size={15} /> Replace Image</button>
       <span style={{ position: "relative" }}><button type="button" className="etb-t" aria-expanded={pop === "alt"} onClick={() => setPop(pop === "alt" ? "" : "alt")}><ImageIcon size={15} /> Description</button>
