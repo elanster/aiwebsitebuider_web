@@ -11,7 +11,7 @@ import { loadDraft } from "@/lib/draftcache";
 import { forcedNote, publishProblems } from "@/lib/publishcheck";
 import { formEndpoint, unreachableEndpoint, wireForms } from "@/lib/forminbox";
 import { wireFeeds } from "@/lib/feeds";
-import { applySeo, readSeo } from "@/lib/siteseo";
+import { applySeo, publishExtras, pingIndexNow, readSeo } from "@/lib/siteseo";
 
 export const maxDuration = 60;
 type Ctx = { params: Promise<{ id: string }> };
@@ -35,7 +35,10 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
   const wiring = wireForms(pub.files, endpoint);
   // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items
-  const feeds = wireFeeds(applySeo(wiring.files, readSeo(draft.source)), endpoint.split("/api/v1/forms/")[0]); const live = feeds.files;   // message forms post to the CMS inbox
+  const siteSeo = readSeo(draft.source);
+  const feeds = wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]);
+  // pages at old addresses (moved pages) and the IndexNow key file go out with the pages
+  const live = publishExtras(feeds.files, siteSeo);   // message forms post to the CMS inbox
   // the same check as the first publish: leftover placeholders, the contact fallback, broken links, a page still being built
   const problems = publishProblems(live, draft.source, pub.brokenLinks);
   if (wiring.wired && unreachableEndpoint(endpoint)) problems.push({ id: "form-address", message: "The website's contact forms would send messages to a local address that visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish." });
@@ -59,6 +62,7 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   await commitFiles(site.gitRepo, site.gitBranch || "main", head, changes, `Update website from the editor: ${summary.added.length} added, ${summary.changed.length} changed, ${summary.removed.length} removed`);
   await db.update(schema.siteDrafts).set({ source: { ...(draft.source as object), published: nowShas } }).where(eq(schema.siteDrafts.id, draft.id));
   await db.insert(schema.activityLogs).values({ userId: user.id, websiteId: site.id, action: "WEBSITE_UPDATE", entity: "website", entityId: site.id, summary: `Published editor changes to ${site.name} (${changes.length} files)${problems.length ? ` (${forcedNote(problems)})` : ""}` });
+  const indexNow = await pingIndexNow(siteSeo, changes.map((x) => x.path));   // Bing and others hear about the changed pages; a failure is only reported
   let sync = null; try { sync = await syncFromGit(site.id, user.id); } catch (e) { sync = { error: (e as Error).message }; }
-  return json({ ok: true, ...summary, sync });
+  return json({ ok: true, ...summary, sync, indexNow });
 }, { superOnly: true });

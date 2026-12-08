@@ -19,6 +19,16 @@ export const readState = (source: unknown): PageState => {
   return { order: Array.isArray(s.order) ? s.order.filter((x): x is string => typeof x === "string") : [], status: s.status && typeof s.status === "object" ? { ...s.status } : {} };
 };
 export const withState = (source: unknown, st: PageState) => ({ ...((source && typeof source === "object" ? source : {}) as object), pages: st });
+/** A published page moved (renamed, or deleted → home page): the old address is kept in the SEO settings, so publishing leaves a page there that sends visitors
+    and search engines on. Earlier moves to the old address now go to the new one; nothing is kept for a page that was never published. */
+export function withRedirect(source: unknown, from: string, to: string): { source: object; kept: boolean } {
+  const src = (source && typeof source === "object" ? source : {}) as { seo?: Record<string, unknown>; published?: Record<string, string> };
+  type R = { from: string; to: string }; const seo = { ...(src.seo ?? {}) };
+  let list = ((Array.isArray(seo.redirects) ? seo.redirects : []) as R[]).filter((r) => r.from !== to).map((r) => (r.to === from ? { ...r, to } : r));
+  const kept = !!src.published?.[from];
+  if (kept) list = [...list.filter((r) => r.from !== from), { from, to }];
+  return { source: { ...src, seo: { ...seo, redirects: list.slice(-200) } }, kept };
+}
 
 const isHtml = (p: string) => /\.html?$/i.test(p);
 const isEl = (n: AnyNode): n is Element => n.type === "tag";
@@ -397,7 +407,9 @@ export function updatePage(files: DraftFile[], source: unknown, u: UpdateInput):
   if (Object.keys(meta).length) next = next.map((x) => (x.path === path ? { ...x, content: writeMeta(x.content, meta) } : x));
   const label = u.navLabel !== undefined ? flat(u.navLabel) : u.title !== undefined && menuOf(files).find((m) => m.path === u.path)?.label === flat(titleOf(f.content).split("|")[0]) ? flat(u.title) : "";
   if (label) { if (label.length > 40) return { ok: false, error: "A menu name should be 40 letters or fewer." }; next = relabelMenu(next, path, label); }
-  return { ok: true, files: next, source: withState(source, st), path, notes };
+  let src: unknown = source;
+  if (path !== u.path) { const m = withRedirect(source, u.path, path); src = m.source; if (m.kept) notes.push(`Visitors and search engines that use the old address ${u.path} will be sent to ${path} once you publish.`); }
+  return { ok: true, files: next, source: withState(src, st), path, notes };
 }
 
 export function deletePage(files: DraftFile[], source: unknown, path: string, relink: "home" | "leave"): Out {
@@ -411,7 +423,9 @@ export function deletePage(files: DraftFile[], source: unknown, path: string, re
   const st = readState(source); st.order = st.order.filter((p) => p !== path); delete st.status[path];
   const unused = unusedMedia(next).filter((p) => !unusedMedia(files).includes(p));
   if (unused.length) notes.push(`${unused.length} picture(s) are no longer used by any page. They were kept; you can clear them from the list below.`);
-  return { ok: true, files: next, source: withState(source, st), notes };
+  const moved = withRedirect(source, path, homePath(files));
+  if (moved.kept) notes.push(`Visitors who use the old address ${path} will be sent to the home page once you publish (change it in SEO → Moved pages).`);
+  return { ok: true, files: next, source: withState(moved.source, st), notes };
 }
 
 export function reorderPages(files: DraftFile[], source: unknown, order: string[]): Out {

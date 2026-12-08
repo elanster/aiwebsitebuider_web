@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySeo, businessJsonLd, checkFile, cleanSeo, EMPTY_SEO, generateFile, makeLlms, openingHours, readSeo, seoChecks, stripSeoBlock, type SeoSettings } from "../src/lib/siteseo";
+import { applySeo, businessJsonLd, checkFile, cleanSeo, EMPTY_SEO, faqOf, generateFile, indexNowFile, makeLlms, newIndexNowKey, oldPath, openingHours, pingIndexNow, publishExtras, readSeo, redirectFiles, seoChecks, stripSeoBlock, type SeoSettings } from "../src/lib/siteseo";
+import { deletePage, updatePage } from "../src/lib/pagemanager";
+import { indexablePages } from "../src/lib/sitemapgen";
 import { cachedFeed, feedBlock, igNeedsRefresh, parseYouTube, parseYouTubeRss, seal, unseal, wireFeeds, ytKey } from "../src/lib/feeds";
 import { LIVEFEED_EL } from "../src/lib/livefeed";
 import { ELEMENT_LIBRARY, renderElement } from "../src/lib/elements";
@@ -150,4 +152,75 @@ test("Scripts: head scripts go in the SEO block, body scripts before </body>, of
   const off = applySeo(once, seo());
   assert.doesNotMatch(off[0].content, /pixel\(\)|chat\.example|cms-scripts/);
   assert.equal(readSeo({ seo: s }).scripts.length, 3);
+});
+
+test("Moved pages: addresses are read the way owners write them", () => {
+  assert.equal(oldPath("/old-page"), "old-page.html");
+  assert.equal(oldPath("old-page.html"), "old-page.html");
+  assert.equal(oldPath("https://glow.example/blog/", "https://glow.example"), "blog/index.html");
+  assert.equal(oldPath("https://other.example/x", "https://glow.example"), "");
+  assert.equal(oldPath("/a/../../etc"), "");
+  assert.equal(oldPath("/services?x=1#top"), "services.html");
+});
+
+test("Moved pages: renaming or deleting a published page keeps its old address, chains go to the end, and publish leaves a redirect page there", () => {
+  const files = [{ path: "index.html", content: page("Home | Glow") }, { path: "about.html", content: page("About | Glow") }, { path: "team.html", content: page("Team | Glow") }];
+  const src = { published: { "about.html": "x", "team.html": "y" } };
+  const r1 = updatePage(files, src, { path: "about.html", slug: "about-us" }); assert.ok(r1.ok); if (!r1.ok) return;
+  const r2 = updatePage(r1.files, r1.source, { path: "about-us.html", slug: "our-story" }); assert.ok(r2.ok); if (!r2.ok) return;
+  const r3 = deletePage(r2.files, r2.source, "team.html", "home"); assert.ok(r3.ok); if (!r3.ok) return;
+  const saved = readSeo(r3.source);
+  assert.deepEqual(saved.redirects, [{ from: "about.html", to: "our-story.html" }, { from: "team.html", to: "index.html" }]);   // about-us.html was never published
+  const stubs = redirectFiles(r3.files, { ...saved, siteUrl: "https://glow.example" });
+  assert.deepEqual(stubs.map((f) => f.path), ["about.html", "team.html"]);
+  assert.match(stubs[0].content, /http-equiv="refresh" content="0; url=our-story\.html"/);
+  assert.match(stubs[0].content, /rel="canonical" href="https:\/\/glow\.example\/our-story\.html"/);
+  assert.match(stubs[1].content, /url=\.\/"/);
+  assert.deepEqual(indexablePages([...r3.files, ...stubs]).sort(), ["index.html", "our-story.html"]);
+  // a page at the old address again wins over the redirect; a sub-folder page links back up
+  assert.equal(redirectFiles([...r3.files, { path: "team.html", content: page("Team") }], saved).length, 1);
+  assert.match(redirectFiles(files, seo({ redirects: [{ from: "blog/old.html", to: "about.html" }] }))[0].content, /url=\.\.\/about\.html"/);
+});
+
+test("FAQ: questions with real answers become FAQPage data; placeholders and non-questions are left out", () => {
+  const faq = `<section><h2>FAQ</h2><details><summary>Do I need to book?</summary><p>Booking helps, but walk-ins are welcome.</p></details>
+<details><summary><span>How much &amp; how long?</span></summary><p>From &pound;20, about an hour.</p></details>
+<details><summary>Can I park?</summary><p>[Add your answer]</p></details><details><summary>Opening times</summary><p>9 to 5</p></details></section>`;
+  const html = page("FAQ | Glow").replace("</body>", faq + "</body>");
+  assert.deepEqual(faqOf(html).map((x) => x.q), ["Do I need to book?", "How much & how long?"]);
+  const out = applySeo([{ path: "faq.html", content: html }], seo())[0].content;
+  const json = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(out)![1]);
+  assert.equal(json["@type"], "FAQPage"); assert.equal(json.mainEntity.length, 2); assert.equal(json.mainEntity[0].acceptedAnswer.text, "Booking helps, but walk-ins are welcome.");
+  assert.doesNotMatch(applySeo([{ path: "faq.html", content: html }], seo({ faq: false }))[0].content, /FAQPage/);
+});
+
+test("Sharing: pages without their own share tags get title, description, address and the default picture; a page's own picture is made a full address", () => {
+  const own = page("About | Glow", "Who we are.").replace("</head>", `<meta property="og:image" content="images/team.jpg"></head>`);
+  const out = applySeo([{ path: "index.html", content: page("Home | Glow", "Makeup in Leeds.") }, { path: "about.html", content: own }, { path: "404.html", content: page("Not found") }],
+    seo({ siteUrl: "https://glow.example", shareImage: "images/cover.jpg" }));
+  assert.match(out[0].content, /og:image" content="https:\/\/glow\.example\/images\/cover\.jpg"/);
+  assert.match(out[0].content, /og:title" content="Home \| Glow"/);
+  assert.match(out[0].content, /og:url" content="https:\/\/glow\.example\/"/);
+  assert.match(out[0].content, /twitter:card" content="summary_large_image"/);
+  assert.match(out[1].content, /og:image" content="https:\/\/glow\.example\/images\/team\.jpg"/);
+  assert.equal(out[1].content.split("og:image").length - 1, 1);
+  assert.doesNotMatch(out[2].content, /og:/);
+  assert.equal(applySeo(out, seo({ siteUrl: "https://glow.example", shareImage: "images/cover.jpg" }))[1].content, out[1].content);
+  assert.equal(cleanSeo(seo({ shareImage: "javascript:alert(1)" })).ok, false);
+  assert.equal(cleanSeo(seo({ shareImage: "/images/cover.jpg" })).ok, true);
+});
+
+test("IndexNow: the key file goes out with the pages, the changed pages are sent, and a failure never throws", async () => {
+  const key = newIndexNowKey(); assert.match(key, /^[a-f0-9]{32}$/);
+  const s = seo({ siteUrl: "https://glow.example", indexNow: true, indexNowKey: key });
+  assert.deepEqual(indexNowFile(s), { path: `${key}.txt`, content: key });
+  assert.equal(indexNowFile({ ...s, siteUrl: "" }), null);
+  assert.ok(publishExtras(FILES, s).some((f) => f.path === `${key}.txt`));
+  let sent: { host: string; key: string; keyLocation: string; urlList: string[] } | null = null;
+  const ok = await pingIndexNow(s, ["index.html", "about.html", "404.html", "style.css"], (async (_u: unknown, init: { body: string }) => { sent = JSON.parse(init.body); return new Response(null, { status: 202 }); }) as never);
+  assert.ok(ok?.ok); assert.equal(sent!.host, "glow.example"); assert.deepEqual(sent!.urlList, ["https://glow.example/", "https://glow.example/about.html"]);
+  assert.equal(sent!.keyLocation, `https://glow.example/${key}.txt`);
+  const bad = await pingIndexNow(s, ["index.html"], (async () => new Response(null, { status: 403 })) as never); assert.equal(bad?.ok, false); assert.match(bad!.message, /key file/);
+  const down = await pingIndexNow(s, ["index.html"], (async () => { throw new Error("offline"); }) as never); assert.equal(down?.ok, false);
+  assert.equal(await pingIndexNow({ ...s, indexNow: false }, ["index.html"]), null);
 });

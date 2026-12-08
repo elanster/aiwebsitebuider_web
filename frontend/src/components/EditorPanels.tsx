@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Home, Monitor, Plus, Settings2, Smartphone, Tablet, X } from "lucide-react";
 import { Preview, srcDoc, type DFile } from "@/components/DraftPreview";
 import { Thumb } from "@/components/Thumb";
@@ -9,7 +9,20 @@ const nameOf = (f: string) => { const b = f.replace(/\.html?$/i, "").split("/").
 /** A Wix-style floating panel over the page: a title, a close button, and its content scrolling inside. */
 export function FlyPanel({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target as HTMLElement)?.closest?.("input,textarea,select")) onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
-  return (<section className="ed-fly" aria-label={title}>
+  // The panel stays next to the icon bar and never runs past the bottom of the window, so all of its content can be scrolled to
+  // (placed below the bar it could reach past the end of the page, and its last part could not be reached).
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current; const rail = el?.parentElement?.querySelector<HTMLElement>(".ed-rail"); if (!el || !rail) return;
+    const place = () => {
+      if (getComputedStyle(rail).position !== "sticky") { el.style.cssText = ""; return; }   // small screens: the panel stays in the flow
+      const r = rail.getBoundingClientRect(); const top = Math.max(8, r.top);
+      el.style.position = "fixed"; el.style.top = `${top}px`; el.style.left = `${r.right + 12}px`; el.style.maxHeight = `${Math.max(240, window.innerHeight - top - 12)}px`;
+    };
+    place(); window.addEventListener("scroll", place, { passive: true }); window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place); window.removeEventListener("resize", place); };
+  }, []);
+  return (<section ref={ref} className="ed-fly" aria-label={title}>
     <div className="ed-fly-h"><b>{title}</b><button type="button" onClick={onClose} aria-label={`Close ${title}`}><X size={15} /></button></div>
     <div className="ed-fly-b">{children}</div>
     {footer && <div className="ed-fly-f">{footer}</div>}

@@ -11,7 +11,7 @@ import { withSeoFiles } from "@/lib/sitemapgen";
 import { loadDraft } from "@/lib/draftcache";
 import { formEndpoint, unreachableEndpoint, wireForms } from "@/lib/forminbox";
 import { wireFeeds } from "@/lib/feeds";
-import { applySeo, readSeo } from "@/lib/siteseo";
+import { applySeo, publishExtras, pingIndexNow, readSeo } from "@/lib/siteseo";
 
 export const maxDuration = 60;
 const body = z.object({ slug: z.string().max(60).optional(), domain: z.string().max(200).default(""), gitRepo: z.string().trim().max(201), gitBranch: z.string().trim().max(100).default("main"), force: z.boolean().default(false) });
@@ -35,7 +35,10 @@ export const POST = admin<{ params: Promise<{ id: string }> }>(async (req, c, us
   const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
   const wiring = wireForms(pub.files, endpoint);
   // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items
-  const feeds = wireFeeds(applySeo(wiring.files, readSeo(draft.source)), endpoint.split("/api/v1/forms/")[0]); const live = feeds.files;   // message forms post to the CMS inbox; pages kept as drafts stay off the website
+  const siteSeo = readSeo(draft.source);
+  const feeds = wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]);
+  // pages at old addresses (moved pages) and the IndexNow key file go out with the pages
+  const live = publishExtras(feeds.files, siteSeo);   // message forms post to the CMS inbox; pages kept as drafts stay off the website
   // the gate: a fill-in line, the reference's contact details, a broken link or a [placeholder] does not go live unless the person says so
   const problems = publishProblems(live, draft.source, pub.brokenLinks);
   if (wiring.wired && unreachableEndpoint(endpoint)) problems.push({ id: "form-address", message: "The website's contact forms would send messages to a local address that visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish." });
@@ -50,6 +53,7 @@ export const POST = admin<{ params: Promise<{ id: string }> }>(async (req, c, us
   const published = Object.fromEntries(live.map((f) => [f.path, blobSha(toBuffer(f))]));   // what was written, so a later update can tell if the repository changed meanwhile
   await db.update(schema.siteDrafts).set({ websiteId: site.id, source: { ...(draft.source as object), published } }).where(eq(schema.siteDrafts.id, draft.id));
   await db.insert(schema.activityLogs).values({ userId: user.id, websiteId: site.id, action: "WEBSITE_CREATE", entity: "website", entityId: site.id, summary: `Published draft ${draft.name} as a website${problems.length ? ` (${forcedNote(problems)})` : ""}` });
+  const indexNow = await pingIndexNow(siteSeo, live.map((f) => f.path));   // Bing and others hear about the new pages; a failure is only reported
   let sync = null; try { sync = await syncFromGit(site.id, user.id); } catch (e) { sync = { error: (e as Error).message }; }
-  return json({ ...site, files: seo.files.length, sync, notes: seo.notes, problems }, 201);
+  return json({ ...site, files: seo.files.length, sync, notes: [...seo.notes, ...(indexNow ? [indexNow.message] : [])], problems, indexNow }, 201);
 }, { superOnly: true });
