@@ -67,3 +67,46 @@ test("A new section background brings readable text with it (CMS-19)", () => {
   const kept = setElementStyle(files, "index.html", [0], ["section"], { background: "#ffffff", color: "#ff0000" });
   assert.ok(kept.ok); if (kept.ok) assert.match(kept.files[0].content, /color:#ff0000/);   // a colour chosen with it is kept
 });
+
+import { contrast, textVarFixes } from "../src/lib/elementstyle";
+
+test("A dark section background also flips the site's own text and surface colours inside it (CMS-19)", () => {
+  const css = ":root{--bg:#fff;--bg-alt:#f5f5f5;--ink:#0b0f0e;--muted:#566260;--line:#d5dcda;--accent:#0d9488;--accent-bright:#2dd4bf;--accent-deep:#0f766e;--on-accent:#001a19}"
+    + "p{color:var(--muted)}h2{color:var(--ink)}.eyebrow{color:var(--accent-deep)}.btn{background:var(--ink);color:var(--bg)}.card{background:var(--bg-alt)}.btn-accent{background:var(--accent);color:var(--on-accent)}";
+  const files = [{ path: "css/style.css", content: css }];
+  const dark = textVarFixes(files, "#1e293b");
+  assert.equal(dark["--ink"], "#ffffff"); assert.equal(dark["--muted"], "#cbd5e1"); assert.equal(dark["--accent-deep"], "var(--accent-bright)");
+  assert.equal(dark["--bg"], "#1e293b"); assert.ok(dark["--bg-alt"] && contrast(dark["--bg-alt"], "#ffffff") >= 4.5, "cards turn dark, so white text reads on them");
+  assert.equal(dark["--on-accent"], null);   // text on the accent colour is left alone
+  assert.ok(contrast(dark["--ink"]!, dark["--bg"]!) >= 4.5, "a dark button (background --ink, text --bg) still reads");
+  assert.ok(contrast(dark["--muted"]!, "#1e293b") >= 4.5);
+  // back to a light background: every override is removed, so the site's own colours return
+  const light = textVarFixes(files, "#ffffff");
+  for (const k of ["--ink", "--muted", "--accent-deep", "--bg", "--bg-alt"]) assert.equal(light[k], null, k);
+  // through the style op: the section carries the overrides, and "No background" takes them off again
+  const pages = [...files, { path: "index.html", content: '<html><body><section><p>Hi</p></section></body></html>' }];
+  const r = setElementStyle(pages, "index.html", [0], ["section"], { background: "#1e293b" });
+  assert.ok(r.ok); if (!r.ok) return;
+  assert.match(r.files[1].content, /--muted:#cbd5e1/); assert.match(r.files[1].content, /--ink:#ffffff/);
+  const back = setElementStyle(r.files, "index.html", [0], ["section"], { background: "" });
+  assert.ok(back.ok); if (back.ok) assert.doesNotMatch(back.files[1].content, /--muted|--ink/);
+});
+
+import { darkScope } from "../src/lib/elementstyle";
+
+test("A site with its own dark-section class gets that class instead of colour overrides; buttons never vanish (CMS-19)", () => {
+  const base = ":root{--bg:#fff;--ink:#0b0f0e;--muted:#566260}p{color:var(--muted)}.btn{background:var(--ink);color:#fff}";
+  // no dark class: --ink would turn white behind the button's fixed white text, so it is left alone
+  const plain = textVarFixes([{ path: "css/style.css", content: base }], "#1e293b");
+  assert.equal(plain["--ink"], null); assert.equal(plain["--muted"], "#cbd5e1");
+  // a dark class the site styles: the section gets it, and earlier overrides are taken off
+  const css = base + ".dark .lead{color:#b9c7c4}.dark .btn{background:#2dd4bf;color:#001a19}.dark .eyebrow{color:#a9b9b6}.dark-grid{display:grid}";
+  const files = [{ path: "css/style.css", content: css }, { path: "index.html", content: '<html><body><section class="sec" style="--muted:#cbd5e1"><p>Hi</p></section></body></html>' }];
+  assert.equal(darkScope(files), "dark");
+  const r = setElementStyle(files, "index.html", [0], ["section"], { background: "#1e293b" });
+  assert.ok(r.ok); if (!r.ok) return;
+  assert.match(r.files[1].content, /class="sec dark"/); assert.doesNotMatch(r.files[1].content, /--muted/);
+  const light = setElementStyle(r.files, "index.html", [0], ["section"], { background: "#ffffff" });
+  assert.ok(light.ok); if (light.ok) assert.match(light.files[1].content, /class="sec"/);
+  assert.equal(darkScope([{ path: "a.css", content: ".dark-grid{display:grid}.dark .x{color:red}" }]), null);   // one stray rule is not a theme
+});

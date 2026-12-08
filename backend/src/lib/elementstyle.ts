@@ -114,6 +114,70 @@ export function readableOn(hex: string): string {
   const l = luminance(hex); const onWhite = 1.05 / (l + 0.05), onDark = (l + 0.05) / (luminance("#111111") + 0.05);
   return onWhite >= onDark ? "#ffffff" : "#111111";
 }
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const rgb = (hex: string) => { const h = hex.replace("#", ""); const f = h.length === 3 ? [...h].map((c) => c + c).join("") : h; return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)); };
+/** `a` moved a share `t` of the way towards `b`. */
+const mix = (a: string, b: string, t: number) => "#" + rgb(a).map((x, i) => Math.round(x + (rgb(b)[i] - x) * t).toString(16).padStart(2, "0")).join("");
+export const contrast = (a: string, b: string) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+/** Text that has its own colour from the site's colour settings (color: var(--muted) and the like) does not follow the section's text colour.
+    For each such setting that would be hard to read on the new background (below 4.5:1), the section gets its own value:
+    a shade of the same family that reads well (--accent-deep → --accent-bright), else a light or dark grey for muted text, else white or near-black.
+    Settings that already read well get any earlier override removed, so the site's own colours come back. */
+export function textVarFixes(files: DraftFile[], bg: string): Record<string, string | null> {
+  const css = files.filter((f) => !f.b64 && /\.css$/i.test(f.path) && !/kit\.css$/i.test(f.path)).map((f) => f.content).join("\n");
+  const root = new Map<string, string>();
+  for (const block of css.match(/:root\s*\{[^}]*\}/g) ?? []) for (const m of block.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{3,6})\b\s*[;}]/gi)) if (HEX.test(m[2])) root.set(m[1], m[2]);
+  const used = new Set([...css.matchAll(/(?:^|[;{\s])color\s*:\s*var\(\s*(--[\w-]+)/gi)].map((m) => m[1]));
+  const surfaces = new Set([...css.matchAll(/background(?:-color)?\s*:[^;}]*?var\(\s*(--[\w-]+)/gi)].map((m) => m[1]));
+  const out: Record<string, string | null> = {}; const dark = readableOn(bg) === "#ffffff";
+  // surfaces (page and card backgrounds) on the other side of light/dark from the new background turn into shades of it,
+  // so a card or a button's text colour (often var(--bg)) still reads against them
+  // a background colour that is also used for text (often --bg, the text on dark buttons) counts as a surface when its name says so
+  const isSurface = (name: string) => (surfaces.has(name) && !used.has(name)) || /^--(bg|background|surface|paper|canvas|base|page)(-|$)/i.test(name);
+  for (const name of new Set([...surfaces, ...used])) {
+    if (!isSurface(name)) continue;   // a text colour: handled below
+    const value = root.get(name); if (!value) continue;
+    const light = luminance(value) > 0.4;
+    out[name] = light === !dark ? null : name === "--bg" ? bg : mix(bg, dark ? "#ffffff" : "#000000", 0.07);
+  }
+  for (const name of used) {
+    if (isSurface(name)) continue;
+    const value = root.get(name); if (!value) continue;
+    if (/^--on-/.test(name) || contrast(value, bg) >= 4.5) { out[name] = null; continue; }   // --on-accent is text on the accent colour, not on the section
+    const family = name.slice(2).split("-")[0];
+    const kin = [...root].filter(([n, v]) => n !== name && n.slice(2).split("-")[0] === family && contrast(v, bg) >= 4.5).sort((a, b) => contrast(b[1], bg) - contrast(a[1], bg))[0];
+    const grey = dark ? "#cbd5e1" : "#475569";
+    out[name] = kin ? `var(${kin[0]})` : /muted|soft|subtle|gr[ae]y|light|faint|secondary/i.test(name) && contrast(grey, bg) >= 4.5 ? grey : readableOn(bg);
+  }
+  // a setting that is the background behind fixed-colour text (.btn{background:var(--ink);color:#fff}) is left alone when the new value
+  // would make that text unreadable: a visible button matters more than one more line of readable text
+  const resolve = (v: string | null | undefined): string | null => { if (!v) return null; const m = /^var\((--[\w-]+)\)$/.exec(v); return m ? resolve(out[m[1]] ?? root.get(m[1])) : HEX.test(v) ? v : null; };
+  for (const body of css.match(/\{[^{}]*\}/g) ?? []) {
+    const fixed = /(?:[{;\s])color\s*:\s*(#[0-9a-f]{3,6})\b/i.exec(body)?.[1]; if (!fixed || !HEX.test(fixed)) continue;
+    for (const m of body.matchAll(/background(?:-color)?\s*:[^;}]*?var\(\s*(--[\w-]+)/gi)) { const now = resolve(out[m[1]]); if (now && contrast(now, fixed) < 4.5) out[m[1]] = null; }
+  }
+  return out;
+}
+
+/** The class a site gives its own dark sections (.dark, .is-dark, .theme-dark…) when its stylesheet styles text and buttons inside one;
+    used in place of colour overrides, so a dark section looks the way the site's designer made dark sections look. */
+export function darkScope(files: DraftFile[]): string | null {
+  const css = files.filter((f) => !f.b64 && /\.css$/i.test(f.path) && !/kit\.css$/i.test(f.path)).map((f) => f.content).join("\n");
+  const counts = new Map<string, number>();
+  for (const m of css.matchAll(/\.((?:is-|theme-|section-|section--|bg-|on-)?dark|inverse|inverted|invert)\s+[.#\w:[*>]/gi)) counts.set(m[1], (counts.get(m[1]) ?? 0) + 1);
+  const best = [...counts].sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] >= 3 ? best[0] : null;
+}
+
+/** Adds and removes one class on an opening tag. */
+function withClass(tag: string, add: string | null, remove: string | null): string {
+  const m = /\sclass\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag);
+  const list = (m ? m[2] ?? m[3] ?? "" : "").split(/\s+/).filter(Boolean).filter((c) => c !== remove && c !== add);
+  if (add) list.push(add);
+  if (m) return tag.replace(m[0], list.length ? ` class="${list.join(" ")}"` : "");
+  return list.length ? tag.replace(/^<([a-z0-9-]+)/i, `<$1 class="${list.join(" ")}"`) : tag;
+}
 const withPage = (files: DraftFile[], page: string, fn: (html: string) => string | null): Result => {
   const f = files.find((x) => x.path === page && !x.b64); if (!f) return { ok: false, error: "That page was not found." };
   const next = fn(f.content); if (next === null) return { ok: false, error: "That part of the page could not be found any more. Click it again." };
@@ -125,7 +189,14 @@ export function setElementStyle(files: DraftFile[], page: string, path: number[]
   const decls: Record<string, string | null> = {};
   // a new background colour brings a readable text colour with it, unless one was chosen too (CMS-19)
   const bg = typeof props.background === "string" ? props.background.trim() : "";
-  if (props.color === undefined && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(bg)) props = { ...props, color: readableOn(bg) };
+  // the site's own dark-section class when it has one, else per-colour overrides; "No background" takes both off again
+  const scope = darkScope(files); let addClass: string | null = null, removeClass: string | null = null;
+  const clearVars = () => { for (const k of Object.keys(textVarFixes(files, "#ffffff"))) decls[k] = null; };
+  if (props.color === undefined && HEX.test(bg)) {
+    props = { ...props, color: readableOn(bg) };
+    if (scope) { clearVars(); if (readableOn(bg) === "#ffffff") addClass = scope; else removeClass = scope; }
+    else Object.assign(decls, textVarFixes(files, bg));
+  } else if (props.background === "") { clearVars(); removeClass = scope; }
   for (const [k, raw] of Object.entries(props)) {
     if (k === "backgroundPhoto") {   // a section background picture (like the builders' "Replace background"): one of the site's own pictures, under a dark tint so text stays readable
       const v = String(raw).trim();
@@ -151,7 +222,12 @@ export function setElementStyle(files: DraftFile[], page: string, path: number[]
     decls[p.css] = v;
   }
   if (!Object.keys(decls).length) return { ok: false, error: "Nothing to change." };
-  return withPage(files, page, (html) => { const l = locate(html, path, tags); if (!l) return null; return html.slice(0, l.start) + mergeStyleAttr(html.slice(l.start, l.openEnd + 1), decls) + html.slice(l.openEnd + 1); });
+  return withPage(files, page, (html) => {
+    const l = locate(html, path, tags); if (!l) return null;
+    let tag = mergeStyleAttr(html.slice(l.start, l.openEnd + 1), decls);
+    if (addClass || removeClass) tag = withClass(tag, addClass, removeClass);
+    return html.slice(0, l.start) + tag + html.slice(l.openEnd + 1);
+  });
 }
 
 /** Changes one address attribute (a video's src, a link's href) on one element. The caller has already checked the value. */

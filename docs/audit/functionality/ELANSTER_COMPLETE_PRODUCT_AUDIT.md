@@ -3250,7 +3250,7 @@ Each item lists, where they apply: priority, screen, problem, impact, root cause
 **Branch:** `dev_hensalin`. These changes are not committed and not deployed.
 
 **How this was checked:**
-- Backend tests: 500 pass, including a new `backend/tests/auditgaps.test.ts`.
+- Backend tests: 502 pass, including a new `backend/tests/auditgaps.test.ts`.
 - Type checks pass for both the backend and the frontend.
 - Part of the section G walkthrough in the in-app browser (Chromium):
   - Every editor side panel opens with no console errors.
@@ -3278,7 +3278,7 @@ Each item lists, where they apply: priority, screen, problem, impact, root cause
 | UX (Edge) | Settings side panels scroll again. The panel body is a scroll box with `min-height:0`, and a wheel fallback moves it if the browser did not. **Needs confirming in Edge.** |
 | BKG-05 | The countdown section now counts down live to the date written in it (days, hours, minutes, seconds), using a new countdown kit module. Editing the date text changes the countdown. |
 | PUB-06 | Once a website is published, the editor top bar shows **Not live yet · N** when the draft has changes the live site does not have. It is worked out from the saved file fingerprints, without asking GitHub, and clicking it opens Pages to publish. **Not seen live: no draft here is published.** |
-| CMS-19 | Picking a section background colour also sets white or near-black text, whichever reads better, unless a text colour is chosen at the same time. |
+| CMS-19 | Picking a section background colour makes the text inside readable. If the site has its own dark-section class (such as `.dark`), the section gets it, so text and buttons look the way the site styles dark sections. Otherwise, colour settings that would be hard to read (muted, ink, accent) get readable values inside that section, and light card and page backgrounds turn dark. A setting that is the background behind fixed-colour text, like a button, is left alone, so buttons never disappear. "No background" takes it all off. Checked live on Test A. |
 | Forms (asked for) | Choice button styles, a dropdown look that matches the form style, links in Preview (maps), and "Use a video instead" for pictures and backgrounds. |
 
 ### B. Rechecked and already fixed by earlier work
