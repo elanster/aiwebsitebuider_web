@@ -20,7 +20,7 @@ Everything is in this one file:
 **Method:**
 - Read-only trace from each UI action, through its API route and library code, to the database and the live website.
 - A read-only probe ran the real publish code on every form in the section library and every sample video or map link.
-- The repo's unit tests were run (see `ELANSTER_FUNCTIONALITY_TEST_RESULTS.md`).
+- The repo's unit tests were run (see the functionality test results section below).
 
 **Not done:**
 - No code was changed.
@@ -2991,44 +2991,12 @@ Run these against a **staging** CMS with a throw-away test repo. Never use a rea
 9. **JOB-04:** on a Vercel preview deployment, start a Claude-mode build and poll it.
 10. **FRM-19:** check the forwarded-IP headers on the production host.
 
-### Appendix: probe script
-
-```ts
-// Read-only probe: runs library forms through the real publish wiring and checks embed URL handling. Writes nothing.
-import { SECTION_LIBRARY } from "@/lib/sections";
-import { wireForms } from "@/lib/forminbox";
-import { embedSrc } from "@/lib/elements";
-
-const endpoint = "https://cms.example.test/api/v1/forms/KEY";
-const seen = new Set<string>();
-let total = 0, ok = 0, notWired = 0, noNames = 0;
-for (const t of SECTION_LIBRARY) for (const v of t.variants) {
-  const base = v.id.replace(/-(dark|tint|d|t)$/, "");
-  if (seen.has(base) || !/<form\b/i.test(v.html)) continue;
-  seen.add(base);
-  const { files } = wireForms([{ path: "index.html", content: v.html }], endpoint);
-  for (const m of files[0].content.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/gi)) {
-    total++;
-    const open = m[0].slice(0, m[0].indexOf(">") + 1);
-    const wired = open.includes(endpoint);
-    const named = [...m[1].matchAll(/<(input|textarea|select)\b[^>]*>/gi)]
-      .filter((f) => /\bname=/.test(f[0]) && !/name="_/.test(f[0]) && !/type="(submit|hidden)"/.test(f[0])).length;
-    if (!wired) { notWired++; console.log(base, t.key, "NOT WIRED"); }
-    else if (named === 0) { noNames++; console.log(base, t.key, "NO NAMED FIELDS"); }
-    else ok++;
-  }
-}
-console.log({ total, ok, notWired, noNames });
-for (const u of ["https://www.youtube.com/playlist?list=PLx", "https://www.youtube.com/@x", "https://maps.app.goo.gl/x"])
-  console.log(embedSrc(u) ? "ACCEPT" : "REJECT", u);
-```
-
 
 ---
 
 ## Elanster CMS: product audit results (fixes made on 7 Dec 2026)
 
-**Branch:** `dev_hensalin` (based on `502fc2c`). **Nothing is committed, pushed or deployed.**
+**Branch:** `dev_hensalin` (based on `502fc2c`). Fixes are committed in `0ce889e`; nothing is deployed.
 
 **How this was checked:**
 - reading the code

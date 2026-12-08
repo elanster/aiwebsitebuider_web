@@ -1,9 +1,0 @@
-[0 s] Looking at the reference in a browser…
-[33 s] Reading the reference section by section…
-[48 s] The AI is studying the reference and building your website (20 to 40 minutes)…
-[51 s] Step 1: add_motion_kit (of up to 40)
-[51 s] Step 1: find_photos (of up to 40)
-[53 s] Step 1: find_photos (of up to 40)
-FAILED Error: The AI could not build the site: No answer was written to the AI queue within 90 minutes (request 1795762317840-b69fef).
-    at claudeBuild (D:\git-hub\elanster-cms\backend\src\lib\claudebuild.ts:314:64)
-    at async <anonymous> (D:\git-hub\elanster-cms\backend\bench\claude-smoke.ts:14:13)

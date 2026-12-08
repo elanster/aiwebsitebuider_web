@@ -1,2 +1,0 @@
-Studying the reference section by section before writing anything. The 4 pictures cover the top, 57%, footer and one phone view; I need the parts between.
-{"calls":[{"name":"look_at_reference","args":{"width":1440,"scroll":0.08}},{"name":"look_at_reference","args":{"width":1440,"scroll":0.2}},{"name":"look_at_reference","args":{"width":1440,"scroll":0.32}},{"name":"look_at_reference","args":{"width":1440,"scroll":0.42}},{"name":"look_at_reference","args":{"width":1440,"scroll":0.5}},{"name":"look_at_reference","args":{"width":1440,"scroll":0.68}}]}
