@@ -23,7 +23,8 @@
     "refs:themeforest": "tsx --env-file=.env.local scripts/sync-themeforest.ts",
     "drafts:move-pictures": "tsx --env-file=.env.local scripts/move-draft-pictures.ts",
     "drafts:shrink-pictures": "tsx --env-file=.env.local scripts/shrink-draft-pictures.ts",
-    "drafts:archive": "tsx --env-file=.env.local scripts/archive-deleted-drafts.ts"
+    "drafts:archive": "tsx --env-file=.env.local scripts/archive-deleted-drafts.ts",
+    "kits:rulebook": "tsx scripts/kits-rulebook.ts"
   },
   "dependencies": {
     "sharp": "^0.35.5",

@@ -1,0 +1,1514 @@
+{
+  "sources": {
+    "unprompted.md": [
+      {
+        "rule": "Direction resolution: obey DESIGN.md/existing system strictly",
+        "kept_as": [
+          "AS-001"
+        ]
+      },
+      {
+        "rule": "No DESIGN.md: pick a built-in archetype (atelier, ledger, press, instrument, nordic, brutalist), not generic purple SaaS or unstyled",
+        "kept_as": [
+          "AS-002"
+        ]
+      },
+      {
+        "rule": "U-01 no indigo/violet/purple/pink default gradients and hex values unless DESIGN.md mandates",
+        "kept_as": [
+          "AS-008",
+          "AS-001"
+        ]
+      },
+      {
+        "rule": "U-02 no gradient-clipped transparent text on headings/hero titles",
+        "kept_as": [
+          "AS-009"
+        ]
+      },
+      {
+        "rule": "U-03 no blur-2xl/3xl glow orbs behind heroes, cards, dark backgrounds",
+        "kept_as": [
+          "AS-017"
+        ]
+      },
+      {
+        "rule": "U-04 no sparkle pill > gradient H1 > 2 buttons > 3 icon cards hero",
+        "kept_as": [
+          "AS-038"
+        ]
+      },
+      {
+        "rule": "U-04 no 2nd-gen editorial slop: // eyebrows, accent italic word, fake LIVE box, 01/ALL CAPS blurbs",
+        "kept_as": [
+          "AS-038",
+          "AS-028",
+          "AS-041"
+        ]
+      },
+      {
+        "rule": "U-05 no invented user counts, ratings, latency, ROI, quotes, logo bars; real or labelled placeholders",
+        "kept_as": [
+          "AS-067"
+        ]
+      },
+      {
+        "rule": "U-06 banned hype vocabulary list",
+        "kept_as": [
+          "AS-068"
+        ]
+      },
+      {
+        "rule": "U-07 no decorative emoji prefixes on badges, headings, bullets, logs",
+        "kept_as": [
+          "AS-022"
+        ]
+      },
+      {
+        "rule": "U-08 no Lorem ipsum, Acme Corp, John Doe, Jane Smith, user@example.com, Feature 1/2",
+        "kept_as": [
+          "AS-071"
+        ]
+      },
+      {
+        "rule": "U-09 contrast 4.5:1 body, 3:1 large (24px / 18.66px bold), 3:1 interactive borders/icons",
+        "kept_as": [
+          "AS-015"
+        ]
+      },
+      {
+        "rule": "U-10 keyboard reachable/operable, visible focus-visible, no outline:none without replacement",
+        "kept_as": [
+          "AS-057"
+        ]
+      },
+      {
+        "rule": "U-11 render 320px to 1920px+ with no horizontal scrollbar",
+        "kept_as": [
+          "AS-079"
+        ]
+      },
+      {
+        "rule": "U-12 never invent brand palettes/flourishes without DESIGN.md or declared draft",
+        "kept_as": [
+          "AS-002"
+        ]
+      },
+      {
+        "rule": "U-13 escape card prison; whitespace, 1px hairlines, tonal steps",
+        "kept_as": [
+          "AS-047"
+        ]
+      },
+      {
+        "rule": "U-14 avoid #fff/#000 glare and #0f172a slate soup; 90% neutral <=10% accent",
+        "kept_as": [
+          "AS-013"
+        ]
+      },
+      {
+        "rule": "U-15 backdrop-blur only on one sticky nav or modal per view",
+        "kept_as": [
+          "AS-018"
+        ]
+      },
+      {
+        "rule": "U-16 headings >=2.25rem: -0.02 to -0.04em tracking, 1.0-1.12 leading",
+        "kept_as": [
+          "AS-026"
+        ]
+      },
+      {
+        "rule": "U-17 prose measure 55ch-68ch",
+        "kept_as": [
+          "AS-027"
+        ]
+      },
+      {
+        "rule": "U-18 tabular-nums on prices, metrics, timestamps, counters, tables",
+        "kept_as": [
+          "AS-033"
+        ]
+      },
+      {
+        "rule": "U-19 no transition all; list transform, opacity, background-color, border-color, color",
+        "kept_as": [
+          "AS-035"
+        ]
+      },
+      {
+        "rule": "U-20 no hover scale-105/110 on content cards",
+        "kept_as": [
+          "AS-036"
+        ]
+      },
+      {
+        "rule": "U-21 reduced-motion guard on non-essential animation",
+        "kept_as": [
+          "AS-037"
+        ]
+      },
+      {
+        "rule": "U-22 persistent visible label; placeholder never a label",
+        "kept_as": [
+          "AS-060"
+        ]
+      },
+      {
+        "rule": "U-23 links navigate, buttons act; body links distinguishable beyond colour",
+        "kept_as": [
+          "AS-058",
+          "AS-032"
+        ]
+      },
+      {
+        "rule": "U-24 touch targets >=44x44 CSS px or equivalent hit padding",
+        "kept_as": [
+          "AS-059"
+        ]
+      },
+      {
+        "rule": "U-25 tables, toolbars, stat strips reflow under 640px, never clipped",
+        "kept_as": [
+          "AS-081"
+        ]
+      },
+      {
+        "rule": "U-26 specific verb-object CTAs, not Get Started/Learn More/Click Here",
+        "kept_as": [
+          "AS-070"
+        ]
+      },
+      {
+        "rule": "U-27 no not-just-X cadence, rule-of-three padding, em-dash overuse, filler intros, sycophancy",
+        "kept_as": [
+          "AS-069"
+        ]
+      },
+      {
+        "rule": "U-28 delete ASCII banners, restating comments, narrated TODO stubs",
+        "kept_as": [
+          "AS-077"
+        ]
+      },
+      {
+        "rule": "U-29 one primary focal point above the fold, not three equal boxes",
+        "kept_as": [
+          "AS-044"
+        ]
+      },
+      {
+        "rule": "U-30 concentric nested radii R_outer = R_inner + padding",
+        "kept_as": [
+          "AS-019"
+        ]
+      },
+      {
+        "rule": "U-31 varied vertical cadence; not identical py-16 per section",
+        "kept_as": [
+          "AS-049"
+        ]
+      },
+      {
+        "rule": "U-32 empty, loading, error, disabled, hover, active translateY(1px) states",
+        "kept_as": [
+          "AS-056"
+        ]
+      },
+      {
+        "rule": "U-33 text-wrap balance on headings, pretty on body",
+        "kept_as": [
+          "AS-031"
+        ]
+      },
+      {
+        "rule": "U-34 CLS=0: width/height or aspect-ratio on media and embeds",
+        "kept_as": [
+          "AS-082"
+        ]
+      },
+      {
+        "rule": "U-35 comments only for invariants, quirks, perf trade-offs, workarounds",
+        "kept_as": [
+          "AS-077"
+        ]
+      },
+      {
+        "rule": "U-37 no hallucinated SVG illustrations, sparkle stars, gradient-stroked SVGs, 36x36 tinted icon squares; one icon set, one stroke, currentColor",
+        "kept_as": [
+          "AS-022",
+          "AS-023"
+        ]
+      },
+      {
+        "rule": "U-38 no candy-shop multi-hue charts; luminance steps + one signal hue",
+        "kept_as": [
+          "AS-014"
+        ]
+      },
+      {
+        "rule": "U-39 match container footprint to information density",
+        "kept_as": [
+          "AS-048"
+        ]
+      },
+      {
+        "rule": "U-40 no fake stock portraits, avatars, SVG blobs; real captures, live states, typography",
+        "kept_as": [
+          "AS-072",
+          "AS-023"
+        ]
+      },
+      {
+        "rule": "Delivery gate: never claim PASS with unresolved Tier 1 or Tier 2 violation",
+        "kept_as": [
+          "AS-093"
+        ]
+      },
+      {
+        "rule": "Tier structure: hard blockers, structural defects, polish",
+        "kept_as": [
+          "AS-083"
+        ]
+      }
+    ],
+    "hallmark.md": [
+      {
+        "rule": "Floor 1: every colour and font via :root tokens, no literals after token block",
+        "kept_as": [
+          "AS-007",
+          "AS-095"
+        ]
+      },
+      {
+        "rule": "Floor 2: never transition all; never animate width, height, top, left",
+        "kept_as": [
+          "AS-035"
+        ]
+      },
+      {
+        "rule": "Floor 3: never one italic word inside a roman heading",
+        "kept_as": [
+          "AS-028"
+        ]
+      },
+      {
+        "rule": "Floor 4: overflow-x clip on html and body, never hidden, never 100vw",
+        "kept_as": [
+          "AS-079"
+        ]
+      },
+      {
+        "rule": "Floor 5: image grid tracks minmax(0,1fr); display heads overflow-wrap break-word, min-width 0",
+        "kept_as": [
+          "AS-080"
+        ]
+      },
+      {
+        "rule": "Floor 6: focus-visible on every interactive element, appearing instantly",
+        "kept_as": [
+          "AS-057"
+        ]
+      },
+      {
+        "rule": "Floor 7: reduced-motion fallback for every animation; content visible without scripting",
+        "kept_as": [
+          "AS-037"
+        ]
+      },
+      {
+        "rule": "Floor 8: never invented metric, testimonial, logo wall, case-study count",
+        "kept_as": [
+          "AS-067"
+        ]
+      },
+      {
+        "rule": "Floor 9: no eyebrow; labels/captions/table heads/tags/nav in body face, step smaller, sentence case, untracked",
+        "kept_as": [
+          "AS-029",
+          "AS-039"
+        ]
+      },
+      {
+        "rule": "Floor 10: no middle-dot meta strings, glued arrows, decorative status dots",
+        "kept_as": [
+          "AS-063"
+        ]
+      },
+      {
+        "rule": "Floor 11: no purple-to-blue gradient, card in card, emoji icon, drawn browser/OS window",
+        "kept_as": [
+          "AS-008",
+          "AS-047",
+          "AS-022",
+          "AS-023"
+        ]
+      },
+      {
+        "rule": "Floor 12: hero headline, sentence, primary action visible at 1280x800",
+        "kept_as": [
+          "AS-042"
+        ]
+      },
+      {
+        "rule": "Floor 13: about 80 words per screen; hero text is headline, one sentence, actions",
+        "kept_as": [
+          "AS-045",
+          "AS-042"
+        ]
+      },
+      {
+        "rule": "Floor 14: container capped and centred; at 1920 gutters grow, measure/grids do not",
+        "kept_as": [
+          "AS-051"
+        ]
+      },
+      {
+        "rule": "Reflex gates waivable with real reason; Finish checks answered, never blocking",
+        "kept_as": [
+          "AS-083",
+          "AS-094"
+        ]
+      },
+      {
+        "rule": "Tone: pick an extreme; clean and modern is not a tone",
+        "kept_as": [
+          "AS-002"
+        ]
+      },
+      {
+        "rule": "Facts never inferred: missing number/quote/logo is absent; missing picture is a stand-in slot",
+        "kept_as": [
+          "AS-067",
+          "AS-072"
+        ]
+      },
+      {
+        "rule": "Genre mapping: atmospheric, modern-minimal, playful, editorial; theme genre wins",
+        "kept_as": [
+          "AS-003"
+        ]
+      },
+      {
+        "rule": "Material inventory: page with pictures leads with them; page about words carries type and facts",
+        "kept_as": [
+          "AS-052"
+        ]
+      },
+      {
+        "rule": "Build from category anatomy, never default figures, steps, email band",
+        "kept_as": [
+          "AS-046"
+        ]
+      },
+      {
+        "rule": "Mirror test: change one decision if a neighbouring prompt would get the same combo; same prompt twice gives two pages",
+        "kept_as": [
+          "AS-006"
+        ]
+      },
+      {
+        "rule": "Signature: strongest real thing shown at its best on the first screen; number drawn as marks is a device",
+        "kept_as": [
+          "AS-043",
+          "AS-024"
+        ]
+      },
+      {
+        "rule": "Theme is a material, not a plan; theme beats shape/genre/craft; Floor and user words beat both",
+        "kept_as": [
+          "AS-004",
+          "AS-001"
+        ]
+      },
+      {
+        "rule": "Locked design.md overrides everything below it",
+        "kept_as": [
+          "AS-001"
+        ]
+      },
+      {
+        "rule": "Hero: headline <=7 words (50 chars), sentence <=12 words, one or two actions",
+        "kept_as": [
+          "AS-042"
+        ]
+      },
+      {
+        "rule": "Six to nine sections incl hero and footer (five on thin prompt); 450 visible words max",
+        "kept_as": [
+          "AS-045"
+        ]
+      },
+      {
+        "rule": "Hero is the first screen only, posture from the job; fullness from scale and pictures",
+        "kept_as": [
+          "AS-042",
+          "AS-045"
+        ]
+      },
+      {
+        "rule": "Show, do not describe: user pictures, real product screenshots, product built, library photos in slots, credited",
+        "kept_as": [
+          "AS-072"
+        ]
+      },
+      {
+        "rule": "Pictures at most a third below hero; never two photo-led sections in a row",
+        "kept_as": [
+          "AS-052"
+        ]
+      },
+      {
+        "rule": "Never stock-site URL, drawn illustration, empty wash, counting marks, invented figure",
+        "kept_as": [
+          "AS-072",
+          "AS-023",
+          "AS-017",
+          "AS-024",
+          "AS-067"
+        ]
+      },
+      {
+        "rule": "Page invariants: one primary button style, container width, column gap, radius per level, centred <= left-aligned heading groups",
+        "kept_as": [
+          "AS-050"
+        ]
+      },
+      {
+        "rule": "Two font families max (three with outlier); body 16px+; heads one weight one colour; labels not mono unless material",
+        "kept_as": [
+          "AS-030",
+          "AS-027",
+          "AS-011"
+        ]
+      },
+      {
+        "rule": "Eight states on every control",
+        "kept_as": [
+          "AS-056"
+        ]
+      },
+      {
+        "rule": "Animate transform and opacity only; one reveal at most, none where theme keeps still, visible by default",
+        "kept_as": [
+          "AS-035",
+          "AS-037"
+        ]
+      },
+      {
+        "rule": "Existing stylesheets append-only; imports after last @import; reuse project token names",
+        "kept_as": [
+          "AS-007"
+        ]
+      }
+    ],
+    "anti-slop.md": [
+      {
+        "rule": "Layout bugs are correctness, not taste (boxless body, 1px divider in 168px track)",
+        "kept_as": [
+          "AS-053"
+        ]
+      },
+      {
+        "rule": "Em dash defensible in longform marketing, tell in interface chrome",
+        "kept_as": [
+          "AS-069"
+        ]
+      },
+      {
+        "rule": "Detect-only fixes need concrete decisions: exact transition list, domain copy, real image",
+        "kept_as": [
+          "AS-086"
+        ]
+      },
+      {
+        "rule": "Fixes are design-preserving: flatten a shadow, do not redesign the card",
+        "kept_as": [
+          "AS-086"
+        ]
+      },
+      {
+        "rule": "Prefer a real fix over an opt-out; opt-outs only for deliberate decisions",
+        "kept_as": [
+          "AS-005"
+        ]
+      },
+      {
+        "rule": "FLAG tier: genre-dependent; must-fix on app UI, judgment on landings",
+        "kept_as": [
+          "AS-085"
+        ]
+      },
+      {
+        "rule": "BASE tier: additive polish applied by default",
+        "kept_as": [
+          "AS-031",
+          "AS-025",
+          "AS-053"
+        ]
+      },
+      {
+        "rule": "gradient-text: gradient clipped into headline",
+        "kept_as": [
+          "AS-009"
+        ]
+      },
+      {
+        "rule": "indigo-accent: default Tailwind indigo/violet accent",
+        "kept_as": [
+          "AS-008"
+        ]
+      },
+      {
+        "rule": "gradient-fill on rounded tile/card/chip/button",
+        "kept_as": [
+          "AS-010"
+        ]
+      },
+      {
+        "rule": "multicolor-fill: multi-hue entity fills",
+        "kept_as": [
+          "AS-010"
+        ]
+      },
+      {
+        "rule": "multicolor-heading: two-tone headlines",
+        "kept_as": [
+          "AS-011"
+        ]
+      },
+      {
+        "rule": "purple-violet-wash: saturated violet band",
+        "kept_as": [
+          "AS-008"
+        ]
+      },
+      {
+        "rule": "safe-green-default: emerald escape-hatch accent (FLAG)",
+        "kept_as": [
+          "AS-012"
+        ]
+      },
+      {
+        "rule": "cream-default-wash: cream ground + serif display costume (FLAG)",
+        "kept_as": [
+          "AS-012"
+        ]
+      },
+      {
+        "rule": "hollow-text: text-stroke + transparent fill",
+        "kept_as": [
+          "AS-028"
+        ]
+      },
+      {
+        "rule": "underlined-text: underlines on UI text and links",
+        "kept_as": [
+          "AS-032"
+        ]
+      },
+      {
+        "rule": "all-caps-body: uppercase passages over 60 characters",
+        "kept_as": [
+          "AS-028"
+        ]
+      },
+      {
+        "rule": "emoji-icon: leading emoji as icon",
+        "kept_as": [
+          "AS-022"
+        ]
+      },
+      {
+        "rule": "mixed-style-headline: upright to italic swerve",
+        "kept_as": [
+          "AS-028"
+        ]
+      },
+      {
+        "rule": "overused-font-stack: Inter, Space Grotesk, Geist, Instrument Serif (FLAG)",
+        "kept_as": [
+          "AS-030"
+        ]
+      },
+      {
+        "rule": "single-font-page (FLAG)",
+        "kept_as": [
+          "AS-030"
+        ]
+      },
+      {
+        "rule": "crushed-tracking: -0.05em or tighter",
+        "kept_as": [
+          "AS-026"
+        ]
+      },
+      {
+        "rule": "wide-body-tracking: 0.08em+ on mixed case",
+        "kept_as": [
+          "AS-027"
+        ]
+      },
+      {
+        "rule": "tight-line-height: body text under 1.25",
+        "kept_as": [
+          "AS-027"
+        ]
+      },
+      {
+        "rule": "tiny-body-text: mixed case under 11px",
+        "kept_as": [
+          "AS-027"
+        ]
+      },
+      {
+        "rule": "monospace-body: prose in code font (FLAG)",
+        "kept_as": [
+          "AS-027"
+        ]
+      },
+      {
+        "rule": "text-wrap-orphans: balance/pretty wrapping (BASE)",
+        "kept_as": [
+          "AS-031"
+        ]
+      },
+      {
+        "rule": "font-smoothing: root antialiasing (BASE)",
+        "kept_as": [
+          "AS-031"
+        ]
+      },
+      {
+        "rule": "heavy-box-shadow: stacked or high-alpha shadows",
+        "kept_as": [
+          "AS-016"
+        ]
+      },
+      {
+        "rule": "gradient-border: gradient rings on avatars/cards",
+        "kept_as": [
+          "AS-010"
+        ]
+      },
+      {
+        "rule": "bare-hr: full-opacity 3D hr",
+        "kept_as": [
+          "AS-021"
+        ]
+      },
+      {
+        "rule": "decorative-divider: box-drawing or dash runs",
+        "kept_as": [
+          "AS-021"
+        ]
+      },
+      {
+        "rule": "repeating-gradient-stripe decoration",
+        "kept_as": [
+          "AS-021"
+        ]
+      },
+      {
+        "rule": "fake-dot-viz: equal dot clusters faking a chart",
+        "kept_as": [
+          "AS-024"
+        ]
+      },
+      {
+        "rule": "viz-stray-ticks: radiating ticks on gauge",
+        "kept_as": [
+          "AS-024"
+        ]
+      },
+      {
+        "rule": "glyph-on-metric: emoji/icon stacked on a number",
+        "kept_as": [
+          "AS-024"
+        ]
+      },
+      {
+        "rule": "stat-label-icon: redundant icon on stat label",
+        "kept_as": [
+          "AS-024"
+        ]
+      },
+      {
+        "rule": "edge-stripe: thick colored border-left/right rails",
+        "kept_as": [
+          "AS-020"
+        ]
+      },
+      {
+        "rule": "redundant-border: opaque borders on filled elements",
+        "kept_as": [
+          "AS-020"
+        ]
+      },
+      {
+        "rule": "dark-glow: saturated wide-blur glow shadows",
+        "kept_as": [
+          "AS-016"
+        ]
+      },
+      {
+        "rule": "over-rounded-card: 40px+ radii",
+        "kept_as": [
+          "AS-019"
+        ]
+      },
+      {
+        "rule": "ghost-card: hairline border + wide soft halo",
+        "kept_as": [
+          "AS-016"
+        ]
+      },
+      {
+        "rule": "floating-hero-card: badge cards floated over hero",
+        "kept_as": [
+          "AS-040"
+        ]
+      },
+      {
+        "rule": "hero-kicker-eyebrow: uppercase kicker above H1",
+        "kept_as": [
+          "AS-039"
+        ]
+      },
+      {
+        "rule": "grid-spacer-void: hairline dividers in tall fixed grid rows",
+        "kept_as": [
+          "AS-053"
+        ]
+      },
+      {
+        "rule": "wrap-padding-collision: padding V 0 clobbering container inset",
+        "kept_as": [
+          "AS-053"
+        ]
+      },
+      {
+        "rule": "body-display-contents: display contents on body",
+        "kept_as": [
+          "AS-053"
+        ]
+      },
+      {
+        "rule": "hscroll-snap-gutter: snap carousels need scroll-padding (BASE)",
+        "kept_as": [
+          "AS-053"
+        ]
+      },
+      {
+        "rule": "reveal-specificity-trap: hidden reveal state wins forever",
+        "kept_as": [
+          "AS-037"
+        ]
+      },
+      {
+        "rule": "row-kicker-eyebrow: ALL-CAPS kickers above every row title (FLAG)",
+        "kept_as": [
+          "AS-039"
+        ]
+      },
+      {
+        "rule": "multiline-row-meta: 2+ line quotes in rows (FLAG)",
+        "kept_as": [
+          "AS-055"
+        ]
+      },
+      {
+        "rule": "overstuffed-row: more than 3 info slots (FLAG)",
+        "kept_as": [
+          "AS-055"
+        ]
+      },
+      {
+        "rule": "row-as-card: uniform rows each boxed as card (FLAG)",
+        "kept_as": [
+          "AS-047"
+        ]
+      },
+      {
+        "rule": "nested-cards (GATE)",
+        "kept_as": [
+          "AS-047"
+        ]
+      },
+      {
+        "rule": "numbered-section-markers: 01/02/03 (FLAG)",
+        "kept_as": [
+          "AS-039"
+        ]
+      },
+      {
+        "rule": "icon-topped-feature-card x3 (FLAG)",
+        "kept_as": [
+          "AS-046"
+        ]
+      },
+      {
+        "rule": "transition-all (GATE)",
+        "kept_as": [
+          "AS-035"
+        ]
+      },
+      {
+        "rule": "will-change-misuse on layout/paint props or all",
+        "kept_as": [
+          "AS-035"
+        ]
+      },
+      {
+        "rule": "bounce-easing: overshoot cubic-bezier",
+        "kept_as": [
+          "AS-036"
+        ]
+      },
+      {
+        "rule": "layout-prop-animation: width/height/top/left/margin/padding (GATE)",
+        "kept_as": [
+          "AS-035"
+        ]
+      },
+      {
+        "rule": "hover-scale-image: reflex image zoom (FLAG)",
+        "kept_as": [
+          "AS-036"
+        ]
+      },
+      {
+        "rule": "cents-suffix: fake .20 decimal spans",
+        "kept_as": [
+          "AS-073"
+        ]
+      },
+      {
+        "rule": "oversized-number: un-abbreviated 10,000+ figures",
+        "kept_as": [
+          "AS-073"
+        ]
+      },
+      {
+        "rule": "em-dash-copy: em dashes in interface copy",
+        "kept_as": [
+          "AS-069"
+        ]
+      },
+      {
+        "rule": "lorem-ipsum (GATE)",
+        "kept_as": [
+          "AS-071"
+        ]
+      },
+      {
+        "rule": "viz-redundant-scale: 0/N labels restating 7/10",
+        "kept_as": [
+          "AS-024"
+        ]
+      },
+      {
+        "rule": "live-clock-eyebrow: LIVE 09:41 badges, wall-clock eyebrows",
+        "kept_as": [
+          "AS-041"
+        ]
+      },
+      {
+        "rule": "publication-masthead-block: invented VOLUME/CATALOGUE/serial",
+        "kept_as": [
+          "AS-041"
+        ]
+      },
+      {
+        "rule": "masthead-eyebrow: VOL./ISSUE/No. eyebrows",
+        "kept_as": [
+          "AS-041"
+        ]
+      },
+      {
+        "rule": "benefit-speak: Elevate/Supercharge/Seamlessly (GATE)",
+        "kept_as": [
+          "AS-068"
+        ]
+      },
+      {
+        "rule": "not-x-but-y-cadence (FLAG)",
+        "kept_as": [
+          "AS-069"
+        ]
+      },
+      {
+        "rule": "fabricated-precision: 99.9%, 10x, #1, trusted by thousands (FLAG)",
+        "kept_as": [
+          "AS-067"
+        ]
+      },
+      {
+        "rule": "apologetic-error-copy: Oops! Something went wrong (GATE)",
+        "kept_as": [
+          "AS-074"
+        ]
+      },
+      {
+        "rule": "broken-image: empty/missing/placeholder src",
+        "kept_as": [
+          "AS-072"
+        ]
+      },
+      {
+        "rule": "missing-alt",
+        "kept_as": [
+          "AS-072"
+        ]
+      },
+      {
+        "rule": "placeholder-image: pravatar, picsum (GATE)",
+        "kept_as": [
+          "AS-072"
+        ]
+      },
+      {
+        "rule": "image-outline: inset edge hairline on content images (BASE)",
+        "kept_as": [
+          "AS-025"
+        ]
+      },
+      {
+        "rule": "justified-text",
+        "kept_as": [
+          "AS-027"
+        ]
+      },
+      {
+        "rule": "missing-lang on html",
+        "kept_as": [
+          "AS-078"
+        ]
+      },
+      {
+        "rule": "Severity weighting capped at 4 per rule",
+        "kept_as": [
+          "AS-084"
+        ]
+      },
+      {
+        "rule": "Severity bands 1-2 isolated, 3-6 pattern with shared cause, 7+ template-grade",
+        "kept_as": [
+          "AS-084"
+        ]
+      },
+      {
+        "rule": "Opt out per rule per element, visible in markup",
+        "kept_as": [
+          "AS-005"
+        ]
+      },
+      {
+        "rule": "Replication: reference with gradient headline sanctions gradient-text",
+        "kept_as": [
+          "AS-001",
+          "AS-009"
+        ]
+      },
+      {
+        "rule": "Genre context decides some tells (app feed vs marketing)",
+        "kept_as": [
+          "AS-085"
+        ]
+      },
+      {
+        "rule": "Second opinion: type scale, spacing rhythm, palette discipline, content realism",
+        "kept_as": [
+          "AS-087",
+          "AS-034",
+          "AS-049",
+          "AS-013"
+        ]
+      }
+    ],
+    "rh-critique.md": [
+      {
+        "rule": "Adjust depth to stage; polish matters on shipped UI",
+        "kept_as": [
+          "AS-087"
+        ]
+      },
+      {
+        "rule": "Heuristic 1: visibility of system status, timely feedback, you-are-here, progress",
+        "kept_as": [
+          "AS-088",
+          "AS-062"
+        ]
+      },
+      {
+        "rule": "Heuristic 2: user's language, natural order",
+        "kept_as": [
+          "AS-088",
+          "AS-075"
+        ]
+      },
+      {
+        "rule": "Heuristic 3: clear exits, undo, back, confirm destructive",
+        "kept_as": [
+          "AS-088",
+          "AS-061"
+        ]
+      },
+      {
+        "rule": "Heuristic 4: consistency internal and with platform",
+        "kept_as": [
+          "AS-088",
+          "AS-064"
+        ]
+      },
+      {
+        "rule": "Heuristic 5: prevent errors, disable invalid submit, constrained inputs, confirm high-stakes",
+        "kept_as": [
+          "AS-088",
+          "AS-060",
+          "AS-061"
+        ]
+      },
+      {
+        "rule": "Heuristic 6: recognition over recall; recent items, breadcrumbs, inline previews",
+        "kept_as": [
+          "AS-088",
+          "AS-075"
+        ]
+      },
+      {
+        "rule": "Heuristic 7: flexibility, shortcuts, bulk actions, saved filters",
+        "kept_as": [
+          "AS-088",
+          "AS-066"
+        ]
+      },
+      {
+        "rule": "Heuristic 8: every element earns its place",
+        "kept_as": [
+          "AS-088"
+        ]
+      },
+      {
+        "rule": "Heuristic 9: plain-language, precise, constructive, visually distinct errors",
+        "kept_as": [
+          "AS-088",
+          "AS-074"
+        ]
+      },
+      {
+        "rule": "Heuristic 10: searchable, task-focused, concise help; onboarding",
+        "kept_as": [
+          "AS-088",
+          "AS-076"
+        ]
+      },
+      {
+        "rule": "Hick's Law: fewer choices",
+        "kept_as": [
+          "AS-065"
+        ]
+      },
+      {
+        "rule": "Miller's Law 7±2 when remembering",
+        "kept_as": [
+          "AS-065"
+        ]
+      },
+      {
+        "rule": "Cognitive load: reduce extraneous",
+        "kept_as": [
+          "AS-089"
+        ]
+      },
+      {
+        "rule": "Chunking: break walls of text, data strings, monolithic forms",
+        "kept_as": [
+          "AS-089",
+          "AS-065"
+        ]
+      },
+      {
+        "rule": "Tesler's Law: system should bear complexity",
+        "kept_as": [
+          "AS-089"
+        ]
+      },
+      {
+        "rule": "Proximity, similarity, common region, connectedness, Pragnanz",
+        "kept_as": [
+          "AS-054"
+        ]
+      },
+      {
+        "rule": "Selective attention: banner blindness, change blindness",
+        "kept_as": [
+          "AS-089"
+        ]
+      },
+      {
+        "rule": "Von Restorff: primary stands out, do not overuse emphasis",
+        "kept_as": [
+          "AS-044"
+        ]
+      },
+      {
+        "rule": "Serial position: key actions first and last in nav",
+        "kept_as": [
+          "AS-065"
+        ]
+      },
+      {
+        "rule": "Zeigarnik and goal-gradient: show progress near completion",
+        "kept_as": [
+          "AS-089",
+          "AS-061"
+        ]
+      },
+      {
+        "rule": "Fitts's Law: 44px targets, primary near focus",
+        "kept_as": [
+          "AS-059"
+        ]
+      },
+      {
+        "rule": "Doherty threshold 400ms",
+        "kept_as": [
+          "AS-062"
+        ]
+      },
+      {
+        "rule": "Jakob's Law: standard patterns",
+        "kept_as": [
+          "AS-064"
+        ]
+      },
+      {
+        "rule": "Postel's Law: flexible input, clean output",
+        "kept_as": [
+          "AS-060"
+        ]
+      },
+      {
+        "rule": "Paradox of active user: self-explanatory features",
+        "kept_as": [
+          "AS-076"
+        ]
+      },
+      {
+        "rule": "Aesthetic-usability: beauty masks problems",
+        "kept_as": [
+          "AS-089"
+        ]
+      },
+      {
+        "rule": "Peak-end: satisfying completions, smooth worst friction",
+        "kept_as": [
+          "AS-089",
+          "AS-061"
+        ]
+      },
+      {
+        "rule": "Occam's razor: simplest solution",
+        "kept_as": [
+          "AS-089"
+        ]
+      },
+      {
+        "rule": "Pareto: focus on primary flows",
+        "kept_as": [
+          "AS-087"
+        ]
+      },
+      {
+        "rule": "Examples: loading spinner after click, icon-only toolbar labels, 20+ nav items, tiny targets, ad-styled content, no progress bar, blank completion",
+        "kept_as": [
+          "AS-062",
+          "AS-022",
+          "AS-065",
+          "AS-059",
+          "AS-089",
+          "AS-061"
+        ]
+      },
+      {
+        "rule": "Table: no loading feedback / unclear save state / hidden progress / missing status indicators",
+        "kept_as": [
+          "AS-062"
+        ]
+      },
+      {
+        "rule": "Table: ambiguous labels, internal jargon, illogical ordering",
+        "kept_as": [
+          "AS-070",
+          "AS-075"
+        ]
+      },
+      {
+        "rule": "Table: no undo, trapped modals (X, Escape, backdrop), no back nav, forced completion",
+        "kept_as": [
+          "AS-061"
+        ]
+      },
+      {
+        "rule": "Table: inconsistent patterns, platform convention breaks, design system drift",
+        "kept_as": [
+          "AS-064",
+          "AS-001"
+        ]
+      },
+      {
+        "rule": "Table: unrestricted input, no destructive confirmation, active buttons when invalid",
+        "kept_as": [
+          "AS-060",
+          "AS-061"
+        ]
+      },
+      {
+        "rule": "Table: mystery icons (aria-label + tooltip), ID-only references, hidden functionality",
+        "kept_as": [
+          "AS-022",
+          "AS-075",
+          "AS-076"
+        ]
+      },
+      {
+        "rule": "Table: no shortcuts, no bulk actions, no saved preferences",
+        "kept_as": [
+          "AS-066"
+        ]
+      },
+      {
+        "rule": "Table: same importance everywhere -> primary/secondary/tertiary text",
+        "kept_as": [
+          "AS-034"
+        ]
+      },
+      {
+        "rule": "Table: too many focal points -> one primary CTA per view",
+        "kept_as": [
+          "AS-044"
+        ]
+      },
+      {
+        "rule": "Table: too dense -> 24-32px section spacing, cards, progressive disclosure",
+        "kept_as": [
+          "AS-048",
+          "AS-092"
+        ]
+      },
+      {
+        "rule": "Table: too sparse -> reduce spacing, consolidate",
+        "kept_as": [
+          "AS-048"
+        ]
+      },
+      {
+        "rule": "Table: decorative clutter -> remove",
+        "kept_as": [
+          "AS-088"
+        ]
+      },
+      {
+        "rule": "Table: cryptic errors, invisible errors (error colour, near source, icon), no recovery path",
+        "kept_as": [
+          "AS-074"
+        ]
+      },
+      {
+        "rule": "Table: empty states with illustration, explanation, CTA; contextual help; onboarding",
+        "kept_as": [
+          "AS-076"
+        ]
+      },
+      {
+        "rule": "Visual 1: warm neutrals, cool (blue) accents",
+        "kept_as": [
+          "AS-090"
+        ]
+      },
+      {
+        "rule": "Visual 2: light active states blue-100 + blue-750, never dark bg white text",
+        "kept_as": [
+          "AS-058",
+          "AS-090"
+        ]
+      },
+      {
+        "rule": "Visual 3: subtle depth 0 1px 3px rgba(0,0,0,0.06)",
+        "kept_as": [
+          "AS-016"
+        ]
+      },
+      {
+        "rule": "Visual 4: consistent hover warm-gray-050 on everything interactive",
+        "kept_as": [
+          "AS-058",
+          "AS-090"
+        ]
+      },
+      {
+        "rule": "Visual 5: progressive disclosure",
+        "kept_as": [
+          "AS-048"
+        ]
+      },
+      {
+        "rule": "Interaction: hover background subtle, transition 0.15s ease",
+        "kept_as": [
+          "AS-058"
+        ]
+      },
+      {
+        "rule": "Interaction: link colour token, buttons border/background, cursor pointer",
+        "kept_as": [
+          "AS-058"
+        ]
+      },
+      {
+        "rule": "Interaction: disabled colour, not-allowed cursor, reduced opacity",
+        "kept_as": [
+          "AS-058"
+        ]
+      },
+      {
+        "rule": "Interaction: flat lists use 11px uppercase group labels, dividers or cards",
+        "kept_as": [
+          "AS-091"
+        ]
+      },
+      {
+        "rule": "Interaction: buried primary action -> top-right or centred in empty states",
+        "kept_as": [
+          "AS-044"
+        ]
+      }
+    ]
+  },
+  "dropped": [
+    {
+      "file": "unprompted.md",
+      "what": "YAML front matter, product description, author/repository metadata",
+      "why": "not a design rule: metadata/marketing"
+    },
+    {
+      "file": "unprompted.md",
+      "what": "init-design CLI command and .unpromptedrc mode settings",
+      "why": "not a design rule: command/configuration"
+    },
+    {
+      "file": "unprompted.md",
+      "what": "Usage modes (during/after, ask the user, numbered findings, wait for approval)",
+      "why": "not a design rule: workflow about talking to a user"
+    },
+    {
+      "file": "unprompted.md",
+      "what": "Note that specialized sibling skills deepen the rules",
+      "why": "not a design rule: skill packaging"
+    },
+    {
+      "file": "unprompted.md",
+      "what": "U-36 run slop-audit.mjs / contrast-check.mjs",
+      "why": "not a design rule: instruction to run commands"
+    },
+    {
+      "file": "unprompted.md",
+      "what": "Delivery Gate Report text block format and Audit CLI score line",
+      "why": "not a design rule: report format (the gate's substance kept as AS-093)"
+    },
+    {
+      "file": "hallmark.md",
+      "what": "Front matter, 'Powered by Together AI', when to invoke, verbs redesign/audit",
+      "why": "not a design rule: metadata/marketing/invocation"
+    },
+    {
+      "file": "hallmark.md",
+      "what": "Floor 15 Hallmark stamp/critique/waiver lines atop CSS",
+      "why": "not a design rule: tool metadata in output"
+    },
+    {
+      "file": "hallmark.md",
+      "what": "Floor 16 and Sweep: run sloplint, render tiers, fresh-context reviews, verification budget",
+      "why": "not a design rule: instruction to run commands/tools"
+    },
+    {
+      "file": "hallmark.md",
+      "what": "Flow steps, pre-flight signals (package.json, MCP, TOGETHER_API_KEY, capture.mjs), ask-once message, scope routing",
+      "why": "not a design rule: workflow, tools and API keys"
+    },
+    {
+      "file": "hallmark.md",
+      "what": "theme.mjs draw/deal/scaffold/photos/log commands, file loading lists, Picks block format, lock-the-system line",
+      "why": "not a design rule: commands and reporting format"
+    },
+    {
+      "file": "hallmark.md",
+      "what": "Material ask at close, harness notes, fast mode, file-level plan before deleting routes",
+      "why": "not a design rule: user-communication workflow"
+    },
+    {
+      "file": "anti-slop.md",
+      "what": "Front matter, Gesso attribution, 'works with any generator' marketing",
+      "why": "not a design rule: metadata/marketing"
+    },
+    {
+      "file": "anti-slop.md",
+      "what": "Workflow: npx check/fix commands, exit codes, JSON schema, externalStylesheets",
+      "why": "not a design rule: instruction to run commands"
+    },
+    {
+      "file": "anti-slop.md",
+      "what": "Required output format table and wrong-format example",
+      "why": "not a design rule: report format"
+    },
+    {
+      "file": "anti-slop.md",
+      "what": "Hard rules 1, 2, 5, 6, 7 (no invented findings, do not hand-edit fixer, separate layers, untrusted input, compare documents)",
+      "why": "not a design rule: reporting/tool workflow"
+    },
+    {
+      "file": "anti-slop.md",
+      "what": "Tier mechanics (pass/severity accounting, injected style ids), data-slop-allow / --slop-allow / replicate / --marketing syntax",
+      "why": "not a design rule: tool mechanics (design intent kept as AS-005, AS-001, AS-069)"
+    },
+    {
+      "file": "anti-slop.md",
+      "what": "CI wiring (GitHub Actions, pre-commit), gate on check not fix",
+      "why": "not a design rule: CI/tooling"
+    },
+    {
+      "file": "anti-slop.md",
+      "what": "Boundary of a file-level tool",
+      "why": "not a design rule: tool limitations"
+    },
+    {
+      "file": "rh-critique.md",
+      "what": "Front matter, critic persona, ask stage/goal/audience/constraints, take a screenshot",
+      "why": "not a design rule: workflow and tool use"
+    },
+    {
+      "file": "rh-critique.md",
+      "what": "Deep-dive reference file pointers, critique structure, output format and scorecard example",
+      "why": "not a design rule: report format"
+    },
+    {
+      "file": "rh-critique.md",
+      "what": "Levels of critique (quick/standard/deep) and next-step slash commands (/design-reviewer etc.)",
+      "why": "not a design rule: workflow and tool invocation"
+    },
+    {
+      "file": "hallmark.md",
+      "what": "Sample report of one imaginary site (Hero: head on columns 1 to 5, the slot on 6 to 12 at 560px, centred)",
+      "why": "not a design rule: example output of the report template"
+    }
+  ],
+  "conflicts": [
+    "AS-009: unprompted bans gradient-clipped headings outright; anti-slop sanctions them when replicating a reference that uses one; prefer the reference.",
+    "AS-032: anti-slop flags underlines on UI text and links; unprompted wants body links distinguishable beyond colour (underline); prefer no underline on chrome, underline in body prose.",
+    "AS-058: rh-critique hover 'transition: 0.15s ease' animates all properties; unprompted/hallmark/anti-slop ban transition all; prefer background-color .15s ease.",
+    "AS-076: rh-critique adds illustrations to empty states; unprompted/hallmark ban drawn/hallucinated illustrations; prefer explanation + action, real image only if supplied.",
+    "AS-090: rh-critique house palette (warm greys, blue interaction, blue-100/blue-750, warm-gray-050) vs following the chosen reference design; prefer the reference, keep intent.",
+    "AS-091: rh-critique 11px uppercase group labels vs hallmark/anti-slop ban on tracked-caps labels, eyebrows and sub-11px text; prefer sentence-case labels a step smaller.",
+    "AS-092: rh-critique groups dense content in cards vs card-prison bans; prefer whitespace, hairlines, tonal steps."
+  ]
+}
