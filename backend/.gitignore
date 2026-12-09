@@ -9,3 +9,4 @@ sync-log.txt
 bench/out/
 .ai-queue/
 /logs/
+/archive/

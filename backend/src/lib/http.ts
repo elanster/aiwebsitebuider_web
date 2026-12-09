@@ -27,6 +27,9 @@ export function admin<C = unknown>(h: Handler<C>, opts?: { superOnly?: boolean }
       // Next.js tests at build time whether a route can be made static; reading the sign-in cookie says "no". Let Next.js handle that quietly.
       if (e instanceof Error && /prerender|dynamic server usage|HANGING_PROMISE/i.test(e.message + (e as { digest?: string }).digest)) throw e;
       if (e instanceof ZodError) return fail("Invalid data", 422, { details: e.flatten().fieldErrors });
+      // an expected refusal with its own message and status (for example a draft changed by someone else: 409)
+      const status = e instanceof Error ? (e as Error & { status?: unknown }).status : undefined;
+      if (e instanceof Error && typeof status === "number" && status >= 400 && status < 500) return fail(e.message, status);
       console.error(e);
       if (e instanceof GitError) { const g = gitProblem(e); return fail(g.message, g.status); }
       return fail("Server error", 500);
