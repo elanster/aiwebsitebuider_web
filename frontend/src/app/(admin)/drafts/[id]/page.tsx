@@ -2,7 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Files, History, Link2, Palette, PencilLine, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Files, History, Link2, Palette, PencilLine, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { api, useToast } from "@/components/ui";
 import { Preview, type DFile, type EditMsg, type PreviewHandle, type Selection } from "@/components/DraftPreview";
 import { DraftInspector } from "@/components/DraftInspector";
@@ -198,7 +198,8 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
             <AnimationPanel draftId={id} files={d.files} page={page} sel={sel} onApplied={onApplied} onPreview={(m) => prev.current?.post(m)} /></FlyPanel>}
           {tab === "pages" && <PagesPanel files={d.files} page={page} onOpen={(p) => goPage(p)} onClose={closeTab}
             manage={<DraftPages draftId={id} page={page} files={d.files} published={!!d.websiteId} onApplied={(f, t) => { onApplied(f, t); clearSel(); }} onOpen={(p) => { goPage(p); }} onRenamed={(from, to) => { if (page === from) goPage(to); }} />} />}
-          {tab === "page" && <FlyPanel title="Design" onClose={closeTab} footer={<button className="btn danger sm" onClick={async () => { if (!confirm(`Delete the draft “${d.name}”?`)) return; try { await api(`/api/v1/admin/drafts/${id}`, { method: "DELETE" }); router.push("/drafts"); } catch (e) { setErr((e as Error).message); } }}><Trash2 size={14} /> Delete draft</button>}>
+          {tab === "page" && <FlyPanel title="Design" onClose={closeTab} footer={<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><a className="btn sm" href={`/api/v1/admin/drafts/${id}/export`} download title="All the website's files: pages, styles, scripts, pictures, fonts"><Download size={14} /> Download ZIP</a>
+            <button className="btn danger sm" onClick={async () => { if (!confirm(`Delete the draft “${d.name}”?`)) return; try { await api(`/api/v1/admin/drafts/${id}`, { method: "DELETE" }); router.push("/drafts"); } catch (e) { setErr((e as Error).message); } }}><Trash2 size={14} /> Delete draft</button></div>}>
             <DraftCheck draftId={id} files={d.files} canRebuild={!d.source.clone} onApplied={(f, t) => { onApplied(f, t); clearSel(); }} onPolishPrompt={() => openAi(FULL_POLISH)} />
             <DraftStyles draftId={id} files={d.files} page={page} secs={secs} onApplied={onClickSaved} />
             <DraftBrandStyles draftId={id} files={d.files} onApplied={onClickSaved} />

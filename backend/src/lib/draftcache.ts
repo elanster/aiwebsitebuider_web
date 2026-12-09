@@ -3,10 +3,10 @@
    remote database took seconds per request and they queued behind each other. Here a tiny query (about 0.1 s) asks whether the draft
    changed since it was last read: its update time, its History step and a fingerprint of its settings; only a changed draft is read again.
    Concurrent reads of the same version share one database read. The cache lives in this server process and holds a few drafts. */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { VersionFile } from "@/db/schema";
-import { hydrateFiles } from "@/lib/drafthistory";
+import { hydrateFiles, lastWritten } from "@/lib/drafthistory";
 
 type Row = typeof schema.siteDrafts.$inferSelect;
 const D = schema.siteDrafts;
@@ -27,9 +27,16 @@ export async function loadDraft(id: string): Promise<Row | undefined> {
   if (hit && hit.key === key) { cache.delete(id); cache.set(id, hit); return hit.row; }   // most recently used goes last
   const k = `${id}|${key}`; let p = inflight.get(k);
   if (!p) {
-    p = db.select().from(D).where(and(eq(D.id, id), isNull(D.deletedAt))).then(async (r) => {
-      const row = r[0];
-      if (row) row.files = await hydrateFiles(row.id, row.files as VersionFile[]);   // the row keeps pictures as references (lib/drafthistory.ts)
+    // Everything but the files, plus the database's fingerprint of the files. After an edit on this server the files are the ones it
+    // just wrote (lib/drafthistory.ts lastWritten), so only a change made elsewhere reads the files themselves again.
+    const { files: _skip, ...cols } = getTableColumns(D); void _skip;
+    p = db.select({ ...cols, fm: sql<string | null>`md5(${D.files}::text)` }).from(D).where(and(eq(D.id, id), isNull(D.deletedAt))).then(async (r) => {
+      const head = r[0]; if (!head) return undefined;
+      const { fm, ...rest } = head;
+      let files = lastWritten(id, fm);
+      if (!files) { const [f] = await db.select({ files: D.files }).from(D).where(eq(D.id, id)); if (!f) return undefined; files = f.files as VersionFile[]; }
+      const row = { ...rest, files } as Row;
+      row.files = await hydrateFiles(row.id, row.files as VersionFile[]);   // the row keeps pictures as references (lib/drafthistory.ts)
       if (row) { cache.set(id, { key, row }); while (cache.size > MAX) cache.delete(cache.keys().next().value as string); }
       return row;
     }).finally(() => inflight.delete(k));

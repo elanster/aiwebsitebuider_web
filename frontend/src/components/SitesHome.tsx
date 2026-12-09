@@ -85,7 +85,7 @@ export function Shot({ id, v }: { id: string; v?: string }) {
     if (!SHOTS.has(key)) {
       io = new IntersectionObserver((es) => {
         if (!es[0].isIntersecting) return; io?.disconnect();
-        queue(() => api<{ files: DFile[] }>(`/api/v1/admin/drafts/${id}`).then((r) => {
+        queue(() => api<{ files: DFile[] }>(`/api/v1/admin/drafts/${id}/thumb`).then((r) => {   // small pictures: a card, not the editor
           const page = r.files.find((f) => f.path === "index.html") ?? r.files.find((f) => /\.html?$/i.test(f.path)); if (!page) { setFailed(true); return; }
           const d = srcDoc(r.files, page.path); SHOTS.set(key, d); setDoc(d);
         }).catch(() => setFailed(true)));

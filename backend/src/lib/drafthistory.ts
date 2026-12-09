@@ -40,6 +40,21 @@ function remember(draftId: string, hash: string, content: string, toDisk = true)
   while (mem.bytes > BLOB_CACHE_BYTES && blobCache.size > 1) { const [old, c] = blobCache.entries().next().value as [string, string]; blobCache.delete(old); mem.bytes -= c.length; }
   if (toDisk) diskPut(hash, content);
 }
+/* What this server last wrote into each draft row's files, with the database's own fingerprint of it (md5 of the stored text, returned
+   by the write). The draft cache (lib/draftcache.ts) asks for that fingerprint when a draft changed: when it matches, the files are
+   taken from here instead of reading the whole row again (100-220 KB per edit). A match proves the row holds exactly these files. */
+const written = ((globalThis as unknown as { draftWritten?: Map<string, { fm: string; stored: VersionFile[] }> }).draftWritten ??= new Map());
+function noteWritten(draftId: string, r: { fm: string | null }[], stored: VersionFile[]) {
+  const fm = r[0]?.fm; if (!fm) { written.delete(draftId); return; }
+  written.delete(draftId); written.set(draftId, { fm, stored });
+  while (written.size > 50) written.delete(written.keys().next().value as string);
+}
+/** The files this server last wrote to the draft, if the row still holds exactly them (fingerprint `fm` from the database). */
+export function lastWritten(draftId: string, fm: string | null | undefined): VersionFile[] | undefined {
+  const w = written.get(draftId); return w && fm && w.fm === fm ? w.stored : undefined;
+}
+const FM = { fm: sql<string | null>`md5(${schema.siteDrafts.files}::text)` };
+
 function forgetBlob(draftId: string, hash: string) { const k = bkey(draftId, hash), c = blobCache.get(k); if (c !== undefined) { blobCache.delete(k); mem.bytes -= c.length; } }
 
 /** Pictures and fonts (base64) become {hash} references; their content goes to the blobs table once. */
@@ -84,7 +99,7 @@ async function fromStored(db: Db, draftId: string, files: VersionFile[], lenient
     on each save and overloaded the database. `set` adds other columns to the same update. */
 export async function saveDraftFiles(draftId: string, files: DraftFile[], set: Partial<typeof D.$inferInsert> = {}, db: Db = defaultDb): Promise<void> {
   const stored = await toStored(db, draftId, files);
-  await db.update(D).set({ updatedAt: new Date(), ...set, files: stored }).where(eq(D.id, draftId));
+  noteWritten(draftId, await db.update(D).set({ updatedAt: new Date(), ...set, files: stored }).where(eq(D.id, draftId)).returning(FM), stored);
 }
 
 /** A draft row's files with its pictures put back (the row keeps them as {hash} references). A missing picture is logged, not thrown. */
@@ -122,7 +137,7 @@ export async function commitDraft(cur: DraftRow, files: DraftFile[], label: stri
   if (opts.coalesce && cursor > 1 && head && head.label === label && Date.now() - head.at.getTime() < COALESCE_MS) {
     await db.update(V).set({ files: stored, createdAt: new Date() }).where(and(eq(V.draftId, cur.id), eq(V.seq, cursor))); seq = cursor;
   } else await db.insert(V).values({ draftId: cur.id, seq, label: label.slice(0, 120), files: stored });
-  await db.update(D).set({ ...opts.set, files: stored, historySeq: seq, updatedAt: new Date() }).where(eq(D.id, cur.id));   // pictures as references
+  noteWritten(cur.id, await db.update(D).set({ ...opts.set, files: stored, historySeq: seq, updatedAt: new Date() }).where(eq(D.id, cur.id)).returning(FM), stored);   // pictures as references
   const cut = seq - MAX_VERSIONS;
   if (cut > 0) { await db.delete(V).where(and(eq(V.draftId, cur.id), lt(V.seq, cut + 1))); dropped = true; }
   if (dropped) await dropOrphanBlobs(db, cur.id);
@@ -149,6 +164,6 @@ export async function moveTo(cur: DraftRow, action: "undo" | "redo" | "restore",
   const row = (await db.select().from(V).where(and(eq(V.draftId, cur.id), eq(V.seq, want!))))[0];
   if (!row) return { error: "That version no longer exists." };
   let files: DraftFile[]; try { files = await fromStored(db, cur.id, row.files); } catch (e) { return { error: (e as Error).message }; }
-  await db.update(D).set({ files: row.files, historySeq: row.seq, updatedAt: new Date() }).where(eq(D.id, cur.id));   // pictures as references
+  noteWritten(cur.id, await db.update(D).set({ files: row.files, historySeq: row.seq, updatedAt: new Date() }).where(eq(D.id, cur.id)).returning(FM), row.files);   // pictures as references
   return { files, seq: row.seq };
 }
