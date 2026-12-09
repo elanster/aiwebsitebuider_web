@@ -38,12 +38,12 @@ export type AgentOptions = { system: string; task: string; images?: AIImage[]; t
 export type AgentResult = { text: string; steps: number; calls: { name: string; args: Record<string, unknown> }[]; stopped: "done" | "steps" | "time" | "error"; error?: string;
   /** what the model requests added up (tokens as the provider reported them; the free queue mode reports no tokens, only the request count) */
   usage?: AgentUsage };
-export type AgentUsage = { input: number; output: number; cached: number; calls: number };
+export type AgentUsage = { input: number; output: number; cached: number; calls: number; /** input written to the prompt cache (billed at 1.25x the input price) */ cacheWrite?: number };
 
 /** Adds one model reply to the running total. The providers name the fields differently, so each loop passes the numbers it found; missing or odd values count as 0. */
-export function addUsage(u: AgentUsage, r: { input?: unknown; output?: unknown; cached?: unknown } = {}): void {
+export function addUsage(u: AgentUsage, r: { input?: unknown; output?: unknown; cached?: unknown; cacheWrite?: unknown } = {}): void {
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
-  u.calls += 1; u.input += n(r.input); u.output += n(r.output); u.cached += n(r.cached);
+  u.calls += 1; u.input += n(r.input); u.output += n(r.output); u.cached += n(r.cached); if (n(r.cacheWrite)) u.cacheWrite = (u.cacheWrite ?? 0) + n(r.cacheWrite);
 }
 
 export const agentProvider = (): "anthropic" | "gemini" | "compat" | "queue" | null => {
@@ -188,7 +188,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
       catch (e) { void logCall({ provider: "anthropic", model, caller, stage: `agent step ${step}`, ms: Date.now() - t0, ok: false, error: String((e as Error).message).slice(0, 300) }); return stop("error", "", step - 1, (e as Error).message); }
       // Anthropic reports cache reads (and cache writes) separately from input_tokens, so the full input is all three
       const cw = j.usage?.cache_creation_input_tokens ?? 0;
-      addUsage(usage, { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + cw, output: j.usage?.output_tokens, cached: j.usage?.cache_read_input_tokens });
+      addUsage(usage, { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + cw, output: j.usage?.output_tokens, cached: j.usage?.cache_read_input_tokens, cacheWrite: cw });
       void logCall({ provider: "anthropic", model, caller, stage: `agent step ${step}`, think, maxTokens, ms: Date.now() - t0, ok: true, truncated: j.stop_reason === "max_tokens", usage: { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + cw, output: j.usage?.output_tokens ?? 0, cached: j.usage?.cache_read_input_tokens ?? 0, cacheWrite: cw } });
       const content = j.content ?? [];
       const uses = content.filter((c) => c.type === "tool_use") as { id: string; name: string; input: Record<string, unknown> }[];
