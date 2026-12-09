@@ -392,7 +392,7 @@ ${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACC
   const maxSteps = budget.steps; const minutes = budget.minutes;
   step("The AI is studying the reference and building your website (20 to 40 minutes)…"); prog("Building the website", 1, maxSteps);
   // what the AI used over the whole build (the main agent, the skill review and the last pass): shown in the build notes with an estimated cost
-  const usage: { input: number; output: number; cached: number; calls: number; cacheWrite: number; batch?: Usage["batch"] } = { input: 0, output: 0, cached: 0, calls: 0, cacheWrite: 0 };
+  const usage: { input: number; output: number; cached: number; calls: number; cacheWrite: number; cacheWrite1h?: number; batch?: Usage["batch"] } = { input: 0, output: 0, cached: 0, calls: 0, cacheWrite: 0 };
   const add = (u?: { input: number; output: number; cached: number; calls: number; cacheWrite?: number }) => { if (u) { usage.input += u.input; usage.output += u.output; usage.cached += u.cached; usage.calls += u.calls; usage.cacheWrite += u.cacheWrite ?? 0; } };
   let res: AgentResult;
   if (rounds) {
@@ -411,7 +411,7 @@ ${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACC
       const r = await roundBuild({ system: roundSystem, task, refImages: refImages(), refLabels: picked.map((p) => p.label), plan, partners: new Map([...refPages].map(([f, v]) => [f, { text: v.text, url: v.url }])),
         files: state.files, cam, wants: o.wants, kind: brief.kind, checks, browserChecks, credits, onStep: step, onFiles: (fs) => { state.files = fs; o.onFiles?.(fs); }, onRound: (n) => prog(ROUND_PARTS[n] ?? "Testing and fixing"), signal: o.signal });
       state.files = r.files; notes.push(...r.notes);
-      usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; usage.calls += r.usage.calls; usage.cacheWrite += r.usage.cacheWrite ?? 0; usage.batch = r.usage.batch;
+      usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; usage.calls += r.usage.calls; usage.cacheWrite += r.usage.cacheWrite ?? 0; usage.cacheWrite1h = r.usage.cacheWrite1h; usage.batch = r.usage.batch;
       res = { text: r.text, steps: r.rounds, calls: r.calls, stopped: r.error ? "error" : "done", error: r.error };
     } finally { await cam.close(); }
   } else {

@@ -1,5 +1,5 @@
 import type { DraftFile } from "@/db/schema";
-import { askBatch, type AIImage, type AIMessage, type BatchRequest } from "./ai";
+import { askAI, askBatch, type AIImage, type AIMessage, type AIUsage, type BatchRequest } from "./ai";
 import type { Usage } from "./buildestimate";
 import { parseEdits, parseFiles } from "./aisite";
 import { buildKit, KIT, pickKit } from "./motionkit";
@@ -40,7 +40,7 @@ type Plan = { kit: string[]; libraries: string[]; photos: { query: string; count
 type PagePart = { title: string; description: string; main: string; requests: string[] };
 
 const SHELL = "shell.html";
-const OUT_DESIGN = 32_000, OUT_PAGE = 24_000, OUT_FIX = 16_000;
+const OUT_DESIGN = 32_000, OUT_PAGE = 32_000, OUT_FIX = 24_000;
 /** where a page is seen, as a share of its height: the top, the upper middle and the lower part (the same places on the reference and the site) */
 const SCROLLS = [0, 0.35, 0.7];
 const slug = (file: string) => file.replace(/\.html$/i, "").replace(/[^a-z0-9-]+/gi, "-").toLowerCase() || "page";
@@ -48,9 +48,16 @@ export const pageCssPath = (file: string) => `css/page-${slug(file)}.css`;
 
 /** The plan block of the design answer. Unknown or missing parts become empty lists. */
 export function parsePlan(text: string): Plan {
-  const m = /=== PLAN ===\s*([\s\S]*?)\s*=== END PLAN ===/.exec(text);
+  // the plan is read leniently (in the Glow test the answer's plan could not be read, so the site got no motion modules and no photos): the block may be
+  // missing its end line, sit in a code fence, carry comments or trailing commas; when the whole object still cannot be read, each list is read on its own
+  const block = /=== PLAN ===\s*([\s\S]*?)(?:=== END PLAN ===|=== FILE:|$)/.exec(text)?.[1] ?? text;
+  const body = block.slice(block.indexOf("{"), block.lastIndexOf("}") + 1);
+  const clean = (s: string) => s.replace(/```[a-z]*/gi, "").replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/,\s*([}\]])/g, "$1");
   let j: Partial<Plan> = {};
-  if (m) { try { j = JSON.parse(m[1].replace(/^```[a-z]*\s*|\s*```$/g, "")) as Partial<Plan>; } catch { j = {}; } }
+  try { j = JSON.parse(clean(body)) as Partial<Plan>; } catch {
+    const list = (key: string): unknown => { const m = new RegExp(`"${key}"\\s*:\\s*(\\[[\\s\\S]*?\\])\\s*(?:,\\s*"[a-z]+"\\s*:|\\}\\s*$)`, "i").exec(clean(body)); try { return m ? JSON.parse(m[1]) : []; } catch { return []; } };
+    j = { kit: list("kit") as string[], libraries: list("libraries") as string[], photos: list("photos") as Plan["photos"], pages: list("pages") as Plan["pages"] };
+  }
   const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
   return { kit: arr<string>(j.kit).map(String), libraries: arr<string>(j.libraries).map(String),
     photos: arr<Plan["photos"][number]>(j.photos).filter((p) => p && typeof p.query === "string" && p.query.trim()).slice(0, 10),
@@ -122,14 +129,27 @@ export async function roundBuild(c: RoundContext): Promise<RoundResult> {
   const setText = (p: string, content: string) => files.set(p, { path: p, content });
   const all = () => [...files.values()];
   let requests = 0, rounds = 0;
+  const count = (u: AIUsage | undefined, isBatch: boolean) => {
+    if (!u) return;
+    const add = (t: Omit<Usage, "batch">) => { t.input += u.input; t.output += u.output; t.cached += u.cached; t.cacheWrite = (t.cacheWrite ?? 0) + (u.cacheWrite ?? 0); t.cacheWrite1h = (t.cacheWrite1h ?? 0) + (u.cacheWrite1h ?? 0); t.calls += 1; };
+    add(usage); if (isBatch) add(usage.batch!);
+  };
+  // THE CACHE WARM-UP. Requests sent at the same moment cannot read each other's cache (in the Glow test the 5 pages each paid the full ~93k-token design),
+  // so before a round of several requests that share the design, one tiny request writes it to the cache (kept an hour); every request of this round and
+  // the next rounds then reads it at a tenth of the price. A new warm-up only when the shared design changed.
+  let warmed = "";
+  const warm = async (r: BatchRequest) => {
+    const key = `${r.system.length}:${r.messages[0].content}:${r.messages[0].images?.length ?? 0}`; if (key === warmed) return;
+    try {
+      const res = await askAI({ system: r.system, messages: [r.messages[0], r.messages[1], { role: "user", content: "Reply with the single word OK." }], maxTokens: 16, think: r.think, tier: r.tier, cacheFirst: true, timeoutMs: 5 * 60_000 });
+      count(res.usage, false); requests += 1; warmed = key;
+    } catch { /* without the warm-up the round still works, at a higher price */ }
+  };
   const ask = async (reqs: BatchRequest[], label: string) => {
+    if (reqs.length > 1 && reqs.every((r) => r.cacheFirst && r.messages.length > 2)) await warm(reqs[0]);
     requests += reqs.length; calls.push(...reqs.map((r) => ({ name: label, args: { id: r.id } })));
     const { results, batched } = await askBatch(reqs, { onWait: (s) => c.onStep(`${label}: ${s}`), signal: c.signal });
-    for (const r of results) {
-      const u = r.result?.usage; if (!u) continue;
-      const add = (t: Omit<Usage, "batch">) => { t.input += u.input; t.output += u.output; t.cached += u.cached; t.cacheWrite = (t.cacheWrite ?? 0) + (u.cacheWrite ?? 0); t.calls += 1; };
-      add(usage); if (batched.has(r.id)) add(usage.batch!);
-    }
+    for (const r of results) count(r.result?.usage, batched.has(r.id));
     return new Map(results.map((r) => [r.id, r]));
   };
   const pages = c.plan.pages.length ? c.plan.pages : [{ file: "index.html", title: "Home", sections: [], purpose: "the home page" }];
@@ -271,16 +291,22 @@ ${c.wants?.trim() ? "then the client's requests this page handles, one a line, a
 
   // ROUND 3 (+ at most ROUNDS_EXTRA more): code tests everything and takes screenshots; the AI reviews EVERY page against its reference (even one that passes
   // every check: the checks cannot see that a section looks different from the reference) and fixes what is wrong, page by page and the shared files, all at
-  // once. An extra round only follows for checks that still FAIL.
+  // once. An extra round follows only while checks are still not ok AND the last round made progress (fewer problems): in the Glow test two more rounds
+  // re-reviewed everything for problems they could not fix. An extra round only fixes the listed problems (no new review).
   const extra = Math.max(0, Number(process.env.ROUNDS_EXTRA ?? 2) || 0);
-  for (let fix = 0; fix <= extra; fix++) {
+  let before = Infinity; let lastLines: CheckLine[] = [];
+  for (let fix = 0; fix <= extra + 1; fix++) {
     if (c.signal?.aborted) break;
-    c.onStep(fix ? "Testing again: some pages still failed a check…" : "Testing every page: site check, phone, tablet, desktop, motion and clicks…");
+    c.onStep(fix ? "Testing again after the fixes…" : "Testing every page: site check, phone, tablet, desktop, motion and clicks…");
     const lines = [...c.checks(siteFiles()), ...(await c.browserChecks(siteFiles()).catch(() => [] as CheckLine[]))];
+    lastLines = lines;
+    const bad = lines.filter((l) => l.status !== "ok");
+    if (fix && (!bad.length || bad.length >= before || fix > extra)) { notes.push(!bad.length ? "Every check passes after the fixes." : bad.length >= before ? `The last fix round did not lower the problems (${bad.length}), so no more rounds were run.` : `The fix rounds are used up (${bad.length} problem(s) left).`); break; }
+    before = bad.length;
     const written = pages.map((p) => p.file).filter((f) => parts.has(f));
-    const { shared: sharedIssues, byPage } = groupProblems(fix ? lines.filter((l) => l.status === "fail") : lines, written);
+    const { shared: sharedIssues, byPage } = groupProblems(lines, written);
     if (!fix) for (const f of written) if (!byPage.has(f)) byPage.set(f, []);   // the first fix round reviews every page
-    if (!sharedIssues.length && !byPage.size) { notes.push("Every check passes after the fixes."); break; }
+    if (!sharedIssues.length && !byPage.size) { notes.push("Every check passes."); break; }
     rounds += 1; c.onRound?.(3, "Testing and fixing");
     c.onStep(`Round ${rounds}: reviewing and fixing ${byPage.size} page(s)${sharedIssues.length ? " and the shared design" : ""} at the same time…`);
     // screenshots of the site as built, for the AI to compare with the reference
@@ -297,8 +323,21 @@ ${c.wants?.trim() ? "then the client's requests this page handles, one a line, a
       content: `FIX THE SHARED DESIGN (${SHELL}, css/style.css, js/script.js): these problems are on every page or in the header, footer or menu. Attached: your home page now, desktop then phone.\n${sharedIssues.join("\n")}\n\n${FORMAT_EDITS}\nChange only ${SHELL}, css/style.css and js/script.js. Keep the {{...}} placeholders in the shell.` }] });
     for (const [file, issues] of byPage) {
       const own = text(pageCssPath(file));
-      reqs.push({ id: `fix:${file}`, system: c.system, maxTokens: OUT_FIX, think: true, tier: "strong", cacheFirst: true, messages: [shared(), { role: "assistant", content: "I have the design. What needs fixing?" }, { role: "user", images: [...(shots.get(file) ?? []), ...(partnerShots.get(file) ?? [])],
-        content: `REVIEW AND FIX THE PAGE ${file}. Attached: the page now at the top, upper middle and lower part on desktop, then the top on a phone${partnerShots.has(file) ? ", then its reference partner at the same three places" : file === "index.html" ? " (its reference is in the pictures at the start)" : ""}.
+      reqs.push({ id: `fix:${file}`, system: c.system, maxTokens: OUT_FIX, think: true, tier: "strong", cacheFirst: true, messages: [shared(), { role: "assistant", content: "I have the design. What needs fixing?" }, { role: "user", images: fix ? (shots.get(file) ?? []) : [...(shots.get(file) ?? []), ...(partnerShots.get(file) ?? [])],
+        content: fix ? `FIX THE PAGE ${file}. Attached: the page now (desktop top, upper middle, lower part, then the phone). The code checks still find:
+${issues.join("\n")}
+Fix exactly these; change nothing else.
+
+THE PAGE'S FILES NOW:
+=== FILE: main.html ===
+${parts.get(file)!.main}
+=== END FILE ===${own ? `
+=== FILE: ${pageCssPath(file)} ===
+${own}
+=== END FILE ===` : ""}
+
+${FORMAT_EDITS}
+Change only main.html (the page's <main>) and ${pageCssPath(file)}. A problem that needs the shared css/style.css: solve it in ${pageCssPath(file)}.` : `REVIEW AND FIX THE PAGE ${file}. Attached: the page now at the top, upper middle and lower part on desktop, then the top on a phone${partnerShots.has(file) ? ", then its reference partner at the same three places" : file === "index.html" ? " (its reference is in the pictures at the start)" : ""}.
 1. CHECKS: ${issues.length ? `the code checks found:\n${issues.join("\n")}` : "every code check passes."}
 2. REFERENCE: compare the page with its reference section by section: composition, spacing, type sizes, components, pictures. Fix the biggest differences.
 3. TEXT: every heading, sentence, button and alt text against the client's facts: remove any name, price, number, quote or claim the client did not give, cut filler and AI wording.
@@ -319,8 +358,8 @@ THE PAGE'S FILES NOW:\n=== FILE: main.html ===\n${parts.get(file)!.main}\n=== EN
     }
     if (missed.length) notes.push(`Fix round ${rounds}: ${missed.length} edit(s) did not match their file and were skipped.`);
     build();
-    if (fix === extra) { const left = [...c.checks(siteFiles())].filter((l) => l.status === "fail"); if (left.length) notes.push(`After ${rounds} rounds, ${left.length} check(s) still fail (listed in the final checks below).`); }
   }
+  { const left = lastLines.filter((l) => l.status === "fail"); if (left.length) notes.push(`Still failing after ${rounds} round(s): ${left.map((l) => `${l.label}: ${l.detail}`).join(" | ").slice(0, 900)}`); }
 
   // the client's requests, page by page: a request is met when any page says it is
   const req = new Map<string, boolean>();

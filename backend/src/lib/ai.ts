@@ -14,7 +14,7 @@ export type AIImage = { type: "image/png" | "image/jpeg" | "image/webp"; b64: st
 /** `images` (user messages only) lets the model SEE pictures, such as a reference website's cover picture. */
 export type AIMessage = { role: "user" | "assistant"; content: string; images?: AIImage[] };
 /** `usage` is what the provider reported: input and output tokens, and how many input tokens were read from its prompt cache (0 when it reports none). */
-export type AIUsage = { input: number; output: number; cached: number; /** input written to the prompt cache (1.25x price) */ cacheWrite?: number };
+export type AIUsage = { input: number; output: number; cached: number; /** input written to the prompt cache (1.25x price) */ cacheWrite?: number; /** the part of cacheWrite kept for an hour (2x price) */ cacheWrite1h?: number };
 /** `sources` are the web pages the model read when web search was on (empty when it did not search or the provider cannot). */
 export type AIResult = { text: string; truncated: boolean; usage?: AIUsage; sources?: { url: string; title: string }[]; searched?: boolean };
 /** "strong" is for the stages that plan and design (set ANTHROPIC_STRONG_MODEL, for example claude-opus-5-5, or GEMINI_STRONG_MODEL); without it the main model is used. */
@@ -91,16 +91,18 @@ async function askGemini(system: string, messages: AIMessage[], maxTokens: numbe
 }
 
 type AnthropicBlock = { type: string; text?: string; content?: unknown };
-type AnthropicUsage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+type AnthropicUsage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; cache_creation?: { ephemeral_1h_input_tokens?: number } };
 /** input counts everything the model read: new input, cache reads and cache writes (Anthropic reports the three apart). */
 function addAnthropicUsage(usage: AIUsage, u?: AnthropicUsage) {
-  const cw = u?.cache_creation_input_tokens ?? 0;
+  const cw = u?.cache_creation_input_tokens ?? 0; const hour = u?.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   usage.input += (u?.input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0) + cw; usage.output += u?.output_tokens ?? 0; usage.cached += u?.cache_read_input_tokens ?? 0;
   if (cw) usage.cacheWrite = (usage.cacheWrite ?? 0) + cw;
+  if (hour) usage.cacheWrite1h = (usage.cacheWrite1h ?? 0) + hour;
 }
-/** cacheFirst: the first message is shared by several requests (a build's rounds), so it is marked for the prompt cache together with the system prompt. */
+/** cacheFirst: the first message is shared by several requests (a build's rounds, which can be minutes apart), so it is cached for an hour with the system
+    prompt: written once (2x the input price), then read by every request of every round at a tenth of the price. */
 const anthropicWire = (messages: AIMessage[], cacheFirst = false) => messages.map((m, mi) => {
-  const mark = cacheFirst && mi === 0 && messages.length > 1 ? { cache_control: { type: "ephemeral" } } : {};
+  const mark = cacheFirst && mi === 0 && messages.length > 1 ? { cache_control: { type: "ephemeral", ttl: "1h" } } : {};
   return m.images?.length || "cache_control" in mark
     ? { role: m.role, content: [...(m.images ?? []).map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.b64 } })), { type: "text", text: m.content, ...mark }] }
     : { role: m.role, content: m.content };
@@ -125,10 +127,12 @@ export async function askBatch(reqs: BatchRequest[], o: { maxWaitMs?: number; on
   if (batchOn() && reqs.length > 0) {
     const key = process.env.ANTHROPIC_API_KEY!; const H = { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" };
     try {
-      const body = { requests: reqs.map((r) => ({ custom_id: r.id, params: { model: anthropicModel(r.tier ?? "strong") || "claude-sonnet-5-5", max_tokens: r.think ? r.maxTokens + 8000 : r.maxTokens, ...(r.think && process.env.AI_THINKING !== "0" ? { thinking: { type: "adaptive" } } : {}),
-        system: [{ type: "text", text: r.system, cache_control: { type: "ephemeral" } }], messages: anthropicWire(r.messages, !!r.cacheFirst) } })) };
+      // Anthropic allows only letters, digits, - and _ in a request name (a name with ":" or "." refused the whole batch): r0, r1... and back
+      const wire = new Map(reqs.map((r, i) => [`r${i}`, r.id]));
+      const body = { requests: reqs.map((r, i) => ({ custom_id: `r${i}`, params: { model: anthropicModel(r.tier ?? "strong") || "claude-sonnet-5-5", max_tokens: r.think ? r.maxTokens + 8000 : r.maxTokens, ...(r.think && process.env.AI_THINKING !== "0" ? { thinking: { type: "adaptive" } } : {}),
+        system: [{ type: "text", text: r.system, cache_control: { type: "ephemeral", ...(r.cacheFirst ? { ttl: "1h" } : {}) } }], messages: anthropicWire(r.messages, !!r.cacheFirst) } })) };
       const made = await fetch("https://api.anthropic.com/v1/messages/batches", { method: "POST", headers: H, body: JSON.stringify(body), cache: "no-store" });
-      if (!made.ok) throw new Error(`batch not accepted (${made.status})`);
+      if (!made.ok) { const why = (await made.text().catch(() => "")).slice(0, 300); void logCall({ provider: "anthropic", stage: "batch refused", ok: false, status: made.status, error: why }); o.onWait?.(`The half-price batch was refused (${made.status}): sending the requests the normal way.`); throw new Error(`batch not accepted (${made.status})`); }
       const { id } = (await made.json()) as { id: string };
       const until = Date.now() + (o.maxWaitMs ?? (Number(process.env.AI_BATCH_WAIT_MIN) || 30) * 60_000); let ended = false; let resultsUrl = "";
       while (Date.now() < until && !o.signal?.aborted) {
@@ -144,7 +148,8 @@ export async function askBatch(reqs: BatchRequest[], o: { maxWaitMs?: number; on
         const lines = (await fetch(resultsUrl, { headers: H, cache: "no-store" }).then((x) => x.text()).catch(() => "")).split("\n").filter(Boolean);
         for (const l of lines) {
           try {
-            const row = JSON.parse(l) as { custom_id: string; result?: { type: string; message?: { content?: AnthropicBlock[]; stop_reason?: string; usage?: AnthropicUsage } } };
+            const row0 = JSON.parse(l) as { custom_id: string; result?: { type: string; message?: { content?: AnthropicBlock[]; stop_reason?: string; usage?: AnthropicUsage } } };
+            const row = { ...row0, custom_id: wire.get(row0.custom_id) ?? row0.custom_id };
             if (row.result?.type !== "succeeded" || !row.result.message) continue;
             const usage: AIUsage = { input: 0, output: 0, cached: 0 }; addAnthropicUsage(usage, row.result.message.usage);
             done.set(row.custom_id, { id: row.custom_id, result: { text: (row.result.message.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(""), truncated: row.result.message.stop_reason === "max_tokens", usage } });
@@ -169,7 +174,7 @@ async function askAnthropic(system: string, messages: AIMessage[], maxTokens: nu
       res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", cache: "no-store", signal: callSignal(timeoutMs),
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         // The system prompt is the same on every request (skills.ts), so it is cached: later requests read it at a fraction of the price.
-        body: JSON.stringify({ model: modelName || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", max_tokens: think ? maxTokens + 8000 : maxTokens, ...(think ? { thinking: { type: "adaptive" } } : {}), system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages: wire,
+        body: JSON.stringify({ model: modelName || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", max_tokens: think ? maxTokens + 8000 : maxTokens, ...(think ? { thinking: { type: "adaptive" } } : {}), system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ...(cacheFirst ? { ttl: "1h" } : {}) } }], messages: wire,
           ...(search ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: Number(process.env.AI_SEARCH_MAX_USES) || 6 }] } : {}) }) });
     } catch { throw new BusyError("Could not reach the AI service (or it took too long). Try again."); }
     if (!res.ok) throw statusError(res.status, "Anthropic", await res.text().catch(() => ""));

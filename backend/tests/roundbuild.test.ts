@@ -58,4 +58,6 @@ test("the cost counts cache writes at 1.25x and Batch requests at half price", (
   const u = { input: 1_000_000, cached: 500_000, cacheWrite: 200_000, output: 100_000, calls: 2, batch: { input: 1_000_000, cached: 500_000, cacheWrite: 200_000, output: 100_000, calls: 2 } };
   assert.equal(Math.round(usageCost(p, u) * 1000), Math.round((full / 2) * 1000));
   assert.match(formatUsage(u, "claude-sonnet-5-5"), /2 of the requests at the half Batch price/);
+  // a one-hour cache write costs 2x the input price
+  assert.equal(Math.round(usageCost(p, { input: 1_000_000, cached: 0, cacheWrite: 1_000_000, cacheWrite1h: 1_000_000, output: 0, calls: 1 }) * 100), 600);
 });

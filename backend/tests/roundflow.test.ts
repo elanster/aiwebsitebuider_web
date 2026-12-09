@@ -19,6 +19,7 @@ test("the round build designs, writes every page, reviews each one and fixes onl
     else if (last.includes("ROUND 2: WRITE THE PAGE about.html")) { seen.push("page:about"); text = `TITLE: About\nDESCRIPTION: About page\n<main><h1>About</h1><p>BROKEN</p></main>\n=== FILE: css/page-about.css ===\n.a{}\n=== END FILE ===`; }
     else if (last.includes("REVIEW AND FIX THE PAGE about.html")) { seen.push("fix:about"); text = `=== EDIT: main.html ===\n<<<<<<< FIND\n<p>BROKEN</p>\n=======\n<p>Fixed</p>\n>>>>>>> REPLACE\n=== END EDIT ===`; }
     else if (last.includes("REVIEW AND FIX THE PAGE index.html")) seen.push("fix:index");
+    else if (last.includes("Reply with the single word OK")) { seen.push("warm"); text = "OK"; }
     return new Response(JSON.stringify({ content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 1000, cache_creation_input_tokens: 10 } }), { status: 200 });
   }) as typeof fetch;
   try {
@@ -30,12 +31,14 @@ test("the round build designs, writes every page, reviews each one and fixes onl
       browserChecks: async () => [],
     });
     assert.equal(r.error, undefined);
-    assert.deepEqual(seen.slice(0, 3).sort(), ["design", "page:about", "page:index"]);
+    assert.deepEqual(seen.filter((s) => s !== "warm").slice(0, 3).sort(), ["design", "page:about", "page:index"]); assert.equal(seen[1], "warm", "the warm-up comes right before the pages");
     assert.ok(seen.includes("fix:index") && seen.includes("fix:about"), "every page is reviewed once");
     assert.equal(seen.filter((s) => s.startsWith("fix:")).length, 2, "no extra round once every check passes");
+    assert.ok(r.notes.some((n) => /Every check passes/.test(n)));
     const about = r.files.find((f) => f.path === "about.html")!.content;
     assert.match(about, /<p>Fixed<\/p>/); assert.match(about, /<footer>Footer<\/footer>/); assert.match(about, /css\/page-about\.css/); assert.match(about, /js\/kit\.js/);
     assert.ok(r.files.some((f) => f.path === "js/kit.js")); assert.ok(!r.files.some((f) => f.path === "shell.html"));
-    assert.equal(r.requests, 5); assert.equal(r.usage.calls, 5); assert.equal(r.usage.cacheWrite, 50);
+    assert.ok(seen.includes("warm"), "the shared design is put in the cache before the pages"); assert.equal(seen.filter((s) => s === "warm").length, 1, "one warm-up while the design is unchanged");
+    assert.equal(r.requests, 6); assert.equal(r.usage.calls, 6); assert.equal(r.usage.cacheWrite, 60);
   } finally { globalThis.fetch = realFetch; process.env = env; }
 });
