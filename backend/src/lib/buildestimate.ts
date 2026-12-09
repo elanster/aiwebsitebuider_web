@@ -41,10 +41,10 @@ const costOf = (p: Price, input: number, cached: number, output: number) => ((Ma
    steps    : the budget claudebuild gives the run (budgetFor, same CLAUDE_MODE_STEPS / CLAUDE_MODE_MINUTES base). A typical run uses 55% to 85% of it.
    minutes  : the same 55% to 85% of the minutes budget.
    input    : every step re-sends the whole conversation, so each step reads TASK (the big prompt, ~12k tokens, +6k with skills, +1.5k per product screen)
-              plus HISTORY (the conversation so far: agent.ts shortens it past ~25k tokens, so ~16k on average over a run, + ~0.4k per image). 85% of that is a cache read (cheap), 15% is new or re-written (full price).
+              plus HISTORY (the conversation so far, ~40k on average over a run, + ~0.4k per image). 85% of that is a cache read (cheap), 15% is new or re-written (full price).
    output   : 1.5k tokens per step at the low end, 6k at the high end (a step that writes a whole page is the high end).
    cost     : low = low steps with low output; high = high steps with high output. The headline token numbers are the midpoint. */
-const TASK_TOKENS = 12_000, SKILLS_TOKENS = 6_000, SCREEN_TOKENS = 1_500, HISTORY_TOKENS = 16_000, IMAGE_TOKENS = 400, CACHED_SHARE = 0.85;
+const TASK_TOKENS = 12_000, SKILLS_TOKENS = 6_000, SCREEN_TOKENS = 1_500, HISTORY_TOKENS = 40_000, IMAGE_TOKENS = 400, CACHED_SHARE = 0.85;
 const OUT_LOW = 1_500, OUT_HIGH = 6_000, USE_LOW = 0.55, USE_HIGH = 0.85;
 
 export function estimateBuild(o: { pages: number; screens?: number; images?: number; hasSkills?: boolean; model?: string }): BuildEstimate {

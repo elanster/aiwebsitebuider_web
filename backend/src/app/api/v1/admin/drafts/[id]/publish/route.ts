@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { admin, fail, json, normDomain, slugify } from "@/lib/http";
-import { blobSha, commitFiles, getHead, hasToken, listTree, validBranch, validRepo } from "@/lib/github";
+import { blobSha, commitFiles, createRepo, getHead, hasToken, listTree, validBranch, validRepo, waitForHead } from "@/lib/github";
 import { syncFromGit } from "@/lib/gitsync";
 import { toBuffer } from "@/lib/drafts";
 import { forPublish } from "@/lib/pagemanager";
@@ -16,15 +16,16 @@ import { seoDefaults, type Brief } from "@/lib/sitestandard";
 import { applySeo, publishExtras, pingIndexNow, readSeo, withSiteUrl } from "@/lib/siteseo";
 
 export const maxDuration = 60;
-const body = z.object({ slug: z.string().max(60).optional(), domain: z.string().max(200).default(""), gitRepo: z.string().trim().max(201), gitBranch: z.string().trim().max(100).default("main"), force: z.boolean().default(false) });
+const body = z.object({ slug: z.string().max(60).optional(), domain: z.string().max(200).default(""), gitRepo: z.string().trim().max(201).default(""), gitBranch: z.string().trim().max(100).default("main"), force: z.boolean().default(false) });
 
-/** The last step: connect the draft to an empty GitHub repository. The files are written as one commit and the website joins the CMS. */
+/** The last step: the website's files go to a GitHub repository as one commit and the website joins the CMS. With no repository given,
+    the CMS creates a new one for it (lib/github.ts createRepo), so publishing needs no GitHub knowledge; an empty repository can still be named. */
 export const POST = admin<{ params: Promise<{ id: string }> }>(async (req, c, user) => {
   const draft = await loadDraft((await c.params).id);   // with its pictures (the row keeps them as references)
   if (!draft) return fail("Not found", 404); if (draft.websiteId) return fail("This draft was already published", 409);
   const d = body.parse(await req.json());
-  const repo = d.gitRepo.replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/$/, ""); const branch = d.gitBranch || "main";
-  if (!validRepo(repo)) return fail("Write the repository as owner/name, for example Hensalin/my-website", 422);
+  const given = d.gitRepo.replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/$/, ""); let repo = given; let branch = d.gitBranch || "main";
+  if (given && !validRepo(given)) return fail("Write the repository as owner/name, for example my-company/my-website, or leave it empty and the CMS makes one", 422);
   if (!validBranch(branch)) return fail("That branch name is not valid", 422);
   if (!hasToken()) return fail("The GitHub token is not set on the server (GITHUB_TOKEN)", 422);
   const slug = slugify(d.slug || draft.name);
@@ -47,7 +48,9 @@ export const POST = admin<{ params: Promise<{ id: string }> }>(async (req, c, us
   if (wiring.accountForms.length) problems.push({ id: "account-forms", message: `${wiring.accountForms.join(", ")} ${wiring.accountForms.length > 1 ? "have" : "has"} a login, sign-up or password form. Visitor accounts are not available, so these forms do nothing; remove them or link to your booking or shop service instead.` });
   if (feeds.wired && unreachableEndpoint(endpoint)) problems.push({ id: "feed-address", message: "The live feeds would ask a local address for new videos and posts, which visitors cannot reach. Set CMS_PUBLIC_URL to the CMS's public https address, then publish again." });
   if (problems.length && !d.force) return fail("This website is not ready to publish yet. Fix these first, or publish anyway.", 422, { problems });
-  const head = await getHead(repo, branch);
+  // no repository named: one is created now, after every check passed, so a refused publish never leaves an empty repository behind
+  if (!given) { const made = await createRepo(slug, `Website “${draft.name}”, published by Elanster CMS`); repo = made.repo; branch = made.branch; }
+  const head = given ? await getHead(repo, branch) : await waitForHead(repo, branch);
   if ((await listTree(repo, head.tree)).some((f) => !/^(readme(\.md)?|license(\.md|\.txt)?|\.gitignore)$/i.test(f.path))) return fail("This repository already has files. Create a new, empty repository for the new website.", 409);
   // sitemap.xml and robots.txt are added when the website has none; they are not recorded in `published`, so an update from the editor never deletes them
   const seo = withSeoFiles(live, domain || siteSeo.siteUrl);   // the SEO panel's site address counts when no domain was typed here (INT-09)

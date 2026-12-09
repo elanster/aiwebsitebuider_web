@@ -14,6 +14,8 @@ export class GitError extends Error { constructor(msg: string, public status = 0
 export function gitProblem(e: GitError): { message: string; status: number } {
   const m = e.message || "";
   if (/GITHUB_TOKEN is not set/i.test(m)) return { message: "Publishing to GitHub is not set up on this CMS yet. Ask the person who manages the CMS to add a GitHub access token.", status: 503 };
+  if (/not allowed to create repositories/i.test(m)) return { message: "The CMS's GitHub access token is not allowed to create repositories. Ask the person who manages the CMS to give it that permission, or type the name of an empty repository you made yourself.", status: 502 };
+  if (/every name tried is already taken/i.test(m)) return { message: "A repository with this website's name already exists on GitHub. Give the website another short name, or type the name of an empty repository.", status: 409 };
   if (e.status === 401) return { message: "GitHub did not accept the CMS's access token. It may have expired: ask the person who manages the CMS to renew it, then try again.", status: 502 };
   if (e.status === 403) return { message: "GitHub refused to let the CMS write to this repository. Check that the access token is allowed to change it, then try again.", status: 502 };
   if (e.status === 404) return { message: "The GitHub repository was not found. Check its name (owner/name) and that the CMS's access token can see it.", status: 404 };
@@ -37,6 +39,34 @@ async function fail(res: Response, what: string): Promise<never> {
   const hint = res.status === 401 ? "The GitHub token is wrong or expired" : res.status === 403 ? "The GitHub token is not allowed to do this (or a rate limit was hit)"
     : res.status === 404 ? "Repository or branch not found, or the token cannot see it" : res.status === 422 ? "GitHub refused the change" : `GitHub answered ${res.status}`;
   throw new GitError(`${what}: ${hint}`, res.status);
+}
+
+/** A repository name GitHub accepts, from a website's name ("Sunrise Bakery" → "sunrise-bakery"). */
+export const repoName = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 80) || "website";
+
+/** Creates a new repository for a website, so the person publishing never has to make one on GitHub first. It is made under
+    GITHUB_OWNER when that names an organisation, otherwise under the token's own account; private unless GITHUB_NEW_REPO_PRIVATE=0.
+    It starts with a README (so it has a branch to write to). A name already taken gets -2, -3… Returns "owner/name" and its branch. */
+export async function createRepo(name: string, description = ""): Promise<{ repo: string; branch: string }> {
+  const org = process.env.GITHUB_OWNER?.trim(); const base = repoName(name);
+  for (let i = 1; i <= 6; i++) {
+    const n = i === 1 ? base : `${base}-${i}`;
+    const res = await call(org ? `/orgs/${encodeURIComponent(org)}/repos` : "/user/repos", { method: "POST",
+      body: JSON.stringify({ name: n, description: description.slice(0, 300), private: process.env.GITHUB_NEW_REPO_PRIVATE !== "0", auto_init: true, has_issues: false, has_wiki: false, has_projects: false }) });
+    if (res.ok) { const r = await res.json() as { full_name: string; default_branch?: string }; return { repo: r.full_name, branch: r.default_branch || "main" }; }
+    if (res.status === 422) continue;   // the name is taken: try the next one
+    if (res.status === 403 || res.status === 404) throw new GitError("Creating the repository: the GitHub token is not allowed to create repositories", res.status === 404 ? 403 : res.status);
+    return fail(res, "Creating the repository");
+  }
+  throw new GitError("Creating the repository: every name tried is already taken", 422);
+}
+
+/** The branch of a repository just created: GitHub writes the first commit a moment after answering, so it is asked a few times. */
+export async function waitForHead(repo: string, branch: string, tries = 6, waitMs = 1500) {
+  for (let i = 1; ; i++) {
+    try { return await getHead(repo, branch); }
+    catch (e) { if (i >= tries || !(e instanceof GitError) || ![404, 409].includes(e.status)) throw e; await new Promise((r) => setTimeout(r, waitMs)); }
+  }
 }
 
 /** Git's own hash of a file, so a file can be compared with what is in the repo without downloading it twice. */

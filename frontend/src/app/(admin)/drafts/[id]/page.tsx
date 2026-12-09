@@ -144,6 +144,16 @@ export default function DraftPage() {
     catch (e) { const p = (e as { data?: { problems?: { id: string; page?: string; message: string }[] } }).data?.problems; setPubProblems(p ?? []); setErr((e as Error).message); setBusy(""); } };
 
   if (!d) return err ? <p className="err-text">{err}</p> : <div className="skel" aria-busy="true"><div /><div /><div /></div>;
+  // Publishing needs no GitHub knowledge: the CMS makes a new private repository for the website. Naming your own empty one is still possible, folded away.
+  const pubFields = <>
+    <p className="mut" style={{ marginTop: 4 }}>The CMS saves your website in a new private GitHub repository it makes for you, and the website joins your CMS. Your hosting (for example Vercel or GitHub Pages) shows it to visitors from there.</p>
+    <div className="field"><label htmlFor="p-d">Your website&apos;s address (optional)</label><input id="p-d" type="text" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.yourbusiness.com" autoComplete="off" spellCheck={false} />
+      <small className="mut">Used for Google and for link previews on WhatsApp and Facebook. You can add it later.</small></div>
+    <details className="more-box" style={{ margin: "4px 0 12px" }}><summary>Use my own GitHub repository instead</summary><div className="more-in">
+      <div className="field"><label htmlFor="p-r">Repository (new and empty, written as owner/name)</label><input id="p-r" type="text" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="my-company/my-website" autoComplete="off" spellCheck={false} /></div>
+      <div className="field"><label htmlFor="p-b">Branch</label><input id="p-b" type="text" value={branch} onChange={(e) => setBranch(e.target.value)} /></div>
+    </div></details>
+  </>;
   return (<>
     <div className="head"><div><h1>{d.name}</h1><p>{d.source.clone ? "Cloned from reference" : d.kind === "ai" ? "Made with AI" : "From a template"} · change anything, nothing is published until the last step.</p></div><Link className="btn" href="/drafts"><ArrowLeft size={15} /> All drafts</Link></div>
     <BuildReport draftId={id} source={d.source as Parameters<typeof BuildReport>[0]["source"]} />
@@ -220,11 +230,8 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
       </div> : err && !pubProblems.length && !pubOpen ? <p className="err-text" role="alert" style={{ gridColumn: "1 / -1", margin: 0 }}>{err}</p> : null) : <div style={{ display: "contents" }}>
         {d.websiteId ? <div className="card"><h2 style={{ marginTop: 0 }}>Published</h2><p className="mut">This draft is already a website.</p><Link className="btn dark" href="/websites">Open Websites</Link></div>
         : <form className="card" onSubmit={(e) => { e.preventDefault(); publish(); }}><h2 style={{ marginTop: 0 }}>Last step: publish</h2>
-          <p className="mut" style={{ marginTop: -4 }}>Connect an empty GitHub repository. The files are saved there and the website joins your CMS.</p>
-          <div className="field"><label htmlFor="p-r">GitHub repository (new, empty)</label><input id="p-r" type="text" required value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="Hensalin/my-website" autoComplete="off" spellCheck={false} /></div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}><div className="field"><label htmlFor="p-b">Branch</label><input id="p-b" type="text" value={branch} onChange={(e) => setBranch(e.target.value)} /></div>
-            <div className="field"><label htmlFor="p-d">Live address</label><input id="p-d" type="text" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="optional" /></div></div>
-          <button className="btn dark" disabled={!!busy}>Connect GitHub and publish</button>
+          {pubFields}
+          <button className="btn dark" disabled={!!busy}>{busy === "Publishing…" ? "Publishing…" : "Publish website"}</button>
           {pubProblems.length > 0 && <div className="err-text" role="alert" style={{ marginTop: 10, fontSize: 13 }}><b>Not ready to publish yet:</b>
             <ul style={{ margin: "4px 0 8px 18px" }}>{pubProblems.slice(0, 15).map((p) => <li key={p.id + (p.page ?? "") + p.message}>{p.page ? `${p.page}: ` : ""}{p.message}</li>)}</ul>
             <button type="button" className="btn sm" disabled={!!busy} onClick={async () => { if ((await ask(`Publish anyway, with ${pubProblems.length} problem(s) still open? Visitors will see them.`))) void publish(true); }}>Publish anyway</button></div>}</form>}
@@ -235,11 +242,8 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
     {pubOpen && d.kind === "ai" && !d.websiteId && <div role="dialog" aria-modal="true" aria-labelledby="pub-h" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", zIndex: 50, display: "grid", placeItems: "center", padding: 16 }} onClick={(e) => { if (e.target === e.currentTarget) setPubOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setPubOpen(false); }}>
       <form className="card" style={{ width: "min(480px, 100%)" }} onSubmit={(e) => { e.preventDefault(); publish(); }}>
         <div style={{ display: "flex", alignItems: "center" }}><h2 id="pub-h" style={{ margin: 0 }}>Publish your website</h2><button type="button" onClick={() => setPubOpen(false)} aria-label="Close" style={{ marginLeft: "auto", width: 32, height: 32, borderRadius: "50%", border: 0, background: "var(--soft, #f3f4f6)", cursor: "pointer" }}>✕</button></div>
-        <p className="mut">Connect an empty GitHub repository. The files are saved there and the website joins your CMS.</p>
-        <div className="field"><label htmlFor="p-r">GitHub repository (new, empty)</label><input id="p-r" type="text" required autoFocus value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="Hensalin/my-website" autoComplete="off" spellCheck={false} /></div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}><div className="field"><label htmlFor="p-b">Branch</label><input id="p-b" type="text" value={branch} onChange={(e) => setBranch(e.target.value)} /></div>
-          <div className="field"><label htmlFor="p-d">Live address</label><input id="p-d" type="text" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="optional" /></div></div>
-        <button className="btn dark" disabled={!!busy}>{busy === "Publishing…" ? "Publishing…" : "Connect GitHub and publish"}</button>
+        {pubFields}
+        <button className="btn dark" disabled={!!busy}>{busy === "Publishing…" ? "Publishing…" : "Publish website"}</button>
         {pubProblems.length > 0 && <div className="err-text" role="alert" style={{ marginTop: 10, fontSize: 13 }}><b>Not ready to publish yet:</b>
           <ul style={{ margin: "4px 0 8px 18px" }}>{pubProblems.slice(0, 15).map((p) => <li key={p.id + (p.page ?? "") + p.message}>{p.page ? `${p.page}: ` : ""}{p.message}</li>)}</ul>
           <button type="button" className="btn sm" disabled={!!busy} onClick={async () => { if ((await ask(`Publish anyway, with ${pubProblems.length} problem(s) still open? Visitors will see them.`))) void publish(true); }}>Publish anyway</button></div>}

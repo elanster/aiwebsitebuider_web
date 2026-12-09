@@ -3,7 +3,7 @@ import { repairRails } from "./rails";
 import type { z } from "zod";
 import type { briefSchema } from "./aibrief";
 import type { AIImage } from "./ai";
-import { agentProvider, runAgent, type Tool } from "./agent";
+import { agentProvider, applyEdit, runAgent, type Tool } from "./agent";
 import { checkFiles } from "./aisite";
 import { MASTER_SYSTEM } from "./masterprompt";
 import { ANTI_SLOP, FUNCTIONAL, TESTING } from "./prompts";
@@ -14,7 +14,7 @@ import { enforceBrand } from "./brand";
 import { bindContacts } from "./contactbind";
 
 /* Agent refinement: after the site is built, an agent with tools looks at it the way a person would. It lists and reads the files, runs the checks, takes
-   screenshots at phone, tablet and desktop widths, looks at the reference's cover picture, fixes the biggest differences with write_file, and looks again.
+   screenshots at phone, tablet and desktop widths, looks at the reference's cover picture, fixes the biggest differences with edit_file or write_file, and looks again.
    Its work is kept only when the checks really improved; the deterministic repairs (brand colour, the client's contacts) are applied again afterwards. */
 
 type Brief = z.infer<typeof briefSchema>;
@@ -58,6 +58,13 @@ export async function agentRefine(files: DraftFile[], brief: Brief, o: { system?
         if (!ok.ok) return { text: `Rejected: ${ok.error}` };
         state.files = next; return { text: `Saved ${path} (${content.length} chars).` };
       } },
+    // a fix of a few lines without rewriting the whole file: the same result for a fraction of the output; it goes through write_file, so every rule above still applies
+    { name: "edit_file", description: "Change part of one HTML, CSS or JS file: old_text (copied exactly from the file, with enough around it to be unique) is replaced by new_text. Use this for fixes; use write_file only to rewrite most of a file.", parameters: { type: "object", properties: { path: { type: "string" }, old_text: { type: "string" }, new_text: { type: "string" }, replace_all: { type: "boolean" } }, required: ["path", "old_text", "new_text"] },
+      run: async (a) => {
+        const path = String(a.path); const f = text().find((x) => x.path === path); if (!f) return { text: `No text file called ${path}.` };
+        const ed = applyEdit(f.content, String(a.old_text ?? ""), String(a.new_text ?? ""), !!a.replace_all, path); if ("error" in ed) return { text: ed.error };
+        return tools.find((t) => t.name === "write_file")!.run({ path, content: ed.content });
+      } },
     { name: "run_checks", description: "Run the site's full check (pages, links, phone layout, motion, content, brand colour, contrast, contacts, AI look). Returns what is not ok.", parameters: { type: "object", properties: {} },
       run: async () => { const cs = probeSite(state.files, brief4(brief)); const bad = cs.filter((c) => c.status !== "ok"); return { text: `Problem points: ${score(cs)}.\n` + (bad.length ? bad.map((c) => `- [${c.status}] ${c.id}: ${c.label}. ${c.detail}`).join("\n") : "All checks are ok.") }; } },
     { name: "render_screenshot", description: "Open the home page in a real browser at a width and return a screenshot plus any measured problems (sideways scroll, broken pictures, low contrast, errors). Without part: the first screen. With part 1, 2, 3...: the desktop page scrolled down that many screens (800px each), so EVERY section can be compared with the reference, not only the top.", parameters: { type: "object", properties: { width: { type: "number", description: "390 (phone), 768 (tablet) or 1440 (desktop)" }, part: { type: "number", description: "optional: 1, 2, 3... to see further down the desktop page" } }, required: ["width"] },
@@ -87,7 +94,7 @@ export async function agentRefine(files: DraftFile[], brief: Brief, o: { system?
   const task = `Refine the website for the client "${brief.name}". Reference to compare with: ${o.refName}. Steps allowed: ${o.maxSteps ?? 14}.\nThe client's brand colour is ${brief.color}.`;
   const res = await runAgent({ system: `${o.system ?? MASTER_SYSTEM}\n\n${AGENT_RULES}\n\n${TESTING}\n\n${FUNCTIONAL}\n\n${ANTI_SLOP}`, task, tools, maxSteps: o.maxSteps ?? 14, onStep: o.onStep, deadlineMs: 8 * 60_000 });
   if (res.error) { notes.push(`The refinement agent stopped: ${res.error}`); }
-  const wrote = res.calls.filter((c) => c.name === "write_file").length;
+  const wrote = res.calls.filter((c) => c.name === "write_file" || c.name === "edit_file").length;
   if (!wrote) { notes.push(`Refinement agent ran ${res.calls.length} tool call(s) and changed nothing.${res.text ? ` ${res.text.slice(0, 300)}` : ""}`); return { files, notes }; }
 
   // the checks that cannot be trusted to a model run again, then the pass is kept only if the site really got better

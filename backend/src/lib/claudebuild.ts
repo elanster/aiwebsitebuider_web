@@ -8,7 +8,7 @@ import { anthropicModel, geminiModel, type AIImage } from "./ai";
 import { formatUsage } from "./buildestimate";
 import type { Ref } from "./framerrefs";
 import { buildDesign, type Brief } from "./aibrief";
-import { agentProvider, runAgent, type Tool, type ToolResult } from "./agent";
+import { agentProvider, applyEdit, runAgent, type Tool, type ToolResult } from "./agent";
 import { buildClaudePrompt, wantsBlock } from "./claudeprompt";
 import { refIntel } from "./refintel";
 import { pickReferenceShots } from "./refscan";
@@ -262,6 +262,17 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions 
         if (/\.(html|css|js)$/i.test(path)) { const ok = checkFiles(path === "index.html" ? [{ path, content }] : [{ path, content }, { path: "index.html", content: "" }]); if (!ok.ok) return { text: `Rejected: ${ok.error}` }; }
         put(path, content); changed(); return { text: `Saved ${path} (${content.length} chars).` };
       } },
+    // A fix of a few lines does not rewrite a whole page: the result is the same file, for a fraction of the output (output is most of a build's cost).
+    { name: "edit_file", description: "Change part of a file you wrote: old_text (copied exactly from the file, with enough around it to be unique) is replaced by new_text. Use this for fixes and small changes; use write_file for a new file or a rewrite of most of one. Several edits to one file: call it once per edit.", parameters: { type: "object", properties: { path: { type: "string" }, old_text: { type: "string" }, new_text: { type: "string" }, replace_all: { type: "boolean" } }, required: ["path", "old_text", "new_text"] },
+      run: async (a) => {
+        const path = String(a.path).replace(/^\.?\//, ""), oldT = String(a.old_text ?? ""), newT = String(a.new_text ?? "");
+        if (!WRITABLE.test(path) || PROTECTED.test(path)) return { text: `You may change pages (name.html), css/*.css, js/*.js and images/*.svg, not ${path}.` };
+        const f = textFiles().find((x) => x.path === path); if (!f) return { text: `No text file called ${path}. Create it with write_file.` };
+        const ed = applyEdit(f.content, oldT, newT, !!a.replace_all, path); if ("error" in ed) return { text: ed.error };
+        const { content, count } = ed;
+        if (/\.(html|css|js)$/i.test(path)) { const ok = checkFiles(path === "index.html" ? [{ path, content }] : [{ path, content }, { path: "index.html", content: "" }]); if (!ok.ok) return { text: `Rejected: ${ok.error}` }; }
+        put(path, content); changed(); return { text: `Changed ${path} (${count > 1 ? `${count} places` : "1 place"}; now ${content.length} chars).` };
+      } },
     { name: "delete_file", description: "Delete one page, css, js or svg file you wrote (not index.html).", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
       run: async (a) => { const path = String(a.path); if (path === "index.html" || !WRITABLE.test(path)) return { text: `${path} cannot be deleted.` }; const had = state.files.length; state.files = state.files.filter((f) => f.path !== path); changed(); return { text: state.files.length < had ? `Deleted ${path}.` : `There was no ${path}.` }; } },
     { name: "look_at_reference", description: "Open the REFERENCE website in a real browser and see it: a screenshot at a width and a scroll position, plus the headings in view and how many animations are running. scroll is pixels, or a fraction of the page from 0 to 1. page is a path on the reference site (default its home page).", parameters: { type: "object", properties: { page: { type: "string" }, width: { type: "number", description: "1440, 768 or 390" }, scroll: { type: "number" } } },
@@ -414,10 +425,10 @@ ${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACC
       step("Reviewing the site against your skills…");
       const review = await runAgent({ beforeFinish, maxNudges: 3, images: refImages(), signal: o.signal, tools, maxSteps: Math.min(20, maxSteps), maxTokens: 32_000, deadlineMs: Math.max(10, Math.round(minutes / 3)) * 60_000, requestTimeoutMs: 10 * 60_000, tier: "strong", think: true,
         system: `${system}\n\n${skillsRubric(skillSet.skills)}`,
-        task: `${context(task)}SKILL REVIEW. The website is built (its files are in list_files). Review it against EACH skill above, rule by rule: read the pages and css/style.css, look at the site (look_at_site, compare_sections), and write down every rule the site breaks. Then fix them with write_file, keeping the client's content and theme and the reference's composition (a skill never overrides the client's facts or theme). Then run test_responsive, test_motion and run_checks again.${refLook()} Finish with a short list: rule -> what you changed, and any rule you chose not to follow and why.`,
+        task: `${context(task)}SKILL REVIEW. The website is built (its files are in list_files). Review it against EACH skill above, rule by rule: read the pages and css/style.css, look at the site (look_at_site, compare_sections), and write down every rule the site breaks. Then fix them with edit_file (a few lines) or write_file (a whole file), keeping the client's content and theme and the reference's composition (a skill never overrides the client's facts or theme). Then run test_responsive, test_motion and run_checks again.${refLook()} Finish with a short list: rule -> what you changed, and any rule you chose not to follow and why.`,
         onStep: (x) => { step(`Skill review ${x.replace(/^Agent step/, "step")}`); prog("Checking against your skills", stepNo(x), Math.min(20, maxSteps)); } });
       add(review.usage);
-      notes.push(`Skill review:${review.steps} step(s), ${review.calls.filter((c) => c.name === "write_file").length} file write(s).${review.text ? ` ${review.text.slice(0, 1500)}` : ""}`);
+      notes.push(`Skill review:${review.steps} step(s), ${review.calls.filter((c) => c.name === "write_file" || c.name === "edit_file").length} file write(s).${review.text ? ` ${review.text.slice(0, 1500)}` : ""}`);
       if (review.error) notes.push(`The skill review stopped early: ${review.error}`);
     }
     // THE LAST PASS, always (CLAUDE_FINAL_PASS=0 turns it off): every skill in the system prompt, every sentence against the client's facts, and the
@@ -425,14 +436,14 @@ ${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACC
     if (process.env.CLAUDE_FINAL_PASS !== "0" && !res.error && !o.signal?.aborted && state.files.some((f) => f.path === "index.html")) {
       step("Last pass: skills, every text and the animation…");
       const last = await runAgent({ beforeFinish, maxNudges: 2, images: refImages(), signal: o.signal, tools, maxSteps: Math.min(16, maxSteps), maxTokens: 32_000, deadlineMs: Math.max(8, Math.round(minutes / 4)) * 60_000, requestTimeoutMs: 10 * 60_000, tier: "strong", think: true, system: skillSet.skills.length ? `${system}\n\n${skillsRubric(skillSet.skills)}` : system,
-        task: `${context(task)}LAST PASS. The website is built (list_files). Go through it once more, in this order, and fix what you find with write_file. Keep the client's content, theme and the reference's composition.${refLook()}
+        task: `${context(task)}LAST PASS. The website is built (list_files). Go through it once more, in this order, and fix what you find with edit_file (a few lines) or write_file (a whole file). Keep the client's content, theme and the reference's composition.${refLook()}
 1. SKILLS: check the site against every skill layer in your instructions (typography, colour, layout and spacing, composition, imagery, craft and interface, responsive, accessibility, SEO, forms and states, anti-AI-slop). Look at it (look_at_site at 1440 and 390) instead of assuming.
 2. TEXT: read every heading, sentence, button and alt text on every page. Remove or replace any name, price, time, number, year, quote, review, award or link that is not in the client's facts or index (the CLIENT FACTS in the task above), keep facts the index lists as still missing out or as a short [placeholder], cut filler and AI wording, remove sentences that repeat, and make every button say what happens.
 3. ANIMATION: compare the motion with what was measured on the reference (MEASURED in the task above, and the reference's motion theme when one is listed): each section's entrance, staggers, hovers, sticky or pinned parts and loops should match its reference partner; nothing animates for no reason; prefers-reduced-motion is respected; nothing moves the layout or blocks reading. Use test_behaviour to prove it runs.
 ${o.wants?.trim() ? "4. CLIENT REQUESTS: check each of the client's own requests again on the site and fix what is not met.\n" : ""}Finish with a short list of what you changed, under the headings Skills, Text, Animation${o.wants?.trim() ? ", and the CLIENT REQUESTS list (MET / NOT MET, where)" : ""}.`,
         onStep: (x) => { step(`Last pass ${x.replace(/^Agent step/, "step")}`); prog("Last pass over every page", stepNo(x), Math.min(16, maxSteps)); } });
       add(last.usage);
-      notes.push(`Last pass (skills, text, animation):${last.steps} step(s), ${last.calls.filter((c) => c.name === "write_file").length} file write(s).${last.text ? ` ${last.text.slice(0, 1500)}` : ""}`);
+      notes.push(`Last pass (skills, text, animation):${last.steps} step(s), ${last.calls.filter((c) => c.name === "write_file" || c.name === "edit_file").length} file write(s).${last.text ? ` ${last.text.slice(0, 1500)}` : ""}`);
       if (last.error) notes.push(`The last pass stopped early: ${last.error}`);
       if (o.wants?.trim() && parseRequests(last.text).length) res = { ...res, text: `${res.text}\n\n${last.text}` };   // the newest CLIENT REQUESTS list is the one reported
     }
@@ -464,7 +475,7 @@ ${o.wants?.trim() ? "4. CLIENT REQUESTS: check each of the client's own requests
   step("Final check in a real browser (phone, tablet, desktop, motion)…");
   const last = await finalQA(files, { ref: refBp ?? undefined }).catch((e) => ({ available: false, checks: [], text: `The final check could not run: ${(e as Error).message}` }));
   notes.push(last.text);
-  notes.unshift(`Built by one AI agent in ${res.steps} step(s): ${res.calls.filter((c) => c.name === "write_file").length} file write(s), ${res.calls.filter((c) => /^(look_at|compare_sections|read_blueprint)/.test(c.name)).length} look(s) in the browser, ${res.calls.filter((c) => c.name === "run_checks" || c.name === "test_behaviour").length} check run(s).`);
+  notes.unshift(`Built by one AI agent in ${res.steps} step(s): ${res.calls.filter((c) => c.name === "write_file" || c.name === "edit_file").length} file write(s), ${res.calls.filter((c) => /^(look_at|compare_sections|read_blueprint)/.test(c.name)).length} look(s) in the browser, ${res.calls.filter((c) => c.name === "run_checks" || c.name === "test_behaviour").length} check run(s).`);
   const requests = o.wants?.trim() ? parseRequests(res.text) : [];
   if (o.wants?.trim()) notes.push(requests.length ? `Your requests: ${requests.filter((r) => r.met).length} of ${requests.length} met${requests.some((r) => !r.met) ? ` (not met: ${requests.filter((r) => !r.met).map((r) => r.request).join("; ").slice(0, 600)})` : ""}.` : "The AI did not report on your requests one by one: check them yourself in the preview.");
   { const prov = agentProvider(); const model = prov === "anthropic" ? anthropicModel("strong") : prov === "gemini" ? geminiModel("strong") : undefined; notes.push(formatUsage(usage, model)); }
