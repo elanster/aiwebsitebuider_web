@@ -42,6 +42,9 @@ export function Nav({ user }: { user: User }) {
   const [notes, setNotes] = useState<Note[]>([]); const [bell, setBell] = useState(false); const [older, setOlder] = useState(false); const bellRef = useRef<HTMLDivElement>(null);
   const onScreen = useRef<string[]>([]);   // the new ones on screen while the bell is open: seen when it closes
   const lastPull = useRef(0);
+  // On a phone the menu row scrolls sideways: keep the current screen's button in view.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => { navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" }); }, [path]);
   const pull = useCallback(() => { lastPull.current = Date.now(); return api<{ items: Note[] }>("/api/v1/admin/notifications").then((r) => setNotes(r.items)).catch(() => {}); }, []);
   const markSeen = useCallback((keys: string[] | "all") => {
     if (keys !== "all" && !keys.length) return;
@@ -121,7 +124,7 @@ export function Nav({ user }: { user: User }) {
           </div>}
         </div>
       </div>
-      <nav className="nav" aria-label="Main">
+      <nav className="nav" aria-label="Main" ref={navRef}>
         {items.map((i) => (<Link key={i.href} href={i.href} title={`${i.label} (Alt+${i.key})`} aria-current={on(i.href) ? "page" : undefined} className={on(i.href) ? "on" : ""}>{i.icon}<span>{i.label}</span></Link>))}
       </nav>
       <div className="me">

@@ -26,19 +26,24 @@ export function BlogEditor({ id, embedded, onCreated, onBack, onChanged }: { id:
   const { toast, el } = useToast(); const titleRef = useRef<HTMLTextAreaElement>(null);
   const set = (p: Partial<typeof empty>) => { setF((x) => ({ ...x, ...p })); setDirty(true); };
 
+  // An existing article is fetched together with the lists it needs (not after them), and nothing can be saved or published until it
+  // has arrived: an empty form with live buttons could have saved an empty article over a live one.
+  const [loadErr, setLoadErr] = useState("");
+  const loading = id !== "new" && !meta && !loadErr;
   useEffect(() => { (async () => {
+    const article = id === "new" ? null : api(`/api/v1/admin/blogs/${id}`); article?.catch(() => {});
     const [s, m, u] = await Promise.all([api<Site[]>("/api/v1/admin/websites"), api("/api/v1/auth/me"), api("/api/v1/admin/users").catch(() => [])]); setSites(s); setMe(m); setAuthors(u);
     if (id === "new") { let pref = ""; try { pref = localStorage.getItem("cms.site") || ""; } catch { /* ignore */ }
       setF((x) => ({ ...x, websiteId: s.find((w) => w.id === pref)?.id ?? s[0]?.id ?? "", authorId: m.user.id })); setTimeout(() => titleRef.current?.focus(), 50); return; }
-    try { const b = await api(`/api/v1/admin/blogs/${id}`); setMeta(b);
+    try { const b = await article; setMeta(b);
       const live = { websiteId: b.websiteId, title: b.title, slug: b.slug, excerpt: b.excerpt, content: b.content, categoryId: b.categoryId ?? "",
         tags: b.tagLinks.map((l: { tag: { name: string } }) => l.tag.name), seoTitle: b.seoTitle, metaDescription: b.metaDescription, canonicalUrl: b.canonicalUrl,
         robots: b.robots, ogTitle: b.ogTitle, ogDescription: b.ogDescription, featuredImageId: b.featuredImageId ?? "", ogImageId: b.ogImageId ?? "", authorId: b.authorId ?? "", authorName: b.authorName ?? "" };
       // A live article with suggested changes opens on the suggested copy (the live article itself is unchanged).
       let sug: Partial<typeof empty> | null = null; try { sug = b.pending ? JSON.parse(b.pending) : null; } catch { sug = null; }
       setF(sug ? { ...live, ...Object.fromEntries(Object.entries(sug).map(([k, v]) => [k, v ?? ""])) } as typeof empty : live);
-    } catch (e) { toast((e as Error).message, true); }
-  })(); }, [id]); // eslint-disable-line
+    } catch (e) { const msg = (e as Error).message || "The article could not be loaded."; setLoadErr(msg); toast(msg, true); }
+  })().catch((e) => { const msg = (e as Error).message || "The article could not be loaded."; setLoadErr(msg); toast(msg, true); }); }, [id]); // eslint-disable-line
   useEffect(() => { if (f.websiteId) api<Cat[]>(`/api/v1/admin/categories?website=${f.websiteId}`).then(setCats).catch(() => setCats([])); }, [f.websiteId]);
 
   const site = sites.find((x) => x.id === f.websiteId);
@@ -83,6 +88,7 @@ export function BlogEditor({ id, embedded, onCreated, onBack, onChanged }: { id:
 
   useEffect(() => { // Ctrl+S save · Ctrl+Enter publish · autosave drafts after 5 seconds · warn before leaving unsaved
     const k = (e: KeyboardEvent) => {
+      if (loading || loadErr) { if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "s" || e.key === "Enter")) e.preventDefault(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!locked) save(); }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (!locked && !suggest) { if (status === "PUBLISHED") save(); else primary(); } }
     };
@@ -107,6 +113,13 @@ export function BlogEditor({ id, embedded, onCreated, onBack, onChanged }: { id:
   const saveLabel = busy ? "Saving…" : dirty ? (status === "PUBLISHED" ? "Unsaved changes" : "Saving soon…") : savedAt ? "Saved" : meta ? `Saved ${fmt(meta.updatedAt)}` : "Not saved yet";
   const publishing = usePublishing(canPublish ? f.websiteId : undefined);
   const primaryLabel = publishing ? "Publishing…" : canPublish ? (status === "PUBLISHED" ? "Update live article" : status === "IN_REVIEW" ? "Approve & publish" : "Publish") : status === "IN_REVIEW" ? "Waiting for review" : "Send for review";
+
+  if (loading || loadErr) return (<div className={"qe" + (embedded ? " qe--embedded" : "")}>
+    <div className="qe-bar" role="toolbar" aria-label="Article actions">
+      <div className="qe-bar-l">{!embedded && <button className="btn sm backlink" onClick={onBack}>← All content</button>}</div></div>
+    {loadErr ? <p className="err-text" role="alert" style={{ padding: 20 }}>{loadErr}</p>
+      : <div className="skel" aria-busy="true" aria-label="Loading the article" style={{ padding: 20 }}><p className="mut">Loading the article…</p><div /><div /><div /></div>}
+    {el}</div>);
 
   return (<div className={"qe" + (embedded ? " qe--embedded" : "")}>
     <div className="qe-bar" role="toolbar" aria-label="Article actions">

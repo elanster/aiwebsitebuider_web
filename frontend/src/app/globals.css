@@ -1041,3 +1041,11 @@ kbd { color: #4b4b52; }
 .dash .hero2 h1 .wave{display:inline-block;background:none;-webkit-text-fill-color:initial;color:initial}
 
 .dash:has(.dh):before{display:none}
+
+/* Phone menu: 8 buttons did not fit in one row, so the words ran into each other ("Dashboard Content Enquiries…").
+   The row now scrolls sideways and every word stays whole; the current screen is scrolled into view (Nav.tsx). */
+@media (max-width: 560px) {
+  .nav { justify-content: flex-start !important; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 2px; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { flex: none; white-space: nowrap; }
+}

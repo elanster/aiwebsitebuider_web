@@ -9,8 +9,13 @@ type W = { id: string; name: string };
 const COLORS = ["", "orange", "blue", "lime", "pink"];
 const label = (k: string) => (k ? k[0].toUpperCase() + k.slice(1) : "Automatic");
 export default function Categories() {
-  const [site, choose] = useSite(); const { toast, el } = useToast(); const [sites, setSites] = useState<W[]>([]); const [rows, setRows] = useState<C[] | null>(null); const [name, setName] = useState("");
-  useEffect(() => { api<W[]>("/api/v1/admin/websites").then((w) => { setSites(w); if (!site && w[0]) choose(w[0].id); }); }, []); // eslint-disable-line
+  // Categories belong to one website. With "All websites" chosen at the top, this page picks a website for itself (the first one, or
+  // the one chosen here) and leaves the choice at the top alone: changing it here filtered every other screen without saying so.
+  const [topSite, choose] = useSite(); const [own, setOwn] = useState("");
+  const { toast, el } = useToast(); const [sites, setSites] = useState<W[]>([]); const [rows, setRows] = useState<C[] | null>(null); const [name, setName] = useState("");
+  const site = topSite || own;
+  const pick = (id: string) => (topSite ? choose(id) : setOwn(id));
+  useEffect(() => { api<W[]>("/api/v1/admin/websites").then((w) => { setSites(w); if (!topSite && w[0]) setOwn((o) => o || w[0].id); }); }, []); // eslint-disable-line
   const load = () => site && api<C[]>(`/api/v1/admin/categories?website=${site}`).then(setRows).catch((e) => toast(e.message, true));
   useEffect(() => { setRows(null); load(); }, [site]); // eslint-disable-line
   const add = async (e: React.FormEvent) => { e.preventDefault(); if (!name.trim()) { toast("Write a name for the new category first", true); return; } try { await api("/api/v1/admin/categories", { method: "POST", body: { websiteId: site, name } }); setName(""); toast("Category added"); load(); } catch (x) { toast((x as Error).message, true); } };
@@ -19,7 +24,7 @@ export default function Categories() {
   const siteName = sites.find((s) => s.id === site)?.name ?? "";
   return (<div className="page-center wide">
     <div className="head cc-head"><div><h1>Categories</h1><p>Group your blog articles. The colour is used for the category label on the website.</p></div>
-      {sites.length > 1 && <label className="cc-site"><span>Website</span><select aria-label="Website" value={site} onChange={(e) => choose(e.target.value)}>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}</div>
+      {sites.length > 1 && <label className="cc-site"><span>Website</span><select aria-label="Website" value={site} onChange={(e) => pick(e.target.value)}>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}</div>
 
     <form className="card cc-add" onSubmit={add}>
       <div><b>Add a category</b><small>{siteName ? `For ${siteName}` : "Choose a website first"}</small></div>
