@@ -12,6 +12,7 @@ import { loadDraft } from "@/lib/draftcache";
 import { forcedNote, publishProblems } from "@/lib/publishcheck";
 import { formEndpoint, unreachableEndpoint, wireForms } from "@/lib/forminbox";
 import { wireFeeds } from "@/lib/feeds";
+import { seoDefaults, type Brief } from "@/lib/sitestandard";
 import { applySeo, publishExtras, pingIndexNow, readSeo, withSiteUrl } from "@/lib/siteseo";
 
 export const maxDuration = 60;
@@ -30,7 +31,7 @@ export const GET = admin<Ctx>(async (req, c) => {
   const pub = forPublish(draft.files as DraftFile[], draft.source);
   const wiring = wireForms(pub.files, endpoint, { thanks: (draft.source as { formThanks?: string })?.formThanks });
   const [w] = await db.select({ domain: schema.websites.domain }).from(schema.websites).where(eq(schema.websites.id, draft.websiteId));
-  const siteSeo = withSiteUrl(readSeo(draft.source), w?.domain);   // the same as POST below, so the count of changes matches
+  const siteSeo = withSiteUrl(seoDefaults(readSeo(draft.source), pub.files, (draft.source as { brief?: Brief } | null)?.brief, draft.name), w?.domain);   // the same as POST below, so the count of changes matches
   const live = publishExtras(wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]).files, siteSeo);
   const now = new Map(live.filter((f) => f.path !== "sitemap.xml").map((f) => [f.path, blobSha(toBuffer(f))] as const));
   const paths = [...[...now].filter(([p, sha]) => before[p] !== sha).map(([p]) => p), ...Object.keys(before).filter((p) => p !== "sitemap.xml" && !now.has(p))];
@@ -55,7 +56,7 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   const wiring = wireForms(pub.files, endpoint, { thanks: (draft.source as { formThanks?: string })?.formThanks });
   // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items;
   // the website's address counts when the SEO panel has none
-  const siteSeo = withSiteUrl(readSeo(draft.source), site.domain);
+  const siteSeo = withSiteUrl(seoDefaults(readSeo(draft.source), pub.files, (draft.source as { brief?: Brief } | null)?.brief, draft.name), site.domain);
   const feeds = wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]);
   // pages at old addresses (moved pages) and the IndexNow key file go out with the pages
   const live = publishExtras(feeds.files, siteSeo);   // message forms post to the CMS inbox

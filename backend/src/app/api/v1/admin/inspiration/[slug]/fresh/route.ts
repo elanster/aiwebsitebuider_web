@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { saveDraftFiles } from "@/lib/drafthistory";
+import { addedNote, finishBuild } from "@/lib/sitestandard";
 import { db, schema } from "@/db";
 import { admin, fail, json } from "@/lib/http";
 import { findRef } from "@/lib/framerrefs";
@@ -46,9 +47,10 @@ export const POST = admin<Ctx>(async (req, c, user) => {
     const r = await freshBuild(ref, d.brief, { existing, logo: d.logo, images: d.images, screens: d.screens, colors: d.colors, matchPages: d.matchPages, kits: d.kits.length ? d.kits : undefined, onStep: step });
     step("Saving the draft…");
     const source = { brief: d.brief, ...(d.colors.length ? { colors: d.colors } : {}), reference: { slug: ref.slug, name: ref.name, creator: ref.creator, url: ref.url, preview: ref.preview }, fresh: { design: r.plan.design, pages: r.plan.pages.map((p) => ({ file: p.file, name: p.name })), notes: r.notes, at: new Date().toISOString() } };
-    const [saved] = await db.insert(schema.siteDrafts).values({ name: d.name, kind: "ai", source, files: [], createdBy: user.id }).returning({ id: schema.siteDrafts.id }); await saveDraftFiles(saved.id, r.files);   // pictures once, as references (lib/drafthistory.ts)
+    const fin = finishBuild(r.files, source, d.name);   // blog, privacy and 404 pages, and the SEO panel filled from the answers (lib/sitestandard.ts)
+    const [saved] = await db.insert(schema.siteDrafts).values({ name: d.name, kind: "ai", source: fin.source, files: [], createdBy: user.id }).returning({ id: schema.siteDrafts.id }); await saveDraftFiles(saved.id, fin.files);   // pictures once, as references (lib/drafthistory.ts)
     await db.insert(schema.activityLogs).values({ userId: user.id, action: "DRAFT_CREATE", entity: "draft", entityId: saved.id, summary: `Fresh website for ${d.brief.name} in the design of ${ref.name}` });
-    return { draftId: saved.id, pages: r.plan.pages.length, notes: [...early, ...r.notes], report: r.report };
+    return { draftId: saved.id, pages: r.plan.pages.length, notes: [...early, ...r.notes, ...[addedNote(fin.added)].filter(Boolean)], report: r.report };
   });
   return json({ job }, 202);
 }, { superOnly: true });

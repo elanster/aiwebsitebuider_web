@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { saveDraftFiles } from "@/lib/drafthistory";
+import { addedNote, finishBuild } from "@/lib/sitestandard";
 import { db, schema } from "@/db";
 import { admin, fail, json } from "@/lib/http";
 import { findRef, saveDemoLink } from "@/lib/framerrefs";
@@ -62,7 +63,9 @@ export const POST = admin<Ctx>(async (req, c, user) => {
     if (report && d.colors.length) report.notes.push(`Your extra colour${d.colors.length > 1 ? "s" : ""} (${d.colors.join(", ")}) ${d.colors.length > 1 ? "were" : "was"} saved with the draft. A copy keeps the reference's own supporting colours, so set ${d.colors.length > 1 ? "them" : "it"} in Styles where you want ${d.colors.length > 1 ? "them" : "it"}.`);
     step("Saving the draft…");
     const source = { reference: { slug: ref.slug, name: ref.name, creator: ref.creator, url: ref.url, preview: ref.preview }, clone: { url: ref.preview, pages: cloned.pages, assets: cloned.assets, cleaned: cleaned.report, at: new Date().toISOString(), ...(report ? { rewrite: report } : {}) }, ...(d.brief ? { brief: d.brief } : {}), ...(d.colors.length ? { colors: d.colors } : {}),...((pagesSource as { pages?: object }).pages ? { pages: (pagesSource as { pages: object }).pages } : {}) };
-    const [saved] = await db.insert(schema.siteDrafts).values({ name: d.name, kind: "ai", source, files: [], createdBy: user.id }).returning({ id: schema.siteDrafts.id }); await saveDraftFiles(saved.id, files);   // pictures once, as references (lib/drafthistory.ts)
+    const fin = finishBuild(files, source as Record<string, unknown>, d.name);   // blog, privacy and 404 pages, and the SEO panel filled from the answers
+    if (report && fin.added.length) report.notes.push(addedNote(fin.added));
+    const [saved] = await db.insert(schema.siteDrafts).values({ name: d.name, kind: "ai", source: fin.source, files: [], createdBy: user.id }).returning({ id: schema.siteDrafts.id }); await saveDraftFiles(saved.id, fin.files);   // pictures once, as references (lib/drafthistory.ts)
     await db.insert(schema.activityLogs).values({ userId: user.id, action: "DRAFT_CREATE", entity: "draft", entityId: saved.id, summary: `Copied ${cloned.pages} pages of ${ref.name} into a draft${d.brief ? " and rewrote them with the client's content" : ""}` });
     return { draftId: saved.id, pages: cloned.pages, notes: report?.notes };
   });

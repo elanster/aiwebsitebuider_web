@@ -16,6 +16,7 @@ import { estimateBuild } from "@/lib/buildestimate";
 import { hit } from "@/lib/ratelimit";
 import { cancelJob, jobForDraft, readJob, startJob } from "@/lib/jobs";
 import { hydrateFiles, saveDraftFiles } from "@/lib/drafthistory";
+import { addedNote, finishBuild } from "@/lib/sitestandard";
 import type { VersionFile } from "@/db/schema";
 
 /* "Build like Claude" (lib/claudebuild.ts): POST with promptOnly returns the big prompt made from the form, so the person can read and change it; POST without it starts
@@ -144,9 +145,11 @@ export const POST = admin<Ctx>(async (req, c, user) => {
       const r = await claudeBuild(ref, d.brief, { existing, clientSite: d.clientSite || undefined, logo: d.logo, images: d.images, screens: d.screens, prompt: d.prompt || undefined, skills: d.skills || undefined, kits: d.kits.length ? d.kits : undefined, wants: d.wants || undefined, extraPrompt: extraPrompt || undefined, signal, onStep: step, onFiles, resumeFiles: resume?.files, onProgress: (p) => set({ progress: p }) });
       if (timer) clearTimeout(timer); if (saving) await (saving as Promise<void>).catch(() => {});   // the last in-between save finishes first, so it cannot overwrite the final one
       const notes =[...early, ...(signal.aborted ? ["You stopped the build: the site is what the AI had made by then."] : []), ...r.notes];
-      await saveDraftFiles(draft.id, r.files, { source: { brief: d.brief, reference, index: existing, wants: d.wants || undefined, claude: { state: signal.aborted ? "stopped" : "done", prompt: r.prompt, steps: r.steps, stopped: r.stopped, summary: r.summary, notes, requests: r.requests, pages: r.pages, at: new Date().toISOString() } } });
+      // a finished build gets the standard pages and SEO details (a stopped one too: it is still a website someone will edit)
+      const fin = finishBuild(r.files, { brief: d.brief, reference, index: existing, wants: d.wants || undefined, claude: { state: signal.aborted ? "stopped" : "done", prompt: r.prompt, steps: r.steps, stopped: r.stopped, summary: r.summary, notes, requests: r.requests, pages: r.pages, at: new Date().toISOString() } }, d.brief.name || d.name);
+      await saveDraftFiles(draft.id, fin.files, { source: fin.source });
       await db.insert(schema.activityLogs).values({ userId: user.id, action: "DRAFT_CREATE", entity: "draft", entityId: draft.id, summary: `Website for ${d.brief.name} built like Claude in the design of ${ref.name} (${r.steps} steps)` });
-      return { draftId: draft.id, notes: [...notes, ...(r.summary ? [r.summary.slice(0, 1500)] : [])] };
+      return { draftId: draft.id, notes: [...notes, ...[addedNote(fin.added)].filter(Boolean), ...(r.summary ? [r.summary.slice(0, 1500)] : [])] };
     } catch (e) {
       if (timer) clearTimeout(timer);
       if (pending) await save(pending);   // what the AI wrote in its last seconds is kept, not dropped with the timer
