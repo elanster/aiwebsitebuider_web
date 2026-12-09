@@ -95,9 +95,24 @@ async function buildNotes(user: User) {
 // The same request seen once stays seen while the editor keeps saving; a new note or a new event makes it new again.
 const keyOf = (n: Note) => `${n.id}@${n.stamp ?? n.at}`;
 
+/* The bell is asked by every open CMS window; building it takes about 15 queries. One answer per person is kept for 60 seconds and
+   shared by all their windows on this server; marking notes as seen (POST) clears it, so the bell never shows a seen note as new.
+   The check for scheduled articles (normally the timed tick's job) runs at most once a minute per server. */
+const NOTES_TTL = 60_000;
+const g = globalThis as unknown as { bellCache?: Map<string, { at: number; notes: Promise<Note[]> }>; bellGitAt?: number };
+const bellCache = (g.bellCache ??= new Map());
+function cachedNotes(user: User): Promise<Note[]> {
+  const hit = bellCache.get(user.id);
+  if (hit && Date.now() - hit.at < NOTES_TTL) return hit.notes;
+  const notes = buildNotes(user); bellCache.set(user.id, { at: Date.now(), notes });
+  notes.catch(() => bellCache.delete(user.id));
+  if (bellCache.size > 500) bellCache.delete(bellCache.keys().next().value as string);
+  return notes;
+}
+
 export const GET = admin(async (_req, _c, user) => {
-  await gitScheduledDue().catch((e) => console.error("scheduled git check failed", e));
-  const notes = await buildNotes(user);
+  if (Date.now() - (g.bellGitAt ?? 0) > 60_000) { g.bellGitAt = Date.now(); await gitScheduledDue().catch((e) => console.error("scheduled git check failed", e)); }
+  const notes = await cachedNotes(user);
   const seenRows = notes.length ? await db.select({ k: schema.notificationSeen.noteKey }).from(schema.notificationSeen)
     .where(and(eq(schema.notificationSeen.userId, user.id), inArray(schema.notificationSeen.noteKey, notes.map(keyOf)))) : [];
   const seen = new Set(seenRows.map((r) => r.k));
@@ -111,6 +126,7 @@ export const POST = admin(async (req, _c, user) => {
   let keys = d.keys ?? [];
   if (d.all) keys = (await buildNotes(user)).map(keyOf);
   if (keys.length) await db.insert(schema.notificationSeen).values(keys.map((noteKey) => ({ userId: user.id, noteKey }))).onConflictDoNothing();
+  bellCache.delete(user.id);
   // keep the table small: marks older than 90 days are no longer needed (those events are long gone from the bell)
   await db.delete(schema.notificationSeen).where(and(eq(schema.notificationSeen.userId, user.id), lt(schema.notificationSeen.seenAt, new Date(Date.now() - 90 * 864e5))));
   return json({ ok: true, marked: keys.length });

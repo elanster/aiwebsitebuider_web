@@ -6,9 +6,11 @@ import { admin, fail, json } from "@/lib/http";
 import { briefSchema } from "@/lib/aibrief";
 import { checkFiles } from "@/lib/aisite";
 import { fileSchema, renderTemplateDraft } from "@/lib/drafts";
+import { purgeDeletedDraftsSometimes } from "@/lib/purge";
 
 export const maxDuration = 60;
 export const GET = admin(async () => {
+  purgeDeletedDraftsSometimes();   // drafts deleted 30+ days ago (and without form messages) are removed for good, at most every 6 hours
   const rows = await db.select({ id: schema.siteDrafts.id, name: schema.siteDrafts.name, kind: schema.siteDrafts.kind, websiteId: schema.siteDrafts.websiteId,
     updatedAt: schema.siteDrafts.updatedAt, source: schema.siteDrafts.source, pages: sql<number>`jsonb_array_length(${schema.siteDrafts.files})` })
     .from(schema.siteDrafts).where(isNull(schema.siteDrafts.deletedAt)).orderBy(desc(schema.siteDrafts.updatedAt));

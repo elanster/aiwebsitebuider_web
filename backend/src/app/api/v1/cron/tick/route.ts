@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { gitScheduledDue } from "@/lib/gitpublish";
+import { purgeDeletedDrafts } from "@/lib/purge";
 
 /* The timed tick: work that must happen on time even when nobody has the CMS open.
    Today: articles whose scheduled time has passed are written to Git-published websites, and websites whose last
@@ -31,7 +32,8 @@ export async function GET(req: Request) {
     const B = schema.blogs;
     const published = await db.update(B).set({ status: "PUBLISHED", publishedAt: sql`coalesce(${B.publishedAt}, ${B.scheduledAt})` })
       .where(and(eq(B.status, "SCHEDULED"), lte(B.scheduledAt, new Date()), isNull(B.deletedAt))).returning({ id: B.id });
-    return Response.json({ ok: true, scheduledSites, published: published.length, at: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
+    const purgedDrafts = await purgeDeletedDrafts().catch((e) => { console.error("draft purge failed", e); return 0; });
+    return Response.json({ ok: true, scheduledSites, published: published.length, purgedDrafts, at: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("cron tick failed", e);
     return Response.json({ ok: false, error: "The tick could not finish; it will try again next time." }, { status: 500 });

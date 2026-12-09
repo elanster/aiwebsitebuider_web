@@ -36,11 +36,13 @@ export function Nav({ user }: { user: User }) {
   const [swOpen, setSwOpen] = useState(false); const [menu, setMenu] = useState(false); const [cp, setCp] = useState(false); const [q, setQ] = useState("");
   const dark = useSyncExternalStore(onTheme, themeNow, () => false);
   const swRef = useRef<HTMLDivElement>(null); const menuRef = useRef<HTMLDivElement>(null);
-  // Notifications: what needs this person's attention. Checked on load, every minute and when the tab comes back.
+  // Notifications: what needs this person's attention. Checked on load, every 5 minutes while the tab is in view, and when the tab comes back
+  // (at most once a minute). A hidden tab asks nothing: each check runs about 15 database queries, and editors keep many tabs open.
   type Note = { id: string; key: string; kind: string; title: string; text: string; href: string; at: string; action: boolean; seen: boolean };
   const [notes, setNotes] = useState<Note[]>([]); const [bell, setBell] = useState(false); const [older, setOlder] = useState(false); const bellRef = useRef<HTMLDivElement>(null);
   const onScreen = useRef<string[]>([]);   // the new ones on screen while the bell is open: seen when it closes
-  const pull = useCallback(() => api<{ items: Note[] }>("/api/v1/admin/notifications").then((r) => setNotes(r.items)).catch(() => {}), []);
+  const lastPull = useRef(0);
+  const pull = useCallback(() => { lastPull.current = Date.now(); return api<{ items: Note[] }>("/api/v1/admin/notifications").then((r) => setNotes(r.items)).catch(() => {}); }, []);
   const markSeen = useCallback((keys: string[] | "all") => {
     if (keys !== "all" && !keys.length) return;
     setNotes((l) => l.map((n) => (keys === "all" || keys.includes(n.key) ? { ...n, seen: true } : n)));
@@ -49,7 +51,9 @@ export function Nav({ user }: { user: User }) {
   const closeBell = useCallback(() => { setBell(false); setOlder(false); markSeen(onScreen.current); onScreen.current = []; }, [markSeen]);
   useOutside(bellRef, closeBell, bell);
   useEffect(() => {
-    pull(); const t = setInterval(pull, 60_000); const v = () => { if (document.visibilityState === "visible") pull(); };
+    pull();
+    const t = setInterval(() => { if (document.visibilityState === "visible") pull(); }, 5 * 60_000);
+    const v = () => { if (document.visibilityState === "visible" && Date.now() - lastPull.current > 60_000) pull(); };
     document.addEventListener("visibilitychange", v); return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); };
   }, [pull]);
   const fresh = notes.filter((n) => !n.seen), earlier = notes.filter((n) => n.seen);

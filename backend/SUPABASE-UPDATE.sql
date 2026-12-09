@@ -141,3 +141,27 @@ CREATE TABLE IF NOT EXISTS form_submissions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS form_submissions_draft ON form_submissions (draft_id, created_at);
+
+-- Indexes for the notification bell (it asks every few minutes in every open CMS window): "my articles", "my suggestions",
+-- "changes waiting", "pages I sent for review", and "unread form messages".
+CREATE INDEX IF NOT EXISTS blogs_author ON blogs (author_id);
+CREATE INDEX IF NOT EXISTS blogs_pending_by ON blogs (pending_by);
+CREATE INDEX IF NOT EXISTS blogs_site_pending ON blogs (website_id, pending_state);
+CREATE INDEX IF NOT EXISTS pages_review_by ON pages (review_by);
+CREATE INDEX IF NOT EXISTS form_submissions_unread ON form_submissions (draft_id) WHERE read_at IS NULL;
+
+-- Security (9 Dec 2026): Supabase's public REST API must not reach the CMS tables. Supabase gives its public roles (anon,
+-- authenticated) full rights on new tables, and anyone with the project address and its public key could then read or change them.
+-- The CMS itself connects as the owner (postgres), which Row Level Security does not apply to, so the app is not affected.
+-- Safe to run again: it also closes every table added since.
+DO $$ DECLARE t record; BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+  END LOOP;
+END $$;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;

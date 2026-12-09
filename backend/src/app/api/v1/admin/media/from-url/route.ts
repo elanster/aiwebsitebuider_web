@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { canEdit, websiteRole } from "@/lib/auth";
 import { admin, fail, json } from "@/lib/http";
 import { safeFetch, sniffImage } from "@/lib/netguard";
+import { shrinkImage } from "@/lib/shrinkimage";
 
 // Imports a picture from a web link into the Media Library (the CMS stores its own copy).
 const OK = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]; // no SVG: it can carry scripts
@@ -18,9 +19,10 @@ export const POST = admin(async (req, _c, user) => {
   if (!r.ok) return fail("Could not download that image (the link did not return a picture)", 400);
   const type = sniffImage(r.buf);   // the file itself must be a picture, whatever the server claims
   if (!type || !OK.includes(type)) return fail("That link is not a PNG, JPG, WebP, GIF or AVIF image", 400);
-  const buf = r.buf; const u = r.url;
+  const small = await shrinkImage(r.buf, type); const u = r.url;   // saved smaller: the database holds the file
   const name = decodeURIComponent(u.pathname.split("/").pop() || "image").slice(0, 120) || "image";
-  const [m] = await db.insert(schema.media).values({ websiteId, filename: "db", originalName: name, mimeType: type, size: buf.length, altText: alt || "", data: buf })
+  const [m] = await db.insert(schema.media).values({ websiteId, filename: "db", originalName: name, mimeType: small.type, size: small.data.length,
+    width: small.width, height: small.height, altText: alt || "", data: small.data })
     .returning({ id: schema.media.id, originalName: schema.media.originalName, altText: schema.media.altText, size: schema.media.size });
   return json({ ...m, url: `${new URL(req.url).origin}/api/v1/media/${m.id}` }, 201);
 });

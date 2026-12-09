@@ -120,6 +120,9 @@ export const blogs = pgTable("blogs", {
 }, (t) => [
   uniqueIndex("blogs_site_slug").on(t.websiteId, t.slug),
   index("blogs_site_status").on(t.websiteId, t.status),
+  index("blogs_author").on(t.authorId),                          // the bell: "my articles"
+  index("blogs_pending_by").on(t.pendingBy),                      // the bell: "my suggested changes"
+  index("blogs_site_pending").on(t.websiteId, t.pendingState),    // the bell: "changes waiting for review"
 ]);
 
 export const blogTags = pgTable("blog_tag_links", {
@@ -144,7 +147,7 @@ export const pages = pgTable("pages", {
   editedBy: text("edited_by").references(() => users.id, { onDelete: "set null" }), // last person who saved a draft
   ...seoColumns(),
   createdAt: createdAt(), updatedAt: updatedAt(), deletedAt: deletedAt(),
-}, (t) => [uniqueIndex("pages_site_slug").on(t.websiteId, t.slug)]);
+}, (t) => [uniqueIndex("pages_site_slug").on(t.websiteId, t.slug), index("pages_review_by").on(t.reviewBy)]);
 
 // A block of a page (hero, FAQ, CTA ...). `type` decides which fields exist; the values
 // live in `data` (JSON) so every website can keep its own layout.

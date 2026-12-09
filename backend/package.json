@@ -14,13 +14,15 @@
     "db:reset-admin": "tsx --env-file=.env scripts/reset-admin.ts",
     "db:import-blogs": "tsx --env-file=.env scripts/import-site-blogs.ts",
     "db:update": "node --env-file=.env.local scripts/db-update.mjs",
+    "db:free-space": "node --env-file=.env.local scripts/free-space.mjs",
     "db:set-password": "node --env-file=.env.local scripts/set-password.mjs",
     "sync:framer": "node scripts/sync-framer.mjs",
     "ai:check": "tsx --env-file=.env.local scripts/ai-check.ts",
     "ai:report": "tsx scripts/ai-report.ts",
     "refs:types": "node --max-http-header-size=65536 --import tsx scripts/sync-types.ts",
     "refs:themeforest": "tsx --env-file=.env.local scripts/sync-themeforest.ts",
-    "drafts:move-pictures": "tsx --env-file=.env.local scripts/move-draft-pictures.ts"
+    "drafts:move-pictures": "tsx --env-file=.env.local scripts/move-draft-pictures.ts",
+    "drafts:shrink-pictures": "tsx --env-file=.env.local scripts/shrink-draft-pictures.ts"
   },
   "dependencies": {
     "sharp": "^0.35.5",

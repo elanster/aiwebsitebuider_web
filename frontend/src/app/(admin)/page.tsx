@@ -85,7 +85,8 @@ function WeekCard({ items, tall }: { items: WeekItem[]; tall?: boolean }) {
 }
 
 export default function Dashboard() {
-  const [health, setHealth] = useState<{ canConnect: boolean | string; problem: string | null; sessionSecretSet: boolean } | null>(null);
+  // Super Admins get the details; everyone else gets only { ok } (the details would map the setup for an attacker).
+  const [health, setHealth] = useState<{ ok?: boolean; canConnect?: boolean | string; problem?: string | null; sessionSecretSet?: boolean } | null>(null);
   useEffect(() => { fetch("/api/v1/health").then((r) => r.json()).then(setHealth).catch(() => {}); }, []);
   const [s, setS] = useState<Stats | null>(null); const [err, setErr] = useState(""); const { toast, el } = useToast();
   const [site] = useSite();
@@ -181,8 +182,8 @@ const [back, setBack] = useState<{ id: string; title: string; by?: string } | nu
         <div className="ring-row">
           <div className="card ring-card"><Ring pct={s.published + s.drafts ? Math.round((s.published / (s.published + s.drafts)) * 100) : 0} color="#1f9d55" />
             <div><small className="ring-k g">ARTICLES</small><b>Live</b><small>{s.published} live · {s.drafts} {s.drafts === 1 ? "draft" : "drafts"}</small></div></div>
-          <div className="card ring-card"><Ring pct={health ? (health.canConnect === true ? 50 : 0) + (health.sessionSecretSet ? 50 : 0) : 0} color="#f26f2c" />
-            <div><small className="ring-k o">SYSTEM</small><b>Health</b><small>{health?.canConnect === true ? "Database OK" : "Checking…"}</small></div></div>
+          <div className="card ring-card"><Ring pct={health ? (health.ok !== undefined ? (health.ok ? 100 : 0) : (health.canConnect === true ? 50 : 0) + (health.sessionSecretSet ? 50 : 0)) : 0} color="#f26f2c" />
+            <div><small className="ring-k o">SYSTEM</small><b>Health</b><small>{!health ? "Checking…" : (health.ok ?? health.canConnect === true) ? "Database OK" : "Database problem"}</small></div></div>
         </div>
         <div className="card site-card"><div className="card-h"><h2>Your website</h2>{live && (linked ? <span className="badge PUBLISHED">{viaGit ? "Connected · GitHub" : "Connected"}</span> : <span className="badge IN_REVIEW">{viaGit ? "Publishing failed" : "Not connected yet"}</span>)}</div>
           <p className="mut" style={{ margin: "0 0 12px", fontSize: 13.5 }}>{live ? live.replace(/^https?:\/\//, "").replace(/\/$/, "") : "No website address set yet."}</p>

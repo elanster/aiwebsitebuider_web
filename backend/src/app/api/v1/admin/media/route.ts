@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { accessibleWebsiteIds, canEdit, websiteRole } from "@/lib/auth";
 import { admin, fail, json } from "@/lib/http";
 import { sniffImage } from "@/lib/netguard";
+import { shrinkImage } from "@/lib/shrinkimage";
 
 const OK = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]; // no SVG: it can carry scripts
 const MAX = 3_500_000;                                                            // Vercel allows ~4.5 MB per request
@@ -31,7 +32,8 @@ export const POST = admin(async (req, _c, user) => {
   const data = Buffer.from(await file.arrayBuffer());
   const real = sniffImage(data);   // check the file's own bytes: a renamed file or a fake image type is refused
   if (!real || !OK.includes(real)) return fail("That file is not a real PNG, JPG, WebP, GIF or AVIF image", 400);
-  const [m] = await db.insert(schema.media).values({ websiteId, filename: "db", originalName: file.name.replace(/[\u0000-\u001f<>"]/g, "").slice(0, 200), mimeType: real,
-    size: file.size, altText: String(form.get("alt") || ""), data }).returning(cols);
+  const small = await shrinkImage(data, real);   // saved smaller: the database holds the file
+  const [m] = await db.insert(schema.media).values({ websiteId, filename: "db", originalName: file.name.replace(/[\u0000-\u001f<>"]/g, "").slice(0, 200), mimeType: small.type,
+    size: small.data.length, width: small.width, height: small.height, altText: String(form.get("alt") || ""), data: small.data }).returning(cols);
   return json({ ...m, url: `${new URL(req.url).origin}/api/v1/media/${m.id}` }, 201);
 });

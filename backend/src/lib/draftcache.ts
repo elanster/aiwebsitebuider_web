@@ -11,8 +11,11 @@ import { hydrateFiles } from "@/lib/drafthistory";
 type Row = typeof schema.siteDrafts.$inferSelect;
 const D = schema.siteDrafts;
 const MAX = 12;
-const cache = new Map<string, { key: string; row: Row }>();
-const inflight = new Map<string, Promise<Row | undefined>>();
+// On globalThis: every route of this server shares one cache (a route may load its own copy of this module), and it survives a
+// code reload in development. Pictures themselves are also kept on disk (lib/drafthistory.ts, lib/blobdisk.ts).
+const g = globalThis as unknown as { draftRowCache?: { cache: Map<string, { key: string; row: Row }>; inflight: Map<string, Promise<Row | undefined>> } };
+const shared = (g.draftRowCache ??= { cache: new Map(), inflight: new Map() });
+const cache = shared.cache, inflight = shared.inflight;
 
 /** The draft (not deleted), from the cache when it has not changed since it was last read. */
 export async function loadDraft(id: string): Promise<Row | undefined> {

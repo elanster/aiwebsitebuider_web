@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-/** Safe self-check: says how the database address is set and which host it points to. Never shows the password. */
+/** Self-check: anyone gets ok / not ok; a signed-in Super Admin also gets how the database address is set and which host it
+    points to. Never shows the password. */
 export async function GET() {
   const raw = process.env.DATABASE_URL ?? "";
   const pg = { PGHOST: !!process.env.PGHOST, PGPORT: !!process.env.PGPORT, PGUSER: !!process.env.PGUSER, PGDATABASE: !!process.env.PGDATABASE, PGPASSWORD: !!process.env.PGPASSWORD };
@@ -26,7 +27,11 @@ export async function GET() {
       if (missingTables.length && !problem) problem = "Database update not applied. Run backend/SUPABASE-UPDATE.sql in Supabase (or npm run db:update).";
     } catch { /* ignore */ }
   }
-  // 503 when the database cannot be reached, so uptime monitors notice; the body explains the problem.
-  return NextResponse.json({ mode, host, port, sessionSecretSet: !!process.env.SESSION_SECRET, canConnect, missingTables, problem: problem || null },
-    { status: canConnect === true ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  // 503 when the database cannot be reached, so uptime monitors notice. The details (database host, port, missing tables, the error)
+  // are shown only to a signed-in Super Admin: to anyone else they would be a map of the setup.
+  const status = canConnect === true ? 200 : 503, headers = { "Cache-Control": "no-store" };
+  const { getUser } = await import("@/lib/auth");
+  const me = canConnect === true ? await getUser().catch(() => null) : null;
+  if (me?.role !== "SUPER_ADMIN") return NextResponse.json({ ok: status === 200 && !problem }, { status, headers });
+  return NextResponse.json({ mode, host, port, sessionSecretSet: !!process.env.SESSION_SECRET, canConnect, missingTables, problem: problem || null }, { status, headers });
 }

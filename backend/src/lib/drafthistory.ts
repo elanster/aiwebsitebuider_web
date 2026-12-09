@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema } from "@/db";
+import { diskGet, diskPut } from "@/lib/blobdisk";
 import type { DraftFile, VersionFile } from "@/db/schema";
 
 /* Undo / redo / restore for a draft. Every change to a draft's files goes through commitDraft(), which saves the NEW state as a
@@ -23,17 +24,23 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex").slice(0,
 const V = schema.siteDraftVersions, B = schema.siteDraftBlobs, D = schema.siteDrafts;
 
 /* Pictures known to be in the blobs table, with their content. A blob never changes once stored (its key is a hash of the content),
-   so after the first read they come from memory. Bounded by size; the oldest go first. */
-const BLOB_CACHE_BYTES = 96 * 1024 * 1024;
-const blobCache = new Map<string, string>();
-let blobBytes = 0;
+   so after the first read it is kept, and the database is not asked for it again. Every picture read from the database counts
+   against the database's monthly data-out (egress) allowance, and reading each draft's pictures again after every restart used it up:
+   - In memory, shared by every route of this server (on globalThis: each route may load its own copy of this module). Bounded by
+     size; the oldest go first.
+   - On disk (lib/blobdisk.ts), so a restart, a code change in development or another route bundle finds them without the database. */
+const BLOB_CACHE_BYTES = 192 * 1024 * 1024;
+const shared = globalThis as unknown as { draftBlobCache?: { map: Map<string, string>; bytes: number } };
+const mem = (shared.draftBlobCache ??= { map: new Map<string, string>(), bytes: 0 });
+const blobCache = mem.map;
 const bkey = (draftId: string, hash: string) => `${draftId}|${hash}`;
-function remember(draftId: string, hash: string, content: string) {
+function remember(draftId: string, hash: string, content: string, toDisk = true) {
   const k = bkey(draftId, hash); if (blobCache.has(k)) return;
-  blobCache.set(k, content); blobBytes += content.length;
-  while (blobBytes > BLOB_CACHE_BYTES && blobCache.size > 1) { const [old, c] = blobCache.entries().next().value as [string, string]; blobCache.delete(old); blobBytes -= c.length; }
+  blobCache.set(k, content); mem.bytes += content.length;
+  while (mem.bytes > BLOB_CACHE_BYTES && blobCache.size > 1) { const [old, c] = blobCache.entries().next().value as [string, string]; blobCache.delete(old); mem.bytes -= c.length; }
+  if (toDisk) diskPut(hash, content);
 }
-function forgetBlob(draftId: string, hash: string) { const k = bkey(draftId, hash), c = blobCache.get(k); if (c !== undefined) { blobCache.delete(k); blobBytes -= c.length; } }
+function forgetBlob(draftId: string, hash: string) { const k = bkey(draftId, hash), c = blobCache.get(k); if (c !== undefined) { blobCache.delete(k); mem.bytes -= c.length; } }
 
 /** Pictures and fonts (base64) become {hash} references; their content goes to the blobs table once. */
 async function toStored(db: Db, draftId: string, files: DraftFile[]): Promise<VersionFile[]> {
@@ -55,6 +62,10 @@ async function fromStored(db: Db, draftId: string, files: VersionFile[], lenient
   const need = [...new Set(files.filter((f) => f.hash).map((f) => f.hash!))];
   const blobs = new Map<string, string>();
   for (const h of need) { const c = blobCache.get(bkey(draftId, h)); if (c !== undefined) blobs.set(h, c); }
+  for (const h of need) {   // then the disk copy; checked against its hash, so a damaged file is simply read from the database again
+    if (blobs.has(h)) continue;
+    const c = await diskGet(h); if (c !== null && sha(c) === h) { blobs.set(h, c); remember(draftId, h, c, false); }
+  }
   const missing = need.filter((h) => !blobs.has(h));
   if (missing.length) for (const r of await db.select({ h: B.hash, c: B.content }).from(B).where(and(eq(B.draftId, draftId), inArray(B.hash, missing)))) { blobs.set(r.h, r.c); remember(draftId, r.h, r.c); }
   return files.map((f) => {
@@ -85,9 +96,10 @@ const cursorOf = async (db: Db, cur: DraftRow) => cur.historySeq ?? (await lates
 
 /** Blobs no remaining version uses any more. */
 async function dropOrphanBlobs(db: Db, draftId: string) {
-  const used = new Set<string>();
-  for (const r of await db.select({ f: V.files }).from(V).where(eq(V.draftId, draftId))) for (const f of r.f) if (f.hash) used.add(f.hash);
-  for (const r of await db.select({ f: D.files }).from(D).where(eq(D.id, draftId))) for (const f of r.f as VersionFile[]) if (f.hash) used.add(f.hash);   // the draft row too
+  // Only the hashes come back (the database picks them out), not every version's pages: that was ~100 MB of data-out in 5 days.
+  const r = await db.execute(sql`SELECT DISTINCT f->>'hash' AS h FROM site_draft_versions v, jsonb_array_elements(v.files) f WHERE v.draft_id = ${draftId} AND f ? 'hash'
+    UNION SELECT DISTINCT f->>'hash' FROM site_drafts d, jsonb_array_elements(d.files) f WHERE d.id = ${draftId} AND f ? 'hash'`);   // the draft row too
+  const used = new Set((r as unknown as { rows: { h: string | null }[] }).rows.map((x) => x.h).filter((h): h is string => !!h));
   const all = (await db.select({ h: B.hash }).from(B).where(eq(B.draftId, draftId))).map((r) => r.h);
   const gone = all.filter((h) => !used.has(h));
   if (gone.length) { await db.delete(B).where(and(eq(B.draftId, draftId), inArray(B.hash, gone))); for (const h of gone) forgetBlob(draftId, h); }
