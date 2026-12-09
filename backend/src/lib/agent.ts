@@ -70,6 +70,36 @@ function dropOldImagesAnthropic(messages: Json[]) {
     for (const b of blocks) if (b.type === "tool_result" && Array.isArray(b.content)) b.content = (b.content as Json[]).map((c) => (c.type === "image" ? { type: "text", text: "(an earlier picture was removed)" } : c));
   }
 }
+/* KEEPING THE HISTORY SHORT. Every step sends the whole conversation again, and a build's history is mostly page HTML the agent already
+   saved to files (each write_file call keeps the whole page in the history) and long tool reports it has acted on. A 4-page build re-sent
+   ~40k tokens of that on every one of 50+ steps. Once the history passes AGENT_COMPACT_CHARS (default 100,000 characters, about 25k tokens),
+   everything before the newest step is shortened ONCE: saved file contents become a one-line note (read_file gives the file back) and long
+   tool reports keep their first lines. Then nothing changes until the history grows past the limit again, so the prompt cache stays valid
+   between these moments (shortening on every step would rewrite the cache every step). The task message and the newest step are never touched;
+   the newest assistant message keeps its thinking blocks unchanged, as the API requires. */
+const textSize = (messages: Json[]) => {
+  let n = 0;
+  const walk = (v: unknown): void => { if (typeof v === "string") n += v.length; else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (k !== "data" && k !== "signature") walk(x); };
+  walk(messages); return n;
+};
+export function compactHistory(messages: Json[], limit = Number(process.env.AGENT_COMPACT_CHARS) || 100_000): boolean {
+  if (messages.length < 4 || textSize(messages.slice(1)) < limit) return false;   // the task message is never shortened, so it does not count
+  let changed = false;
+  for (let i = 1; i < messages.length - 2; i++) {
+    const m = messages[i]; if (!Array.isArray(m.content)) continue;
+    for (const b of m.content as Json[]) {
+      if (b.type === "tool_use" && b.input && typeof b.input === "object") {
+        const input = b.input as Json;
+        for (const [k, v] of Object.entries(input)) if (typeof v === "string" && v.length > 600) { input[k] = `(${v.length} characters, saved; use read_file to see the file as it is now)`; changed = true; }
+      }
+      if (b.type === "tool_result" && Array.isArray(b.content)) for (const c of b.content as Json[]) {
+        if (c.type === "text" && typeof c.text === "string" && c.text.length > 1500) { c.text = `${c.text.slice(0, 1000)}\n…(an older result, shortened; run the tool again for all of it)`; changed = true; }
+      }
+    }
+  }
+  return changed;
+}
+
 function dropOldImagesGemini(contents: Json[]) {
   let seenLatest = false;
   for (let i = contents.length - 1; i >= 0; i--) {
@@ -191,7 +221,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
         const r = await run(u.name, u.input);
         results.push({ type: "tool_result", tool_use_id: u.id, content: [{ type: "text", text: r.text || "(done)" }, ...(r.images ?? []).map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.b64 } }))] });
       }
-      messages.push({ role: "user", content: results }); dropOldImagesAnthropic(messages);
+      messages.push({ role: "user", content: results }); dropOldImagesAnthropic(messages); compactHistory(messages);
     }
     return stop("steps", "", maxSteps);
   }

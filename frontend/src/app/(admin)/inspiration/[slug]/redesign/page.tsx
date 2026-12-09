@@ -406,19 +406,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
         {last && <p className="card" style={{ margin: "18px 0 0", padding: 14, fontSize: 14, boxShadow: "none" }}>
           <b>The AI builds your website in this design.</b> It studies the design you picked page by page, writes every page with your words, photos, colours and logo, then checks its own work and fixes it. About 20 to 40 minutes; you can leave this page while it works.</p>}
         {/* No kit picker: every build follows all design kits, always (backend/src/lib/designkits.ts defaultKitIds). */}
-        {last && how === "claude" && <details className="more-box"><summary>For experts: extra design skills and the AI prompt</summary><div className="more-in">
-          <p className="mut" style={{ fontSize: 13, margin: "8px 0" }}>Good web-design skills are already applied to every website, so the client never has to ask for them. Add more here only if you want them: links to a GitHub repository, a skill folder or a SKILL.md, one per line. Your own links get their own review of the finished site, which is then fixed.</p>
-          <label htmlFor="r-sk" className="sr-only">Extra design skills from GitHub</label>
-          <textarea id="r-sk" rows={2} value={f.skills} onChange={(e) => set("skills", e.target.value)} placeholder="https://github.com/your-name/your-skills/tree/main/skills/web-design" spellCheck={false} />
-        <div className="field" style={{ marginTop: 14 }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><button type="button" className="btn sm" disabled={!ok || promptBusy || busy} onClick={showPrompt}>{promptBusy ? <><Loader2 size={13} className="spin" /> Writing the prompt…</> : promptText ? "Make the prompt again from the form" : "See the prompt"}</button>
-            <small className="mut">Free: no AI is used to write it. Read it and change anything before you build.</small></div>
-          {promptText && <><label htmlFor="r-prompt" style={{ display: "block", marginTop: 10 }}>The prompt the AI will work from</label>
-            <textarea id="r-prompt" rows={16} value={promptText} onChange={(e) => setPromptText(e.target.value)} style={{ fontFamily: "ui-monospace, monospace", fontSize: 12.5 }} />
-            <small className="mut">When the build starts, the measured facts and screenshots of the reference are added below this.{researchAtBuild ? " There is no researched index yet, so the build first researches your field and adds what it finds (topics and wording, never facts) and the facts still missing." : ""}</small>
-            {estimate && <p role="status" style={{ margin: "6px 0 0", fontSize: 13 }}><b>Estimate for this build:</b> about {estimate.minutes.low} to {estimate.minutes.high} minutes{estimate.cost.known ? `, roughly $${estimate.cost.low.toFixed(2)} to $${estimate.cost.high.toFixed(2)} of AI use` : ""}. <span className="mut">{estimate.basis}</span></p>}
-            {promptStale && <p role="status" style={{ margin: "6px 0 0", fontSize: 13, color: "var(--warn, #b54708)" }}>Your answers changed after this prompt was made. {promptEdited ? "You edited it, so your edited prompt is used as it is (your own words are put back on top if missing). Make it again to include the new answers." : "It will be made again from your current answers when you build."} <button type="button" className="btn sm" onClick={showPrompt} disabled={promptBusy}>Make it again now</button></p>}</>}
-        </div></div></details>}
+        {/* No skills box and no prompt box: the build always uses the good design skills and writes its own prompt (backend claudeprompt.ts, defaultskills.ts). Owners only answer about their business. */}
         {busy && (stepText || progress) && <div style={{ margin: "12px 0 0" }}><BuildProgress progress={progress} startedAt={startedAt} step={stepText} /></div>}
         {err && <p className="err-text" role="alert">{err}</p>}
         {resumeDraft && !busy && <p style={{ margin: "8px 0 0", display: "flex", gap: 8, flexWrap: "wrap" }}>
