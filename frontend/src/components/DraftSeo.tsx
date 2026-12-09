@@ -4,6 +4,7 @@ import { CheckCircle2, AlertTriangle, RefreshCw, Save, Trash2 } from "lucide-rea
 import { api } from "@/components/ui";
 import type { DFile } from "@/components/DraftPreview";
 import type { DraftFields } from "@/components/DraftTextEditor";
+import { ask } from "@/components/Confirm";
 
 /* The editor's SEO panel: everything search engines and AI assistants read, set without code.
    Site address, Google/Bing verification, analytics, extra <head> code, business details (JSON-LD),
@@ -140,7 +141,7 @@ export function DraftSeo({ draftId, onApplied }: { draftId: string; onApplied: (
           <div className="seo-row">
             <button type="button" className="btn sm" disabled={!!busy} onClick={() => void send({ op: "generate", path, blockAi }, "Making…", `${path} made from your pages.`)}><RefreshCw size={13} /> {files[path] === null ? "Make it" : "Make it again"}</button>
             {files[path] !== null && <button type="button" className="btn sm" onClick={() => { setText(files[path] ?? ""); setOpen(path); }}>Edit by hand</button>}
-            {files[path] !== null && <button type="button" className="btn sm" aria-label={`Remove ${path}`} disabled={!!busy} onClick={() => { if (confirm(`Remove ${path}? You can bring it back from History.`)) void send({ op: "remove", path }, "Removing…", `${path} removed.`); }}><Trash2 size={13} /></button>}
+            {files[path] !== null && <button type="button" className="btn sm" aria-label={`Remove ${path}`} disabled={!!busy} onClick={async () => { if ((await ask(`Remove ${path}? You can bring it back from History.`))) void send({ op: "remove", path }, "Removing…", `${path} removed.`); }}><Trash2 size={13} /></button>}
           </div></>}
       </div>)}
       <p className="mut" style={{ fontSize: 12, margin: "6px 0 0" }}>The files and settings go live with the next Publish or Republish. Page titles, descriptions and share pictures are set per page in Pages → Details.</p></details>

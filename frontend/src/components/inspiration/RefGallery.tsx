@@ -64,6 +64,8 @@ export function RefGallery({ q }: { q: string }) {
   }, [res, cat]);
   const top = (k: string) => { setCat(k); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const tname = types.find((t) => t.key === type)?.label;
+  // the build form starts with this business type filled in (every "Use as Design Reference" button, the full-screen view and "Pick one for me")
+  useEffect(() => { try { if (tname) sessionStorage.setItem("cms.kind", tname); else if (!type) sessionStorage.removeItem("cms.kind"); } catch { /* storage off: the form just starts empty */ } }, [tname, type]);
   const [bizQ, setBizQ] = useState(""); const [subs, setSubs] = useState<NonNullable<Res["subs"]>>([]);
   const sname = subs.find((x) => x.key === sub)?.label;
   const subHits = !bizQ.trim() ? [] : types.filter((t) => t.count).flatMap((t) => (t.subs ?? []).filter((x) => x.label.toLowerCase().includes(bizQ.trim().toLowerCase()) && !t.label.toLowerCase().includes(bizQ.trim().toLowerCase())).map((x) => ({ t, x }))).slice(0, 12);

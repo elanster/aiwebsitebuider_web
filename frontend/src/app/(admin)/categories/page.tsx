@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Plus, Tags, Trash2 } from "lucide-react";
 import { api, useToast } from "@/components/ui";
 import { useSite } from "@/components/site";
+import { ask } from "@/components/Confirm";
 
 type C = { id: string; name: string; slug: string; color: string };
 type W = { id: string; name: string };
@@ -20,7 +21,7 @@ export default function Categories() {
   useEffect(() => { setRows(null); load(); }, [site]); // eslint-disable-line
   const add = async (e: React.FormEvent) => { e.preventDefault(); if (!name.trim()) { toast("Write a name for the new category first", true); return; } try { await api("/api/v1/admin/categories", { method: "POST", body: { websiteId: site, name } }); setName(""); toast("Category added"); load(); } catch (x) { toast((x as Error).message, true); } };
   const patch = async (c: C, body: Partial<C>) => { try { await api(`/api/v1/admin/categories/${c.id}`, { method: "PATCH", body }); toast("Saved"); load(); } catch (x) { toast((x as Error).message, true); } };
-  const del = async (c: C) => { if (!confirm(`Delete "${c.name}"? Articles in it will have no category.`)) return; try { await api(`/api/v1/admin/categories/${c.id}`, { method: "DELETE" }); toast("Deleted"); load(); } catch (x) { toast((x as Error).message, true); } };
+  const del = async (c: C) => { if (!(await ask(`Delete "${c.name}"? Articles in it will have no category.`))) return; try { await api(`/api/v1/admin/categories/${c.id}`, { method: "DELETE" }); toast("Deleted"); load(); } catch (x) { toast((x as Error).message, true); } };
   const siteName = sites.find((s) => s.id === site)?.name ?? "";
   return (<div className="page-center wide">
     <div className="head cc-head"><div><h1>Categories</h1><p>Group your blog articles. The colour is used for the category label on the website.</p></div>

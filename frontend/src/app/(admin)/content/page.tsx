@@ -6,6 +6,7 @@ import { announcePublish } from "@/components/PublishProgress";
 import { api, fmt, useToast } from "@/components/ui";
 import { useSite } from "@/components/site";
 import { BlogEditor } from "@/components/BlogEditor";
+import { ask } from "@/components/Confirm";
 
 type Kind = "pages" | "blogs";
 type Row = { id: string; title: string; slug: string; status: string; website: string; websiteId: string; category: string; author: string; updatedAt: string; edited: boolean; note: string; img?: string; changes?: boolean; review?: string; kind?: string };
@@ -93,8 +94,8 @@ function ContentScreen() {
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const bulk = async (action: "publish" | "unpublish" | "delete") => {
     const ids = [...sel]; if (!ids.length) return;
-    if (action === "delete" && !confirm(`Delete ${ids.length} article${ids.length > 1 ? "s" : ""}? This cannot be undone.`)) return;
-    if (action === "unpublish" && !confirm(`Take ${ids.length} item${ids.length > 1 ? "s" : ""} off the website?`)) return;
+    if (action === "delete" && !(await ask(`Delete ${ids.length} article${ids.length > 1 ? "s" : ""}? This cannot be undone.`))) return;
+    if (action === "unpublish" && !(await ask(`Take ${ids.length} item${ids.length > 1 ? "s" : ""} off the website?`))) return;
     setBusy(true);
     const res = await Promise.allSettled(ids.map((id) => action === "delete" ? api(`/api/v1/admin/blogs/${id}`, { method: "DELETE" })
       : api(`/api/v1/admin/${kind}/${id}/publish`, { method: "POST", body: { action } })));
@@ -103,7 +104,7 @@ function ContentScreen() {
   };
   const openRow = (r: Row) => kind === "pages" ? router.push(`/pages/${r.id}`) : setOpen({ kind, id: r.id, title: r.title });
   const quick = async (r: Row, action: "publish" | "unpublish") => {
-    if (action === "unpublish" && !confirm(`Take “${r.title}” off the website?`)) return;
+    if (action === "unpublish" && !(await ask(`Take “${r.title}” off the website?`))) return;
     try { await api(`/api/v1/admin/${kind}/${r.id}/publish`, { method: "POST", body: { action } }); if (action === "publish" || action === "unpublish") announcePublish({ websiteId: r.websiteId, ...(kind === "blogs" ? { article: action === "publish" ? r.slug : undefined } : { path: undefined }), what: `${kind === "blogs" ? "Article" : "Page"}: ${r.title}` }); toast(action === "publish" ? `“${r.title}” is live` : `“${r.title}” taken off the website`); loadRef.current(); }
     catch (e) { toast((e as Error).message, true); }
   };

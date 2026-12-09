@@ -3,6 +3,7 @@ import { copyText } from "@/lib/clipboard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, useToast } from "@/components/ui";
 import { uploadImage, type MediaItem } from "@/components/MediaPicker";
+import { ask } from "@/components/Confirm";
 
 export default function Media() {
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]); const [site, setSite] = useState("");
@@ -17,7 +18,7 @@ export default function Media() {
   };
   const alt = async (m: MediaItem) => { const a = prompt("Describe this image (alt text, helps Google and screen readers)", m.altText); if (a === null) return;
     try { await api(`/api/v1/admin/media/${m.id}`, { method: "PUT", body: { altText: a } }); load(); } catch (e) { toast((e as Error).message, true); } };
-  const del = async (m: MediaItem) => { if (!confirm("Delete this image? Pages using it will show a broken image.")) return;
+  const del = async (m: MediaItem) => { if (!(await ask("Delete this image? Pages using it will show a broken image."))) return;
     try { await api(`/api/v1/admin/media/${m.id}`, { method: "DELETE" }); load(); } catch (e) { toast((e as Error).message, true); } };
   return (<>
     <div className="head"><div><h1>Media Library</h1><p>Images you upload here can be used on pages and in blog articles.</p></div>

@@ -6,6 +6,7 @@ import { CaughtUpArt, QuietArt, PromoArt, WriteArt, PagesArt, LiveArt } from "@/
 import { api, fmt, Status, useToast } from "@/components/ui";
 import { DesignHome } from "@/components/DesignHome";
 import { useSite } from "@/components/site";
+import { ask } from "@/components/Confirm";
 
 type Level = "super" | "admin" | "editor";
 /** An article or page in the dashboard lists (the stats route tags each with kind and href). */
@@ -115,7 +116,7 @@ const [back, setBack] = useState<{ id: string; title: string; by?: string } | nu
     catch (e) { toast((e as Error).message, true); } finally { setSending(false); }
   };
   const act = async (id: string, action: "publish" | "unpublish") => {
-    if (action === "unpublish" && !confirm("Take this article off the website? It goes back to draft.")) return;
+    if (action === "unpublish" && !(await ask("Take this article off the website? It goes back to draft."))) return;
     try { await api(`/api/v1/admin/blogs/${id}/publish`, { method: "POST", body: { action } }); toast(action === "publish" ? "Published" : "Sent back to draft"); load(); } catch (e) { toast((e as Error).message, true); }
   };
   const list = (rows: Item[], empty: string, date: "updatedAt" | "publishedAt", extra?: (b: Item) => React.ReactNode) => rows.length ? rows.map((b) => (

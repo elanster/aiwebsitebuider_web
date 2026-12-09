@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Link2, Plus, Unplug } from "lucide-react";
 import { api } from "@/components/ui";
+import { ask } from "@/components/Confirm";
 
 /* Connections: the accounts a website's live feeds read from, and every live feed on its pages.
    YouTube needs no connection (a channel or playlist address is enough). Instagram needs a Business or Creator account
@@ -34,7 +35,7 @@ export function DraftConnections({ draftId, onAddFeed }: { draftId: string; onAd
           <li>Last read: {when(ig.lastOkAt)}</li>
           <li>{ig.daysLeft !== null && ig.daysLeft <= 7 ? <b style={{ color: "#b45309" }}>Access runs out in {ig.daysLeft} day(s): it renews by itself while the site gets visits, or connect again.</b> : <>Access renews by itself (next due in about {ig.daysLeft} days)</>}</li>
           {ig.lastError && <li className="err-text">{ig.lastError}</li>}</ul>
-        <button type="button" className="btn sm" disabled={busy} onClick={() => { if (confirm("Disconnect Instagram? Instagram feeds on the site keep their last posts but stop updating.")) void send({ op: "disconnect" }, "Instagram disconnected."); }}><Unplug size={13} /> Disconnect</button></>
+        <button type="button" className="btn sm" disabled={busy} onClick={async () => { if ((await ask("Disconnect Instagram? Instagram feeds on the site keep their last posts but stop updating."))) void send({ op: "disconnect" }, "Instagram disconnected."); }}><Unplug size={13} /> Disconnect</button></>
       : <form onSubmit={(e) => { e.preventDefault(); void send({ op: "instagram", token }, "Instagram connected. Add a Live feed and choose Instagram."); }}>
         <p className="mut" style={{ margin: "0 0 6px", fontSize: 13 }}>For the latest posts and Reels to appear by themselves. The account must be a <b>Business or Creator</b> account (personal accounts cannot be read by any website since Instagram closed that door in December 2024).</p>
         <ol className="mut" style={{ margin: "0 0 8px 18px", fontSize: 12.5 }}>

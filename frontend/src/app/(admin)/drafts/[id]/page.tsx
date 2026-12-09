@@ -23,6 +23,7 @@ import { DraftConnections } from "@/components/DraftConnections";
 import { AnimationPanel } from "@/components/AnimationPanel";
 import { BuildReport } from "@/components/BuildReport";
 import { BlankPicturesBanner, DraftCheck, RepairBanner } from "@/components/DraftCheck";
+import { ask } from "@/components/Confirm";
 
 /** One click: the AI audits the page against the anti-AI-look rules (labels over headings, icon-circle grids, stat strips, invented logos, filler words, brackets) and fixes them. */
 const LESS_AI = "Review the whole website as a strict human editor and remove everything that makes it look or read as AI-made: labels or pills above headings, identical icon-in-circle feature grids, strips of big numbers or words over small labels, invented logos, emoji or typed glyphs used as icons, gradient text, nested cards, fade-in on every section, filler words (welcome to, journey, elevate, seamless, vibrant, passionate), invented facts, quotes or statistics, square brackets or placeholder text, and links to #. Keep the real content and the layout; vary the rhythm between sections; make every heading name a real thing and every button a verb plus what the visitor gets.";
@@ -58,7 +59,7 @@ export default function DraftPage() {
   const openAi = useCallback((text?: string) => { setAiPanel(true); setTimeout(() => { if (text) aiRef.current?.prefill(text); else aiRef.current?.focus(); }, 60); }, [setAiPanel]);
   // What the preview reports: a click selects (the right-hand panel then shows only what fits it), a double-click edit saves text, the + bar opens the add picker.
   type SecAct = "up" | "down" | "duplicate" | "hide" | "show" | "delete" | "copy" | "cut" | "paste";
-  const secAct = useCallback((index: number, action: SecAct) => {
+  const secAct = useCallback(async (index: number, action: SecAct) => {
     // Copy and cut keep the section's place (page, position and fingerprint) on a clipboard that survives switching pages; paste puts
     // it below the chosen section, on this page or another. The server refuses when the original changed since it was copied.
     if (action === "copy" || action === "cut") {
@@ -75,7 +76,7 @@ export default function DraftPage() {
         .catch((e) => toast((e as Error).message));
       return;
     }
-    if (action === "delete" && !confirm("Delete this section from the page? You can bring it back from History.")) return;
+    if (action === "delete" && !(await ask("Delete this section from the page? You can bring it back from History."))) return;
     const done: Record<string, string> = { up: "Moved up", down: "Moved down", duplicate: "Section duplicated", hide: "Section hidden", show: "Section shown", delete: "Section deleted" };
     api(`/api/v1/admin/drafts/${id}/element`, { method: "PUT", body: { op: "section", page, index, action } })
       .then((r) => { onClickSaved(r.files, r.textFields); setSel(null); toast(done[action] ?? "Saved"); })
@@ -199,7 +200,7 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
           {tab === "pages" && <PagesPanel files={d.files} page={page} onOpen={(p) => goPage(p)} onClose={closeTab}
             manage={<DraftPages draftId={id} page={page} files={d.files} published={!!d.websiteId} onApplied={(f, t) => { onApplied(f, t); clearSel(); }} onOpen={(p) => { goPage(p); }} onRenamed={(from, to) => { if (page === from) goPage(to); }} />} />}
           {tab === "page" && <FlyPanel title="Design" onClose={closeTab} footer={<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><a className="btn sm" href={`/api/v1/admin/drafts/${id}/export`} download title="All the website's files: pages, styles, scripts, pictures, fonts"><Download size={14} /> Download ZIP</a>
-            <button className="btn danger sm" onClick={async () => { if (!confirm(`Delete the draft “${d.name}”?`)) return; try { await api(`/api/v1/admin/drafts/${id}`, { method: "DELETE" }); router.push("/drafts"); } catch (e) { setErr((e as Error).message); } }}><Trash2 size={14} /> Delete draft</button></div>}>
+            <button className="btn danger sm" onClick={async () => { if (!(await ask(`Delete the draft “${d.name}”?`))) return; try { await api(`/api/v1/admin/drafts/${id}`, { method: "DELETE" }); router.push("/drafts"); } catch (e) { setErr((e as Error).message); } }}><Trash2 size={14} /> Delete draft</button></div>}>
             <DraftCheck draftId={id} files={d.files} canRebuild={!d.source.clone} onApplied={(f, t) => { onApplied(f, t); clearSel(); }} onPolishPrompt={() => openAi(FULL_POLISH)} />
             <DraftStyles draftId={id} files={d.files} page={page} secs={secs} onApplied={onClickSaved} />
             <DraftBrandStyles draftId={id} files={d.files} onApplied={onClickSaved} />
@@ -226,7 +227,7 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
           <button className="btn dark" disabled={!!busy}>Connect GitHub and publish</button>
           {pubProblems.length > 0 && <div className="err-text" role="alert" style={{ marginTop: 10, fontSize: 13 }}><b>Not ready to publish yet:</b>
             <ul style={{ margin: "4px 0 8px 18px" }}>{pubProblems.slice(0, 15).map((p) => <li key={p.id + (p.page ?? "") + p.message}>{p.page ? `${p.page}: ` : ""}{p.message}</li>)}</ul>
-            <button type="button" className="btn sm" disabled={!!busy} onClick={() => { if (confirm(`Publish anyway, with ${pubProblems.length} problem(s) still open? Visitors will see them.`)) void publish(true); }}>Publish anyway</button></div>}</form>}
+            <button type="button" className="btn sm" disabled={!!busy} onClick={async () => { if ((await ask(`Publish anyway, with ${pubProblems.length} problem(s) still open? Visitors will see them.`))) void publish(true); }}>Publish anyway</button></div>}</form>}
         {err && !pubProblems.length && <p className="err-text" role="alert">{err}</p>}
       </div>}
     </div>{click.ui}
@@ -241,7 +242,7 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
         <button className="btn dark" disabled={!!busy}>{busy === "Publishing…" ? "Publishing…" : "Connect GitHub and publish"}</button>
         {pubProblems.length > 0 && <div className="err-text" role="alert" style={{ marginTop: 10, fontSize: 13 }}><b>Not ready to publish yet:</b>
           <ul style={{ margin: "4px 0 8px 18px" }}>{pubProblems.slice(0, 15).map((p) => <li key={p.id + (p.page ?? "") + p.message}>{p.page ? `${p.page}: ` : ""}{p.message}</li>)}</ul>
-          <button type="button" className="btn sm" disabled={!!busy} onClick={() => { if (confirm(`Publish anyway, with ${pubProblems.length} problem(s) still open? Visitors will see them.`)) void publish(true); }}>Publish anyway</button></div>}
+          <button type="button" className="btn sm" disabled={!!busy} onClick={async () => { if ((await ask(`Publish anyway, with ${pubProblems.length} problem(s) still open? Visitors will see them.`))) void publish(true); }}>Publish anyway</button></div>}
         {err && !pubProblems.length && <p className="err-text" role="alert">{err}</p>}
       </form></div>}{el}</>);
 }

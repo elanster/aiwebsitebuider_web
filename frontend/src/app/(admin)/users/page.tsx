@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Trash2, X } from "lucide-react";
 import { api, fmt, useToast } from "@/components/ui";
+import { ask } from "@/components/Confirm";
 
 type P = { id: string; name: string; email: string; role: string; active: boolean; createdAt: string; sites: { websiteId: string; role: string }[] };
 type W = { id: string; name: string };
@@ -14,7 +15,7 @@ export default function Users() {
   const load = () => Promise.all([api<P[]>("/api/v1/admin/people"), api<W[]>("/api/v1/admin/websites")]).then(([p, w]) => { setRows(p); setSites(w); }).catch((e) => { toast((e as Error).message, true); if (/Forbidden/.test((e as Error).message)) router.replace("/"); });
   useEffect(() => { load(); }, []); // eslint-disable-line
   const save = async (id: string, body: object, msg: string) => { try { await api(`/api/v1/admin/people/${id}`, { method: "PATCH", body }); toast(msg); setEdit(null); load(); } catch (e) { toast((e as Error).message, true); } };
-  const remove = async (p: P) => { if (!confirm(`Delete ${p.name}? They will no longer be able to sign in.`)) return; try { await api(`/api/v1/admin/people/${p.id}`, { method: "DELETE" }); toast("Deleted"); load(); } catch (e) { toast((e as Error).message, true); } };
+  const remove = async (p: P) => { if (!(await ask(`Delete ${p.name}? They will no longer be able to sign in.`))) return; try { await api(`/api/v1/admin/people/${p.id}`, { method: "DELETE" }); toast("Deleted"); load(); } catch (e) { toast((e as Error).message, true); } };
   const pending = rows?.filter((r) => !r.active && !r.sites.length && r.role === "EDITOR") ?? [];
   return (<>
     <div className="head"><div><h1>Users</h1><p>Approve new accounts and choose which websites each person can work on.</p></div></div>
@@ -36,7 +37,7 @@ function Manage({ p, sites, onClose, onSave }: { p: P; sites: W[]; onClose: () =
   const [meId, setMeId] = useState(""); useEffect(() => { api<{ user: { id: string } }>("/api/v1/auth/me").then((m) => setMeId(m.user.id)).catch(() => {}); }, []);
   const isMe = meId === p.id;
   const [temp, setTemp] = useState(""); const [err, setErr] = useState("");
-  const resetPw = async () => { if (!confirm(`Give ${p.name} a new temporary password? Their old password stops working.`)) return;
+  const resetPw = async () => { if (!(await ask(`Give ${p.name} a new temporary password? Their old password stops working.`))) return;
     try { setTemp((await api<{ password: string }>(`/api/v1/admin/people/${p.id}/reset-password`, { method: "POST" })).password); } catch (e) { setErr((e as Error).message); } };
   const noSite = role !== "SUPER_ADMIN" && active && Object.keys(sel).length === 0;
   return (<><div className="so-dim" onClick={onClose} /><aside className="slide" style={{ width: "min(480px,94vw)" }} role="dialog" aria-label={`Manage ${p.name}`}>

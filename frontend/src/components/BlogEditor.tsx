@@ -6,6 +6,7 @@ import { announcePublish, usePublishing } from "@/components/PublishProgress";
 import { api, fmt, Status, useToast } from "@/components/ui";
 import { RichEditor } from "@/components/RichEditor";
 import { ImageDrop } from "@/components/ImageDrop";
+import { ask } from "@/components/Confirm";
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
 const empty = { websiteId: "", title: "", slug: "", excerpt: "", content: "", categoryId: "", tags: [] as string[],
@@ -130,17 +131,17 @@ export function BlogEditor({ id, embedded, onCreated, onBack, onChanged }: { id:
         {suggest ? <>   {/* editor on a live article */}
           {pState === "WAITING" ? (sugMine && <button className="btn sm" disabled={busy} onClick={() => act("withdraw_changes", "Taken back. You can edit again.")}>Take back to edit</button>)
           : !locked && <>
-            {hasSug && <button className="btn sm" disabled={busy} onClick={() => confirm("Throw away your suggested changes?") && act("discard_changes", "Your changes were thrown away")}>Discard my changes</button>}
+            {hasSug && <button className="btn sm" disabled={busy} onClick={async () => (await ask("Throw away your suggested changes?")) && act("discard_changes", "Your changes were thrown away")}>Discard my changes</button>}
             <button className="btn sm" disabled={busy || !dirty} onClick={() => save()}>Save changes</button>
             <button className="btn orange" disabled={busy || (!dirty && !hasSug)} onClick={() => act("submit_changes", "Sent for review. An admin will publish your changes or send them back.")}><Send size={15} /> Send for review</button></>}
         </> : reviewing ? <>   {/* admin checking an editor's suggested changes */}
           <button className="btn sm" disabled={busy} onClick={() => { setBackNote(""); setBack("reject_changes"); }}>Send back</button>
-          <button className="btn sm" disabled={busy} onClick={() => confirm("Throw away these suggested changes? The live article stays as it is.") && act("discard_changes", "Suggested changes thrown away")}>Discard</button>
+          <button className="btn sm" disabled={busy} onClick={async () => (await ask("Throw away these suggested changes? The live article stays as it is.")) && act("discard_changes", "Suggested changes thrown away")}>Discard</button>
           <button className="btn orange" disabled={busy || publishing} onClick={() => act("approve_changes", "Approved. The live article is updated.")}><Check size={15} /> Approve &amp; publish changes</button>
         </> : <>
         {!locked && status !== "PUBLISHED" && <button className="btn sm" disabled={busy || (!dirty && !isNew)} onClick={() => save()}>Save draft</button>}
         {canPublish && status === "IN_REVIEW" && <button className="btn sm" disabled={busy} onClick={requestChanges} title="Send it back to the writer with a note">Send back</button>}
-        {canPublish && status === "PUBLISHED" && <button className="btn sm danger" disabled={busy} onClick={() => confirm("Take this article off the website?") && act("unpublish", "Unpublished")}>Unpublish</button>}
+        {canPublish && status === "PUBLISHED" && <button className="btn sm danger" disabled={busy} onClick={async () => (await ask("Take this article off the website?")) && act("unpublish", "Unpublished")}>Unpublish</button>}
         {!locked && <button className="btn orange" disabled={busy || publishing || (!canPublish && status === "IN_REVIEW") || (status === "PUBLISHED" && !dirty)} onClick={() => (status === "PUBLISHED" ? save() : primary())} title="Ctrl+Enter">
           {canPublish ? <Check size={15} /> : <Send size={15} />} {primaryLabel}</button>}</>}
       </div>

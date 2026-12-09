@@ -3,6 +3,7 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Download, Mail, MailOpen, MailWarning, Trash2 } from "lucide-react";
 import { api, fmt, useToast } from "@/components/ui";
+import { ask } from "@/components/Confirm";
 
 type Item = { id: string; page: string; fields: Record<string, string>; readAt: string | null; createdAt: string };
 type Inbox = { name: string; endpoint: string; unread: number; items: Item[]; published: boolean; notifyEmail: string; alertTo: string; emailReady: boolean; canManageSite: boolean; autoReply?: { on: boolean; text: string }; formThanks?: string; pages?: { path: string; title: string }[] };
@@ -26,7 +27,7 @@ export default function InboxPage({ params }: { params: Promise<{ id: string }> 
   useEffect(() => { load(); }, [load]);
   const mark = async (ids: string[], read: boolean) => { try { await api(`/api/v1/admin/drafts/${id}/inbox`, { method: "PATCH", body: { ids, read } }); load(); } catch (e) { toast((e as Error).message, true); } };
   const remove = async (ids: string[]) => {
-    if (!confirm(ids.length > 1 ? `Delete all ${ids.length} read messages? They cannot be brought back.` : "Delete this message? It cannot be brought back.")) return;
+    if (!(await ask(ids.length > 1 ? `Delete all ${ids.length} read messages? They cannot be brought back.` : "Delete this message? It cannot be brought back."))) return;
     setBusy(true);
     try { await api(`/api/v1/admin/drafts/${id}/inbox`, { method: "DELETE", body: { ids } }); toast(ids.length > 1 ? `${ids.length} messages deleted` : "Message deleted"); load(); }
     catch (e) { toast((e as Error).message, true); } finally { setBusy(false); }

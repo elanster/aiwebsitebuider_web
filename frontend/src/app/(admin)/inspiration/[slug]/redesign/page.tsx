@@ -23,6 +23,23 @@ function pagesFor(purpose: string): string[] {
   const soft = /saas|software|app|platform|startup|tool|ai|tech|it company|digital/.test(p);
   return PAGES.filter((x) => (x !== "Menu" || food) && (!/^(Features|Integrations|Security)$/.test(x) || soft) && (x !== "Services" || !soft) && (x !== "Events" || !soft));
 }
+/** Good starting choices for the kind of business, so most owners just press Build: a bakery gets a Menu and photos, a church its Events,
+    software its Features and Pricing. Used only while the owner has not changed these choices themselves. */
+function startFor(purpose: string): { pages: string[]; tone: string; features: string[] } {
+  const p = purpose.toLowerCase(); const local = ["Google Map link"];
+  if (/caf[eé]|coffee|bakery|bake|cake|restaurant|bistro|\bbar\b|pub|food|kitchen|pizza|grill|\btea\b/.test(p)) return { pages: ["Home", "About", "Menu", "Gallery", "Contact"], tone: "Friendly", features: [...local, "Testimonials"] };
+  if (/church|ministr|faith|temple|mosque/.test(p)) return { pages: ["Home", "About", "Events", "Contact"], tone: "Friendly", features: local };
+  if (/saas|software|\bapp\b|platform|startup|\bai\b|tech|it company|digital/.test(p)) return { pages: ["Home", "Features", "Pricing", "FAQ", "Contact"], tone: "Professional", features: ["Testimonials", "FAQ section"] };
+  if (/salon|beauty|spa\b|gym|fitness|yoga|clinic|dent|physio/.test(p)) return { pages: ["Home", "About", "Services", "Pricing", "Contact"], tone: "Friendly", features: [...local, "Testimonials"] };
+  if (/photo|art|design|studio|portfolio/.test(p)) return { pages: ["Home", "About", "Gallery", "Contact"], tone: "Elegant", features: [] };
+  return { pages: ["Home", "About", "Services", "Contact"], tone: "Professional", features: [] };
+}
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+/** A new business type also moves the pages, tone and features to its starting choices, unless the owner already changed them. */
+function withPurpose<T extends { purpose: string; pages: string[]; tone: string; features: string[] }>(x: T, purpose: string): T {
+  const was = startFor(x.purpose), now = startFor(purpose);
+  return { ...x, purpose, pages: same(x.pages, was.pages) ? now.pages : x.pages, tone: x.tone === was.tone ? now.tone : x.tone, features: same(x.features, was.features) ? now.features : x.features };
+}
 const inOrder = (chosen: string[]) => [...PAGES.filter((p) => chosen.includes(p)), ...chosen.filter((p) => !PAGES.includes(p))];
 
 /* The form's examples follow the kind of business typed in step 1: a café saw "Sunday services" and "not true of other churches". */
@@ -156,6 +173,10 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
     // Answers saved before the newest fields existed still load (the missing ones start empty).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (saved) { setF({ ...DEFAULT_F, ...saved.f }); setQs(saved.qs); setQa(saved.qa); setStep(saved.step); setFurthest(saved.furthest); setRestored(true); }
+    // the business type picked on Templates ("Cake shop & bakery") is not asked again
+    let kind = new URLSearchParams(window.location.search).get("kind")?.trim().slice(0, 80);
+    try { kind ||= sessionStorage.getItem("cms.kind")?.trim().slice(0, 80); } catch { /* storage off */ }
+    if (kind && !saved?.f?.purpose) setF((x) => (x.purpose ? x : withPurpose(x, kind)));
   }, [slug]);
   // Autosave text answers (debounced) whenever they change, skipping the very first render so restoring doesn't re-save itself.
   const firstSave = useRef(true);
@@ -164,7 +185,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
     const t = setTimeout(() => saveNow(slug, { f, qs, qa, step, furthest }), 400);
     return () => clearTimeout(t);
   }, [slug, f, qs, qa, step, furthest]);
-  const set = (k: keyof typeof f, v: string | string[]) => setF((x) => ({ ...x, [k]: v }));
+  const set = (k: keyof typeof f, v: string | string[]) => setF((x) => (k === "purpose" && typeof v === "string" ? withPurpose(x, v) : { ...x, [k]: v }));
   const tog = (k: "pages" | "features" | "goals", v: string) => set(k, f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v]);
   const len = (v: string, min: number, max: number) => v.trim().length >= min && v.trim().length <= max;
   // Same limits the server checks (briefSchema in aibrief.ts): going over now blocks the step instead of failing at the end.

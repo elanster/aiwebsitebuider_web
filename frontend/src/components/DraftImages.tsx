@@ -4,6 +4,7 @@ import { ImagePlus } from "lucide-react";
 import { api } from "@/components/ui";
 import type { DFile } from "@/components/DraftPreview";
 import type { DraftFields } from "@/components/DraftTextEditor";
+import { ask } from "@/components/Confirm";
 
 const TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
 const readB64 = (f: File) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => bad(new Error("Could not read that file")); r.readAsDataURL(f); });
@@ -47,7 +48,7 @@ export function DraftImages({ draftId, files, onDone }: { draftId: string; files
   const n = info ? Math.min(info.slots.length, info.max) : 0;
   const run = async () => {
     if (!info) return;
-    if (!confirm(`Make ${n} new picture${n === 1 ? "" : "s"} with AI? Each one uses your ${info.provider === "openai" ? "OpenAI" : "Gemini"} picture credit, and it can take a few minutes. You can undo it from History.`)) return;
+    if (!(await ask(`Make ${n} new picture${n === 1 ? "" : "s"} with AI? Each one uses your ${info.provider === "openai" ? "OpenAI" : "Gemini"} picture credit, and it can take a few minutes. You can undo it from History.`))) return;
     setBusy(true); setErr(""); setMsg("");
     try { const r = await api(`/api/v1/admin/drafts/${draftId}/image-ai`, { method: "POST", body: { all: true } }); onDone(r.files, r.textFields);
       setMsg(`${r.done.length} picture${r.done.length === 1 ? "" : "s"} made.${r.failed.length ? ` ${r.failed.length} failed: ${r.failed[0].error}` : ""}`); }

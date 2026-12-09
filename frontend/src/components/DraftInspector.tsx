@@ -9,6 +9,7 @@ import type { DraftFields } from "@/components/DraftTextEditor";
 import type { PageSection } from "@/components/useSections";
 import { parseHex } from "@/components/colour";
 import { AddFieldForm, ChoiceStylePicker, FieldLayoutPicker, FormStylePicker, GradientPicker, ShapePicker } from "@/components/StylePickers";
+import { ask as askSure } from "@/components/Confirm";
 
 type Applied = (files: DFile[], textFields: DraftFields) => void;
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
@@ -320,9 +321,9 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
       <button type="button" className="btn sm" disabled={!!busy} title="Put a copy right after it (a button next to a button, another card, another question)"
         onClick={async () => { if (await call({ op: "duplicate", page, path: sel.path, tags: sel.tags }, "Copying…", `${noun[0].toUpperCase() + noun.slice(1)} copied`)) onClear(); }}><Copy size={13} /> Duplicate this {noun}</button>
       <button type="button" className="btn danger sm" disabled={!!busy}
-        onClick={async () => { if (!confirm(`Remove this ${noun} from the page?${sel.kind === "image" ? " The picture file stays on the site, in case another page uses it." : ""} You can bring it back from History.`)) return; if (await call({ op: "remove", page, path: sel.path, tags: sel.tags }, "Removing…", `${noun[0].toUpperCase() + noun.slice(1)} removed`)) onClear(); }}><Trash2 size={13} /> Remove this {noun}</button>
+        onClick={async () => { if (!(await askSure(`Remove this ${noun} from the page?${sel.kind === "image" ? " The picture file stays on the site, in case another page uses it." : ""} You can bring it back from History.`))) return; if (await call({ op: "remove", page, path: sel.path, tags: sel.tags }, "Removing…", `${noun[0].toUpperCase() + noun.slice(1)} removed`)) onClear(); }}><Trash2 size={13} /> Remove this {noun}</button>
       {sel.link && (sel.link.path.join(".") !== sel.path.join(".")) && <button type="button" className="btn danger sm" disabled={!!busy} title="The link or button around this"
-        onClick={async () => { if (!confirm("Remove the whole link or button that contains this? You can bring it back from History.")) return; if (await call({ op: "remove", page, path: sel.link!.path, tags: sel.link!.tags }, "Removing…", "Link removed")) onClear(); }}><Trash2 size={13} /> Remove the whole link or button</button>}
+        onClick={async () => { if (!(await askSure("Remove the whole link or button that contains this? You can bring it back from History."))) return; if (await call({ op: "remove", page, path: sel.link!.path, tags: sel.link!.tags }, "Removing…", "Link removed")) onClear(); }}><Trash2 size={13} /> Remove the whole link or button</button>}
     </div>
     <small className="mut" style={{ display: "block", marginTop: 6 }}>To remove a card, FAQ entry or menu item, click it, press “Select parent” until the whole thing is outlined, then remove it.</small>
 
@@ -342,7 +343,7 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
         <button type="button" className="btn sm" disabled={!!busy} onClick={() => void sectionAction("duplicate", "Copying…", "Section duplicated")}><Copy size={13} /> Duplicate</button>
         <button type="button" className="btn sm" disabled={!!busy} onClick={() => void sectionAction(sel.sec!.hidden ? "show" : "hide", "Saving…", sel.sec!.hidden ? "Section shown" : "Section hidden")}>{sel.sec!.hidden ? <Eye size={13} /> : <EyeOff size={13} />}{sel.sec!.hidden ? " Show" : " Hide"}</button>
         <button type="button" className="btn sm" onClick={() => onAdd(sel.sec!.index)}><Plus size={13} /> Add after</button>
-        <button type="button" className="btn danger sm" disabled={!!busy} onClick={async () => { if (!confirm("Delete this section from the page? You can bring it back from History.")) return; await sectionAction("delete", "Deleting…", "Section deleted"); }}><Trash2 size={13} /> Delete</button>
+        <button type="button" className="btn danger sm" disabled={!!busy} onClick={async () => { if (!(await askSure("Delete this section from the page? You can bring it back from History."))) return; await sectionAction("delete", "Deleting…", "Section deleted"); }}><Trash2 size={13} /> Delete</button>
       </div>
     </>}
   </div>);

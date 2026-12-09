@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { History as HistoryIcon, RotateCcw } from "lucide-react";
 import { api, fmt } from "./ui";
+import { ask } from "@/components/Confirm";
 
 type V = { id: string; createdAt: string; user?: { name: string } | null; data: Record<string, unknown> };
 
@@ -10,7 +11,7 @@ export function History({ entity, id, onRestored, refresh }: { entity: "blog" | 
   const [rows, setRows] = useState<V[] | null>(null); const [open, setOpen] = useState(false); const [err, setErr] = useState("");
   useEffect(() => { if (!open) return; api<V[]>(`/api/v1/admin/versions?entity=${entity}&id=${id}`).then(setRows).catch((e) => setErr(e.message)); }, [open, entity, id, refresh]);
   const restore = async (v: V) => {
-    if (!confirm(`Restore the version from ${fmt(v.createdAt)}? Your current text is saved as a version first, so you can undo this.`)) return;
+    if (!(await ask(`Restore the version from ${fmt(v.createdAt)}? Your current text is saved as a version first, so you can undo this.`))) return;
     try { await api(`/api/v1/admin/versions/${v.id}`, { method: "POST" }); setRows(null); setOpen(false); onRestored(); } catch (e) { setErr((e as Error).message); }
   };
   const label = (v: V) => entity === "blog" ? String(v.data.title ?? "") : `${Object.keys((v.data.draft as object) ?? {}).length} edited fields`;

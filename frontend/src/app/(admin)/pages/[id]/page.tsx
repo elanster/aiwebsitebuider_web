@@ -5,6 +5,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { announcePublish, usePublishing } from "@/components/PublishProgress";
 import { api, fmt, Status, useToast } from "@/components/ui";
 import { MediaPicker } from "@/components/MediaPicker";
+import { ask as askSure } from "@/components/Confirm";
 
 type Field = { key: string; label: string; group: string; tag: string; text: string };
 type Review = { state: string; note: string; by: string | null; byMe: boolean; at: string | null };
@@ -106,8 +107,8 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
     catch (e) { toast((e as Error).message, true); } finally { setBusy(false); }
   };
   const act = async (action: "publish" | "unpublish" | "discard" | "submit" | "withdraw" | "request_changes", note?: string) => {
-    if (action === "discard" && !confirm("Throw away all unpublished changes on this page? This cannot be undone.")) return;
-    if (action === "unpublish" && !confirm("Unpublish this page? The website goes back to its original text.")) return;
+    if (action === "discard" && !(await askSure("Throw away all unpublished changes on this page? This cannot be undone."))) return;
+    if (action === "unpublish" && !(await askSure("Unpublish this page? The website goes back to its original text."))) return;
     setBusy(true);
     try {
       // Publishing or sending for review first saves what is on screen, so nothing typed is lost.

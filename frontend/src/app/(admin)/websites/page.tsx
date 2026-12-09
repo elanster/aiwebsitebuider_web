@@ -3,6 +3,7 @@ import { copyText } from "@/lib/clipboard";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, GitBranch, KeyRound, Link2, Plus, Power, RefreshCw, Trash2, XCircle } from "lucide-react";
 import { api, fmt, useToast } from "@/components/ui";
+import { ask } from "@/components/Confirm";
 
 type Site = {
   id: string; name: string; slug: string; active: boolean; domain?: string | null;
@@ -35,7 +36,7 @@ export default function Websites() {
         <tbody>{sites.map((s) => {
           const setAddress = async () => { const d = prompt("Website address (used for the live preview and links). Example: https://websiteelanster.vercel.app", s.domain || ""); if (d === null) return; try { const r = await api(`/api/v1/admin/websites/${s.id}`, { method: "PUT", body: { domain: d.trim() } }); toast(r.sync?.pages ? `Address saved · ${r.sync.pages.length} pages brought in from the website` : r.sync?.error ? `Address saved. Pages not read: ${r.sync.error}` : "Address saved"); load(); } catch (e) { toast((e as Error).message, true); } };
           const readGit = async () => { toast(`Reading ${s.gitRepo} from GitHub…`); try { const r = await api(`/api/v1/admin/websites/${s.id}/sync-pages`, { method: "POST" }); toast(`${r.pages.length} pages read from GitHub${r.created ? ` · ${r.created} new` : ""}${r.removed ? ` · ${r.removed} removed` : ""}${r.posts?.added ? ` · ${r.posts.added} articles brought in` : ""}`); load(); } catch (e) { toast((e as Error).message, true); } };
-          const toggle = async () => { if (s.active && !confirm(`Turn off ${s.name}? The CMS stops sending content to this website until you turn it on again.`)) return; try { await api(`/api/v1/admin/websites/${s.id}`, { method: "PUT", body: { active: !s.active } }); toast(s.active ? "Website turned off" : "Website turned on"); load(); } catch (e) { toast((e as Error).message, true); } };
+          const toggle = async () => { if (s.active && !(await ask(`Turn off ${s.name}? The CMS stops sending content to this website until you turn it on again.`))) return; try { await api(`/api/v1/admin/websites/${s.id}`, { method: "PUT", body: { active: !s.active } }); toast(s.active ? "Website turned off" : "Website turned on"); load(); } catch (e) { toast((e as Error).message, true); } };
           return (<tr key={s.id}>
           <td><div className="site-cell"><span className={"site-ic" + (s.active ? " on" : "")} aria-hidden>{s.name.slice(0, 1)}</span><div><b>{s.name}</b><small>{s.slug}</small></div></div></td>
           <td>{s.domain ? <a className="mut" href={s.domain} target="_blank" rel="noreferrer">{s.domain.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a> : <span className="mut">Not set</span>}
@@ -49,7 +50,7 @@ export default function Websites() {
             <button className="icon-btn" title="Check connection" aria-label={`Check connection for ${s.name}`} onClick={() => setCheckFor(s)}><RefreshCw size={15} /></button></>}
             <button className="icon-btn" title={s.gitRepo ? `Git publishing: ${s.gitStatus === "FAILED" ? "needs attention" : s.gitStatus === "WARN" ? "warning" : "on"}` : "Git publishing"} aria-label={`Git publishing for ${s.name}`} onClick={() => setGitFor(s)} style={s.gitStatus === "FAILED" ? { color: "#b91c1c" } : s.gitRepo ? { color: "#15803d" } : undefined}><GitBranch size={15} /></button>
             <button className="icon-btn" title={s.active ? "Turn off" : "Turn on"} aria-label={(s.active ? "Turn off " : "Turn on ") + s.name} onClick={toggle}><Power size={15} /></button>
-            <button className="icon-btn danger-ic" title="Remove website" aria-label={`Remove ${s.name}`} onClick={async () => { if (!confirm(`Remove “${s.name}” from the CMS? Its articles and pages are hidden with it.`)) return; try { await api(`/api/v1/admin/websites/${s.id}`, { method: "DELETE" }); toast("Website removed"); load(); } catch (e) { toast((e as Error).message, true); } }}><Trash2 size={15} /></button>
+            <button className="icon-btn danger-ic" title="Remove website" aria-label={`Remove ${s.name}`} onClick={async () => { if (!(await ask(`Remove “${s.name}” from the CMS? Its articles and pages are hidden with it.`))) return; try { await api(`/api/v1/admin/websites/${s.id}`, { method: "DELETE" }); toast("Website removed"); load(); } catch (e) { toast((e as Error).message, true); } }}><Trash2 size={15} /></button>
           </div>}</td>
         </tr>); })}</tbody></table></div>}
     {add && <AddSite onClose={() => setAdd(false)} onDone={(r) => { setAdd(false); toast(r?.sync?.pages ? `Website connected · ${r.sync.pages.length} pages${r.sync.posts?.added ? ` and ${r.sync.posts.added} articles` : ""} read from ${r.sync.repo ?? r.domain.replace(/^https?:\/\//, "")}` : r?.sync?.error ? `Website added. Pages not read: ${r.sync.error}` : "Website added"); load(); }} />}
@@ -94,7 +95,7 @@ function Keys({ site, onClose, toast }: { site: Site; onClose: () => void; toast
     <div style={{ display: "flex", gap: 8, marginBottom: 14 }}><input type="text" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Key label" />
       <button className="btn dark" onClick={async () => { try { const r = await api(`/api/v1/admin/websites/${site.id}/api-keys`, { method: "POST", body: { label } }); setFresh(r.key); load(); } catch (e) { toast((e as Error).message, true); } }}>Create key</button></div>
     {keys.map((k) => (<div className="row" key={k.id}><div><b>{k.label}</b> <code>{k.prefix}…</code><small>Created {fmt(k.createdAt)} · last used {fmt(k.lastUsedAt)}</small></div>
-      {k.active ? <button className="btn sm danger" onClick={async () => { if (!confirm("Revoke this key? Websites using it will stop working.")) return; await api(`/api/v1/admin/websites/${site.id}/api-keys/${k.id}`, { method: "DELETE" }); load(); }}>Revoke</button> : <span className="badge UNPUBLISHED">Revoked</span>}</div>))}
+      {k.active ? <button className="btn sm danger" onClick={async () => { if (!(await ask("Revoke this key? Websites using it will stop working."))) return; await api(`/api/v1/admin/websites/${site.id}/api-keys/${k.id}`, { method: "DELETE" }); load(); }}>Revoke</button> : <span className="badge UNPUBLISHED">Revoked</span>}</div>))}
     <div style={{ textAlign: "right", marginTop: 14 }}><button className="btn" onClick={onClose}>Close</button></div>
   </div></div>);
 }
@@ -163,11 +164,11 @@ function GitPanel({ site, onClose, toast }: { site: Site; onClose: () => void; t
     {copies && (copies.articles > 0 || copies.pages > 0) && <div className="tip" role="alert" style={{ marginTop: 10, borderColor: "#c2410c" }}>
       <b>{copies.articles} copied article{copies.articles === 1 ? "" : "s"}{copies.pages ? ` and ${copies.pages} copied page${copies.pages === 1 ? "" : "s"}` : ""} found.</b> An older sync brought the CMS&apos;s own article pages back in as new articles (for example <code>{copies.examples?.[0]}</code>). The real articles are not touched.
       <div style={{ marginTop: 8 }}><button className="btn sm dark" disabled={busy} onClick={async () => {
-        if (!confirm(`Hide ${copies.articles} copied article(s)${copies.pages ? ` and ${copies.pages} page(s)` : ""}? They are hidden, not erased, and their files are removed from GitHub.`)) return;
+        if (!(await ask(`Hide ${copies.articles} copied article(s)${copies.pages ? ` and ${copies.pages} page(s)` : ""}? They are hidden, not erased, and their files are removed from GitHub.`))) return;
         setBusy(true); setErr(""); try { const r = await api(`/api/v1/admin/websites/${site.id}/git`, { method: "POST", body: { action: "remove_copies" } }); setG(r); toast(`Hid ${r.removed.articles} copied article(s)${r.removed.pages ? ` and ${r.removed.pages} page(s)` : ""}`); } catch (e) { setErr((e as Error).message); } setBusy(false);
       }}>Remove the copies</button></div>
     </div>}
-    {files.map((f) => <button key={f} className="btn sm" style={{ marginTop: 8 }} disabled={busy} onClick={() => { if (confirm(`Let the CMS write ${f} again? Changes made to this file directly in Git will be replaced.`)) publish(f); }}>Take over {f}</button>)}
+    {files.map((f) => <button key={f} className="btn sm" style={{ marginTop: 8 }} disabled={busy} onClick={async () => { if ((await ask(`Let the CMS write ${f} again? Changes made to this file directly in Git will be replaced.`))) publish(f); }}>Take over {f}</button>)}
     {err && <p className="err-text" role="alert">{err}</p>}
     <div style={{ display: "flex", flexWrap: "wrap", marginTop: 14, gap: 8, justifyContent: "flex-end" }}>
       <button className="btn" onClick={onClose}>Close</button>

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, fmt, Status, STATUS_LABEL, useToast } from "@/components/ui";
+import { ask } from "@/components/Confirm";
 
 type Site = { id: string; name: string };
 type BlogRow = {
@@ -40,7 +41,7 @@ export default function Blogs() {
           <td style={{ whiteSpace: "nowrap", textAlign: "right" }}>
             <Link className="btn sm" href={`/blogs/${b.id}`}>Edit</Link>{" "}
             <button className="btn sm" onClick={() => act(() => api(`/api/v1/admin/blogs/${b.id}/duplicate`, { method: "POST" }), "Duplicated as a new draft")}>Duplicate</button>{" "}
-            <button className="btn sm danger" onClick={() => confirm(`Delete "${b.title}"?`) && act(() => api(`/api/v1/admin/blogs/${b.id}`, { method: "DELETE" }), "Article deleted")}>Delete</button></td>
+            <button className="btn sm danger" onClick={async () => (await ask(`Delete "${b.title}"?`)) && act(() => api(`/api/v1/admin/blogs/${b.id}`, { method: "DELETE" }), "Article deleted")}>Delete</button></td>
         </tr>))}</tbody></table></div>}
     {data && <div className="pager"><span>{data.total} article{data.total === 1 ? "" : "s"}</span>
       <span><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button> Page {data.page} of {data.pages} <button className="btn sm" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</button></span></div>}

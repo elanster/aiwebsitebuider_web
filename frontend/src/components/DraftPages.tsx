@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, FilePlus2, Home, ListPlus, ListX
 import { api } from "@/components/ui";
 import type { DFile } from "@/components/DraftPreview";
 import type { DraftFields } from "@/components/DraftTextEditor";
+import { ask } from "@/components/Confirm";
 
 export type PageRow = { path: string; slug: string; title: string; description: string; h1: string; home: boolean; status: "published" | "draft"; inNav: boolean; navLabel: string; noindex: boolean; sections: number; inLinks: number };
 type Template = { key: string; label: string; hint: string };
@@ -97,7 +98,7 @@ export function DraftPages({ draftId, page, files, published, onApplied, onOpen,
     {data.unused.length > 0 && <div style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
       <b style={{ fontSize: 14 }}>Pictures no page uses ({data.unused.length})</b>
       <p className="mut" style={{ fontSize: 12.5, margin: "4px 0 8px" }}>They are kept until you clear them, because a page you add later may want them. {data.unused.slice(0, 4).join(", ")}{data.unused.length > 4 ? "…" : ""}</p>
-      <button type="button" className="btn sm" disabled={!editable || !!busy} onClick={() => { if (confirm(`Remove ${data.unused.length} unused file(s) from this draft? You can bring them back from History.`)) void act({ op: "cleanup", paths: data.unused }, "Removing…", "Unused files removed."); }}><Trash2 size={13} /> Remove unused pictures</button>
+      <button type="button" className="btn sm" disabled={!editable || !!busy} onClick={async () => { if ((await ask(`Remove ${data.unused.length} unused file(s) from this draft? You can bring them back from History.`))) void act({ op: "cleanup", paths: data.unused }, "Removing…", "Unused files removed."); }}><Trash2 size={13} /> Remove unused pictures</button>
     </div>}
 
     {published && <div style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
@@ -111,9 +112,9 @@ export function DraftPages({ draftId, page, files, published, onApplied, onOpen,
           {changes.conflicts.length > 0 && <p className="err-text" role="alert">Someone changed these in the repository since the last publish: {changes.conflicts.join(", ")}. Publishing now would overwrite their version.</p>}
           {data.publish.brokenLinks.length > 0 && <p className="err-text">{data.publish.brokenLinks.length} link(s) point to hidden pages: {data.publish.brokenLinks.slice(0, 3).map((b) => `${b.page} → ${b.to}`).join(", ")}.</p>}
           {!!changes.problems?.length && <div className="err-text" role="alert" style={{ marginTop: 6 }}><b>Not ready to publish yet:</b><ul style={{ margin: "4px 0 0 18px" }}>{changes.problems.slice(0, 12).map((p) => <li key={p.id + (p.page ?? "") + p.message}>{p.page ? `${p.page}: ` : ""}{p.message}</li>)}</ul></div>}
-          <button type="button" className="btn dark sm" style={{ marginTop: 8 }} disabled={!!busy} onClick={() => {
-            if (changes.conflicts.length && !confirm("Overwrite the repository's version of those files?")) return;
-            const open = changes.problems?.length ?? 0; if (open && !confirm(`Publish anyway, with ${open} problem(s) still open? Visitors will see them.`)) return;
+          <button type="button" className="btn dark sm" style={{ marginTop: 8 }} disabled={!!busy} onClick={async () => {
+            if (changes.conflicts.length && !(await ask("Overwrite the repository's version of those files?"))) return;
+            const open = changes.problems?.length ?? 0; if (open && !(await ask(`Publish anyway, with ${open} problem(s) still open? Visitors will see them.`))) return;
             void checkLive(false, changes.conflicts.length > 0, open > 0); }}>{changes.problems?.length ? "Publish anyway" : changes.conflicts.length ? "Overwrite and publish" : "Publish to the live website"}</button></>}
       </div>}
     </div>}

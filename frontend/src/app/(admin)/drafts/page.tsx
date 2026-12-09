@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Sparkles, LayoutTemplate, Trash2, Inbox, Download } from "lucide-react";
 import { api, fmt, useToast } from "@/components/ui";
 import { Shot, SITES_CSS } from "@/components/SitesHome";
+import { ask } from "@/components/Confirm";
 
 type Row = { id: string; name: string; kind: string; template: string; websiteId: string | null; updatedAt: string; pages: number };
 
@@ -27,7 +28,7 @@ export default function Drafts() {
           <a className="icon-btn" href={`/api/v1/admin/drafts/${r.id}/export`} download aria-label={`Download ${r.name} as a ZIP`} title="Download ZIP (all website files)" style={{ position: "absolute", right: 94, top: 10, background: "var(--card)", zIndex: 2 }}><Download size={15} /></a>
           <Link className="icon-btn" href={`/drafts/${r.id}/inbox`} aria-label={`Form messages for ${r.name}`} title="Form inbox" style={{ position: "absolute", right: 52, top: 10, background: "var(--card)", zIndex: 2 }}><Inbox size={15} /></Link>
           <button className="icon-btn danger-ic" aria-label={`Delete ${r.name}`} title="Delete draft" style={{ position: "absolute", right: 10, top: 10, background: "var(--card)", zIndex: 2 }}
-            onClick={async () => { if (!confirm(r.websiteId ? `Delete the draft “${r.name}”? Its live website stays online, but its forms will stop taking messages and you will no longer be able to edit it here.` : `Delete the draft “${r.name}”?`)) return; try { await api(`/api/v1/admin/drafts/${r.id}`, { method: "DELETE" }); toast("Draft deleted"); load(); } catch (e) { toast((e as Error).message, true); } }}><Trash2 size={15} /></button>
+            onClick={async () => { if (!(await ask(r.websiteId ? `Delete the draft “${r.name}”? Its live website stays online, but its forms will stop taking messages and you will no longer be able to edit it here.` : `Delete the draft “${r.name}”?`))) return; try { await api(`/api/v1/admin/drafts/${r.id}`, { method: "DELETE" }); toast("Draft deleted"); load(); } catch (e) { toast((e as Error).message, true); } }}><Trash2 size={15} /></button>
         </div>))}</div>}
     {el}</>);
 }
