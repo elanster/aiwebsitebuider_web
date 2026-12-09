@@ -96,6 +96,16 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** index.html → "", blog/index.html → "blog/", about.html → "about.html" */
 const urlPath = (p: string) => p.replace(/(^|\/)index\.html?$/i, "$1");
 export const pageUrl = (siteUrl: string, path: string) => `${siteUrl}/${urlPath(path)}`;
+/** The SEO settings with the website's own address filled in when the SEO panel has none. Without an address a published site got
+    no canonical links, no share previews (WhatsApp, Facebook, LinkedIn) and no full addresses in sitemap/Google tags, although the
+    address was typed when publishing. The SEO panel's own address always wins. */
+export function withSiteUrl(seo: SeoSettings, domain: string | null | undefined): SeoSettings {
+  if (seo.siteUrl || !domain) return seo;
+  let url = domain.trim().replace(/\/+$/, ""); if (!url) return seo;
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  try { const u = new URL(url); if (!/\./.test(u.hostname)) return seo; } catch { return seo; }
+  return { ...seo, siteUrl: url };
+}
 /** An address as the owner may write it (/old-page, old-page.html, https://site.com/blog/, blog/post) → the file it is served from (old-page.html, blog/index.html). */
 export function oldPath(raw: string, siteUrl = ""): string {
   let p = (raw ?? "").trim(); if (!p) return "";

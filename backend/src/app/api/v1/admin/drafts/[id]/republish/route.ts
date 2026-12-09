@@ -12,7 +12,7 @@ import { loadDraft } from "@/lib/draftcache";
 import { forcedNote, publishProblems } from "@/lib/publishcheck";
 import { formEndpoint, unreachableEndpoint, wireForms } from "@/lib/forminbox";
 import { wireFeeds } from "@/lib/feeds";
-import { applySeo, publishExtras, pingIndexNow, readSeo } from "@/lib/siteseo";
+import { applySeo, publishExtras, pingIndexNow, readSeo, withSiteUrl } from "@/lib/siteseo";
 
 export const maxDuration = 60;
 type Ctx = { params: Promise<{ id: string }> };
@@ -29,7 +29,8 @@ export const GET = admin<Ctx>(async (req, c) => {
   const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
   const pub = forPublish(draft.files as DraftFile[], draft.source);
   const wiring = wireForms(pub.files, endpoint, { thanks: (draft.source as { formThanks?: string })?.formThanks });
-  const siteSeo = readSeo(draft.source);
+  const [w] = await db.select({ domain: schema.websites.domain }).from(schema.websites).where(eq(schema.websites.id, draft.websiteId));
+  const siteSeo = withSiteUrl(readSeo(draft.source), w?.domain);   // the same as POST below, so the count of changes matches
   const live = publishExtras(wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]).files, siteSeo);
   const now = new Map(live.filter((f) => f.path !== "sitemap.xml").map((f) => [f.path, blobSha(toBuffer(f))] as const));
   const paths = [...[...now].filter(([p, sha]) => before[p] !== sha).map(([p]) => p), ...Object.keys(before).filter((p) => p !== "sitemap.xml" && !now.has(p))];
@@ -52,8 +53,9 @@ export const POST = admin<Ctx>(async (req, c, user) => {
   const pub = forPublish(draft.files as DraftFile[], draft.source);
   const endpoint = formEndpoint(draft.id, new URL(req.url).origin);
   const wiring = wireForms(pub.files, endpoint, { thanks: (draft.source as { formThanks?: string })?.formThanks });
-  // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items
-  const siteSeo = readSeo(draft.source);
+  // the SEO panel's settings are written again (so renamed or new pages get theirs), and live feeds ask this CMS for their latest items;
+  // the website's address counts when the SEO panel has none
+  const siteSeo = withSiteUrl(readSeo(draft.source), site.domain);
   const feeds = wireFeeds(applySeo(wiring.files, siteSeo), endpoint.split("/api/v1/forms/")[0]);
   // pages at old addresses (moved pages) and the IndexNow key file go out with the pages
   const live = publishExtras(feeds.files, siteSeo);   // message forms post to the CMS inbox
