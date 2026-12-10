@@ -1,6 +1,8 @@
 import type { DraftFile } from "@/db/schema";
 import { SIGNATURE_KIT, SIGNATURE_TRIGGERS } from "./motionkit-signature";
 import { COMPONENT_KIT, COMPONENT_TRIGGERS } from "./motionkit-components";
+import { EXTRA_KIT, EXTRA_TRIGGERS } from "./motionkit-extra";
+import { SURVEY_KIT, SURVEY_TRIGGERS } from "./motionkit-survey";
 
 /* The motion kit: our own small, dependency-free, tested building blocks for pages that move the way the best SaaS and product sites do. A scroll-linked step list with
    a sticky menu, tabs that switch product screens, filter chips that filter, counters and progress bars that run when seen, a marquee, reveals, parallax, a header that
@@ -21,12 +23,13 @@ export const KIT: KitModule[] = [
     js: String.raw`function stagger(){each('[data-stagger]',function(root){var kind=root.getAttribute('data-stagger')||'rise',step=parseInt(root.getAttribute('data-stagger-step'),10)||70,kids=[].slice.call(root.children);kids.forEach(function(k,i){if(!k.hasAttribute('data-reveal')){k.setAttribute('data-reveal',kind);k.setAttribute('data-delay',String(Math.min(i*step,700)));}});});}`,
     css: "" },
   { id: "reveal", use: "elements that rise, fade or slide in once as they scroll into view",
-    doc: `data-reveal="rise|fade|left|right|scale" on any element, optional data-delay="120" (ms) for a stagger. Vary the kinds; do not put the same one on everything. It moves with the CSS translate and scale properties, so your own transform on the same element (a rotateY tilt, a perspective card) is kept.`,
+    doc: `data-reveal="rise|fade|left|right|scale|blur|blur-rise|flip" on any element (blur and blur-rise come into focus, the most used entrance on Framer templates; flip tips up from its bottom edge like the 3D entrances of Webflow templates), optional data-delay="120" (ms) for a stagger. Vary the kinds; do not put the same one on everything. It moves with the CSS translate and scale properties, so your own transform on the same element (a rotateY tilt, a perspective card) is kept.`,
     js: String.raw`function reveal(){var els=[].slice.call(d.querySelectorAll('[data-reveal]'));if(!els.length)return;var show=function(t){if(t.classList.contains('is-in'))return;var dl=t.getAttribute('data-delay');if(dl)t.style.transitionDelay=dl+'ms';t.classList.add('is-in');if(o)o.unobserve(t);};var o=io(function(es){es.forEach(function(e){if(e.isIntersecting)show(e.target);});},{threshold:0,rootMargin:'0px 0px -6% 0px'});if(!o||rm){els.forEach(function(e){e.classList.add('is-in');});return;}var sweep=function(){els.forEach(function(e){if(e.classList.contains('is-in'))return;var r=e.getBoundingClientRect();if(!r.width||!r.height||r.right<0||r.left>innerWidth||r.top<innerHeight*.94)show(e);});};els.forEach(function(e){o.observe(e);});sweep();var busy=false;addEventListener('scroll',function(){if(!busy){busy=true;requestAnimationFrame(function(){busy=false;sweep();});}},{passive:true});}`,
-    css: String.raw`html,body{overflow-x:clip}.js [data-reveal]{opacity:0;transition:opacity .7s cubic-bezier(.22,1,.36,1),translate .7s cubic-bezier(.22,1,.36,1),scale .7s cubic-bezier(.22,1,.36,1)}
+    css: String.raw`html,body{overflow-x:clip}.js [data-reveal]{opacity:0;transition:opacity .7s cubic-bezier(.22,1,.36,1),translate .7s cubic-bezier(.22,1,.36,1),scale .7s cubic-bezier(.22,1,.36,1),filter .8s cubic-bezier(.22,1,.36,1),rotate .8s cubic-bezier(.22,1,.36,1)}
 .js [data-reveal=rise]{translate:0 24px}.js [data-reveal=left]{translate:-28px 0}.js [data-reveal=right]{translate:28px 0}.js [data-reveal=scale]{scale:.96}
-.js [data-reveal].is-in{opacity:1;translate:none;scale:none}
-@media (prefers-reduced-motion:reduce){.js [data-reveal]{opacity:1;translate:none;scale:none;transition:none}}` },
+.js [data-reveal=blur]{filter:blur(14px);scale:1.03}.js [data-reveal=blur-rise]{filter:blur(10px);translate:0 28px}.js [data-reveal=flip]{rotate:x 75deg;transform-origin:50% 100%;translate:0 20px}
+.js [data-reveal].is-in{opacity:1;translate:none;scale:none;filter:none;rotate:none}
+@media (prefers-reduced-motion:reduce){.js [data-reveal]{opacity:1;translate:none;scale:none;filter:none;rotate:none;transition:none}}` },
   { id: "stepper", use: "a sticky list of steps beside panels that scroll; the active step follows the scroll (the Saasbright 'Collect requests, Plan the roadmap, Track the work' pattern)",
     doc: `<section class="ui-stepper" data-stepper><ol class="ui-stepper-nav" data-stepper-nav><li><a href="#step-1" data-step="1">Step name</a></li>...</ol><div class="ui-stepper-panels"><article id="step-1" data-step-panel="1">heading, text and a product screen (.ui-window)</article>...</div></section>. The script marks the active step and panel (.is-active, data-active on the section, --step-progress 0 to 1).`,
     js: String.raw`function stepper(){each('[data-stepper]',function(root){var links=[].slice.call(root.querySelectorAll('[data-step]')),panels=[].slice.call(root.querySelectorAll('[data-step-panel]'));if(!links.length||!panels.length)return;function set(n){root.setAttribute('data-active',n);links.forEach(function(l){var on=l.getAttribute('data-step')===String(n);if(l.parentNode)l.parentNode.classList.toggle('is-active',on);if(on)l.setAttribute('aria-current','step');else l.removeAttribute('aria-current');});panels.forEach(function(p){p.classList.toggle('is-active',p.getAttribute('data-step-panel')===String(n));});root.style.setProperty('--step-progress',((n-1)/Math.max(1,panels.length-1)).toFixed(3));}set(1);var o=io(function(es){es.forEach(function(e){if(e.isIntersecting)set(Number(e.target.getAttribute('data-step-panel')));});},{rootMargin:'-45% 0px -45% 0px'});if(o)panels.forEach(function(p){o.observe(p);});links.forEach(function(l){l.addEventListener('click',function(ev){var t=root.querySelector('[data-step-panel="'+l.getAttribute('data-step')+'"]');if(t){ev.preventDefault();t.scrollIntoView({behavior:rm?'auto':'smooth',block:'center'});}});});});}`,
@@ -133,7 +136,10 @@ export const KIT: KitModule[] = [
     css: String.raw`[data-menu]{position:relative;display:inline-block}
 [data-menu-button]{appearance:none;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:6px 0}
 [data-menu-panel]{position:absolute;top:calc(100% + 8px);left:0;min-width:220px;background:var(--bg,#fff);border:1px solid var(--line,#e5e7eb);border-radius:var(--radius,8px);padding:8px;z-index:70;display:grid;gap:2px}
-[data-menu-panel][hidden]{display:none}[data-menu-panel] a{padding:8px 10px;border-radius:6px;color:var(--ink,#111);text-decoration:none}[data-menu-panel] a:hover{background:var(--line,#f1f1f1)}` },
+[data-menu-panel][hidden]{display:none}[data-menu-panel] a{padding:8px 10px;border-radius:6px;color:var(--ink,#111);text-decoration:none;white-space:nowrap}[data-menu-panel] a:hover{background:var(--line,#f1f1f1)}
+[data-menu-button]{display:inline-flex;align-items:center;gap:6px}[data-menu-button]::after{content:"";display:inline-block;flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}[data-menu-button][aria-expanded="true"]::after{transform:translateY(1px) rotate(225deg)}
+@media(hover:hover) and (min-width:861px){[data-menu]:hover>[data-menu-panel][hidden],[data-menu]:focus-within>[data-menu-panel][hidden]{display:grid}}
+@media(max-width:860px){[data-menu]{display:block}[data-menu-panel]{position:static;min-width:0;border:0;background:none;padding:0 0 0 14px}[data-menu-panel] a{color:inherit}}` },
   { id: "scramble", use: "the letters of short labels and buttons run through random characters and settle, once when seen and again on hover (the Accrue label and button effect)",
     doc: `data-scramble on a short text element with no child elements (a label, a button's text span, a nav link). Best in a monospace font so nothing shifts. It replays on hover and keyboard focus of the nearest link or button; still for reduced motion.`,
     js: String.raw`function scramble(){each('[data-scramble]',function(el){if(el.children.length)return;var t=el.textContent;if(!t.trim())return;var host=el.closest('a,button')||el,busy=false,chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%/_';function run(){if(busy||rm)return;busy=true;var n=0,len=t.length,steps=Math.min(16,len+6);var id=setInterval(function(){n++;var out='';for(var i=0;i<len;i++){var c=t[i];out+=(c===' '||i<(n/steps)*len)?c:chars[(Math.random()*chars.length)|0];}el.textContent=out;if(n>=steps){clearInterval(id);el.textContent=t;busy=false;}},34);}host.addEventListener('mouseenter',run);host.addEventListener('focus',run,true);var o=io(function(es){if(es[0].isIntersecting){run();if(o)o.disconnect();}},{threshold:0.6});if(o)o.observe(el);});}`,
@@ -336,6 +342,8 @@ export const KIT: KitModule[] = [
 @media (prefers-reduced-motion:reduce){[data-drift]{translate:none}}` },
   ...SIGNATURE_KIT,
   ...COMPONENT_KIT,
+  ...EXTRA_KIT,
+  ...SURVEY_KIT,
 ];
 
 /** The UI building blocks for product mockups: always written when any module is used, because the modules animate these. Plain CSS, the site's own variables. */
@@ -391,7 +399,7 @@ export function buildKit(mods: KitModule[]): { files: DraftFile[]; head: string;
 }
 
 /** The modules a site built from a text brief gets (one AI call writes the whole site, so it is handed a broad set and the unused ones are pruned). */
-export const BRIEF_KIT = ["reveal", "stagger", "header", "counters", "parallax", "marquee", "words", "maskreveal", "tilt", "magnetic", "spotlight", "mesh", "carousel"];
+export const BRIEF_KIT = ["reveal", "stagger", "header", "counters", "parallax", "marquee", "words", "maskreveal", "tilt", "magnetic", "spotlight", "mesh", "carousel", "edges", "faq", "hover", "letters", "scrub", "roll", "floatfx"];
 
 /** Adds the kit to a finished site: writes js/kit.js and css/kit.css (the draft's own copies win if it has them), links them on every page that does
     not link them yet (the stylesheet before the site's own, the script before </body>, paths fitted to the page's folder), then ships only the
@@ -444,7 +452,7 @@ export function placeKitHead(head: string, kitHead: string): string {
 }
 
 const TRIGGERS: Record<string, string> = { stagger: "data-stagger", scramble: "data-scramble", reveal: "data-reveal", stepper: "data-stepper", tabs: "data-tabs", filter: "data-filter-group", counters: "data-count", countdown: "data-countdown", bars: "data-bar", marquee: "data-marquee", parallax: "data-parallax", header: "data-header", typing: "data-typing", flow: "data-flow", spark: "data-spark", dots: "data-dots", orbit: "data-orbit", ruler: "data-ruler", menu: "data-menu", art: "data-art", tilt: "data-tilt", spotlight: "data-spotlight", mesh: "data-mesh", words: "data-words", hscroll: "data-hscroll", compare: "data-compare", magnetic: "data-magnetic", maskreveal: "data-mask", scrollcolor: "data-ground", progress: "data-progress", preloader: "data-preloader", carousel: "data-carousel", aurora: "data-aurora", floaters: "data-floaters", gridmove: "data-gridmove", waves: "data-waves", rays: "data-rays", particles: "data-particles", draw: "data-draw", drift: "data-drift" };
-Object.assign(TRIGGERS, SIGNATURE_TRIGGERS, COMPONENT_TRIGGERS);
+Object.assign(TRIGGERS, SIGNATURE_TRIGGERS, COMPONENT_TRIGGERS, EXTRA_TRIGGERS, SURVEY_TRIGGERS);
 
 /** The kit modules a piece of HTML drives through its data attributes (a stagger needs the reveal module too). */
 export function kitNeeds(html: string): string[] {
@@ -465,7 +473,8 @@ export function pruneKit(files: DraftFile[]): { files: DraftFile[]; removed: str
   if (!js || !css) return { files: [...files], removed: [] };
   const html = files.filter((f) => !f.b64 && /\.html?$/i.test(f.path)).map((f) => f.content).join("\n");
   const shipped = KIT.filter((k) => js.content.includes("function " + k.id + "("));
-  const used = shipped.filter((k) => html.includes(TRIGGERS[k.id] ?? "\u0000") || (k.id === "reveal" && html.includes("data-stagger")));
+  // the whole attribute, as kitNeeds reads it: "data-float" must not count as used because a page has "data-floaters"
+  const used = shipped.filter((k) => (!!TRIGGERS[k.id] && new RegExp(TRIGGERS[k.id] + "(?=[\\s=>])").test(html)) || (k.id === "reveal" && html.includes("data-stagger")));
   const removed = shipped.filter((k) => !used.includes(k)).map((k) => k.id);
   if (!removed.length) return { files: [...files], removed: [] };
   const stripTag = (h: string, tag: string) => h.split(tag).join("");

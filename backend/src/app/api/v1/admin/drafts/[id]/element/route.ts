@@ -8,7 +8,7 @@ import { addFormField, FIELD_TYPES, setFormChoices, setFormLayout, setFormStyle 
 import { repointImage } from "@/lib/draftassets";
 import { swapColour } from "@/lib/recolor";
 import { duplicateElement, moveElement, moveElementInto, removeElement } from "@/lib/elementremove";
-import { embedSrc, safeUrl } from "@/lib/elements";
+import { embedSrc, safeUrl, videoFile } from "@/lib/elements";
 import { jobStep, StoppedError, withJob } from "@/lib/aijob";
 import { applyVariant, deleteSection, pasteSection, duplicateSection, instructSection, listSections, moveSection, toggleSection } from "@/lib/sectionstyles";
 import { setThemeVars } from "@/lib/theme";
@@ -68,7 +68,11 @@ export const PUT = admin<Ctx>(async (req, c, user) => {
       const r = setElementAttr(files, d.page, d.path, d.tags, "href", url); return r.ok ? done(r.files, "Changed a link") : fail(r.error, 422);
     }
     case "video": {
-      if (d.tags[d.tags.length - 1] === "video") return fail("This video is a video file. To play a YouTube or Vimeo video here instead, press Use the picture again, then choose Use a video instead.", 422);
+      // a <video> element (a background video) takes a video file: an https address or a file on the site ending .mp4, .webm, .mov or .m4v
+      if (d.tags[d.tags.length - 1]?.toLowerCase() === "video") {
+        const file = videoFile(d.url); if (!file) return fail("Paste the address of a video file (ending .mp4 or .webm), for example https://…/hero.mp4 or videos/hero.mp4.", 422);
+        const r = setElementAttr(files, d.page, d.path, d.tags, "src", file); return r.ok ? done(r.files, "Changed a background video") : fail(r.error, 422);
+      }
       const src = embedSrc(d.url);
       if (!src && /youtube\.com\/@/i.test(d.url)) return fail("YouTube @name addresses cannot be read directly. Open the channel, copy a playlist link (…/playlist?list=…), or use the channel address that starts with youtube.com/channel/UC…", 422);
       if (!src) return fail("Paste an address from YouTube (a video, playlist or channel/UC… link), Vimeo, Instagram (Reels), TikTok, Spotify, SoundCloud or Apple Music / Podcasts.", 422);

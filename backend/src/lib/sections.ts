@@ -15,6 +15,9 @@ import { PACK_F } from "./sectionpack-f";
 import { PACK_G } from "./sectionpack-g";
 import { PACK_SAAS } from "./sectionpack-saas";
 import { PACK_H } from "./sectionpack-h";
+import { PACK_I } from "./sectionpack-i";
+import { PACK_J } from "./sectionpack-j";
+import { NAV_STYLES } from "./sectionpack-nav";
 
 export type SectionVariant = { id: string; name: string; description: string; html: string };
 /** `place`: where it goes when the person does not pick a spot: "header" and "footer" replace the page's own (one step in History), "top" goes at the start of the main area. */
@@ -238,6 +241,8 @@ const NAVBAR: SectionVariant[] = [
   { id: "n4", name: "Floating rounded bar", description: "A rounded bar that floats at the top, with the links next to the name and the button at the far end.", html: navShell(
     `<div class="sx-nav" style="padding:10px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px">${brand}${menuBtn}${mainNav("flex-start")}${act}</div>`, "",
     `position:sticky;top:12px;z-index:50;margin:12px;background:${bg};color:${text};border:1px solid ${border};border-radius:18px;box-shadow:0 6px 20px rgba(16,24,40,.07)`) },
+  { id: "n5", name: "Hides while you scroll down", description: "A sticky header that slides out of the way while visitors scroll down to read, and comes back as soon as they scroll up.", html: navShell(
+    `<div class="sx-nav" style="${navRow}">${brand}${menuBtn}${mainNav("flex-end")}${act}</div>`).replace("<header ", "<header data-hide-nav ") },
 ];
 
 const heroBtns = `<div style="display:flex;gap:12px;flex-wrap:wrap">${btn("Plan your visit")}${btn("See what we do", false)}</div>`;
@@ -693,11 +698,20 @@ export function withMotion(v: SectionVariant, n: number): SectionVariant {
   if (!grids) html = /<div style="max-width/.test(html) ? html.replace(/<div style="max-width/, `<div data-reveal="${kind}" style="max-width`) : html.replace(/(<section[^>]*>[\s\S]*?<)(div|blockquote|figure)(\s|>)/, `$1$2 data-reveal="${kind}"$3`);
   return html === v.html ? v : { ...v, html };
 }
-const PACKS: Record<string, SectionVariant[]>[] = [PACK_A, PACK_B, PACK_C, PACK_D, PACK_E, PACK_F, PACK_G, PACK_H];
+/* Every design gets the newer motion where it fits: questions (<details>) slide open and closed (kit "faq"), and scrolling strips fade out at both
+   ends instead of being cut off (kit "edges"). The HTML stays the same otherwise, so a design without JavaScript still works as before. */
+export function withSmoothMotion(v: SectionVariant): SectionVariant {
+  let html = v.html;
+  if (/<details[\s>]/.test(html) && !/\bdata-faq(?=[\s=>])/.test(html)) html = html.replace(/<section(?=[\s>])/, "<section data-faq");
+  html = html.replace(/\bdata-marquee(?![\w-])(?![^>]*\bdata-edges\b)/g, "data-marquee data-edges");
+  return html === v.html ? v : { ...v, html };
+}
+const PACKS: Record<string, SectionVariant[]>[] = [PACK_J, PACK_I, PACK_A, PACK_B, PACK_C, PACK_D, PACK_E, PACK_F, PACK_G, PACK_H];
 const withPack = (t: SectionType): SectionType => {
+  if (t.key === "navbar") return { ...t, variants: [...t.variants, ...NAV_STYLES] };
   if (t.place === "header" || t.place === "footer") return t;
   const extra = PACKS.flatMap((p) => p[t.key] ?? []);
-  return { ...t, variants: [...extra, ...t.variants.map(withMotion)] };
+  return { ...t, variants: [...extra, ...t.variants.map(withMotion)].map(withSmoothMotion) };
 };
 export const SECTION_LIBRARY: SectionType[] = BASE_LIBRARY.map(withTones).map(withPack);
 

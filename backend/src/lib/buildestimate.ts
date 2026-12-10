@@ -38,14 +38,15 @@ const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 const costOf = (p: Price, input: number, cached: number, output: number) => ((Math.max(0, input - cached) * p.input) + (cached * p.cached) + (output * p.output)) / 1_000_000;
 
 /* THE FORMULA
-   steps    : the budget claudebuild gives the run (budgetFor, same CLAUDE_MODE_STEPS / CLAUDE_MODE_MINUTES base). A typical run uses 55% to 85% of it.
-   minutes  : the same 55% to 85% of the minutes budget.
+   steps    : the budget claudebuild gives the run (budgetFor, same CLAUDE_MODE_STEPS / CLAUDE_MODE_MINUTES base). The budget is a ceiling, not a forecast: real runs use about 35% to 60% of it
+              (December 2026: 4 pages, 32 of 87 steps; earlier estimates of 55% to 85% made a 20-minute build show 34 to 52 minutes).
+   minutes  : 30% to 50% of the minutes budget (the same 4-page build: 20 of 61 minutes; a 5-page one: 27 of 68).
    input    : every step re-sends the whole conversation, so each step reads TASK (the big prompt, ~12k tokens, +6k with skills, +1.5k per product screen)
               plus HISTORY (the conversation so far, ~40k on average over a run, + ~0.4k per image). 85% of that is a cache read (cheap), 15% is new or re-written (full price).
    output   : 1.5k tokens per step at the low end, 6k at the high end (a step that writes a whole page is the high end).
    cost     : low = low steps with low output; high = high steps with high output. The headline token numbers are the midpoint. */
 const TASK_TOKENS = 12_000, SKILLS_TOKENS = 6_000, SCREEN_TOKENS = 1_500, HISTORY_TOKENS = 40_000, IMAGE_TOKENS = 400, CACHED_SHARE = 0.85;
-const OUT_LOW = 1_500, OUT_HIGH = 6_000, USE_LOW = 0.55, USE_HIGH = 0.85;
+const OUT_LOW = 1_500, OUT_HIGH = 6_000, USE_LOW = 0.35, USE_HIGH = 0.6, TIME_LOW = 0.3, TIME_HIGH = 0.5;
 
 export function estimateBuild(o: { pages: number; screens?: number; images?: number; hasSkills?: boolean; model?: string }): BuildEstimate {
   const pages = Math.max(1, Math.floor(o.pages) || 1);
@@ -57,7 +58,7 @@ export function estimateBuild(o: { pages: number; screens?: number; images?: num
   const p = priceOf(o.model);
   const at = (steps: number, outPerStep: number) => { const inp = steps * perStepIn; return costOf(p!, inp, inp * CACHED_SHARE, steps * outPerStep); };
   const low = p ? cents(at(lowSteps, OUT_LOW)) : 0, high = p ? cents(at(highSteps, OUT_HIGH)) : 0;
-  const minutes = { low: Math.max(1, Math.round(b.minutes * USE_LOW)), high: Math.max(2, Math.round(b.minutes * USE_HIGH)) };
+  const minutes = { low: Math.max(1, Math.round(b.minutes * TIME_LOW)), high: Math.max(2, Math.round(b.minutes * TIME_HIGH)) };
   const basis = `About ${lowSteps} to ${highSteps} steps for ${pages} page${pages === 1 ? "" : "s"}, taking roughly ${minutes.low} to ${minutes.high} minutes (the build is stopped at ${b.steps} steps or ${b.minutes} minutes). `
     + `Each step re-reads the whole conversation, about ${whole(perStepIn / 1000)}k tokens, most of it from the cache. `
     + (p ? `${usd(low)} to ${usd(high)} at ${usd(p.input)} / ${usd(p.output)} per million input / output tokens; this is an estimate, and the real cost can differ.`

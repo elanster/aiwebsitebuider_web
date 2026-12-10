@@ -124,11 +124,69 @@ function fallbackContact(b: ContactBrief): string {
 
 /** Bind every contact link in the pages to the client's brief. A link the client did not supply is removed (social, map, WhatsApp) or unwrapped
     (a word like “Call us” keeps its text but loses the wrong address). A form with no client email becomes a plain contact line. */
+/* What removing a contact link can leave on a page (and did, in sites saved before the link was removed whole): the link's words on their own
+   ("Open in Google Maps" and its arrow icon, drawn as big as its box), a row or tile that only names a channel ("Email") with nothing to reach,
+   an empty list item, a sentence pointing at an address that is not there ("email us at ."), and words about a message form that was taken out. */
+const CHANNEL_WORDS = /^(open in (google )?maps?|get directions|view (it )?(on )?(the |a )?map|see (it )?on (the |a )?map|find us on (google )?maps|email us|e-mail us|send (us )?an? (e-?mail|message)|call us|call now|whatsapp( us)?|message us( on whatsapp)?|chat on whatsapp)$/i;
+const CHANNEL_LABEL = /^(e-?mail|email address|phone|telephone|tel|call|call us|whatsapp|mobile)$/i;
+const HOLLOW = /\s(?:at|to|on|via|is|:)\s*[.,;!?](?=\s|$)/;
+const FORM_TALK = /\b(write your message here|message here|the form (below|here)|fill (in|out) (the|this) form|opens in your own email app)\b/i;
+const sentences = (s: string) => s.split(/(?<=[.!?])\s+/);
+
+export function tidyContactLeftovers(html: string): { html: string; fixed: number } {
+  let fixed = 0; let cur = html;
+  for (let round = 0; round < 6; round++) {
+    const doc = parseDocument(cur, { withStartIndices: true, withEndIndices: true });
+    const edits: Edit[] = []; const hasForm = /<form\b/i.test(cur);
+    const span = (n: AnyNode) => { const p = pos(n); return p.startIndex != null && p.endIndex != null ? { start: p.startIndex, end: p.endIndex + 1 } : null; };
+    const textOf = (n: AnyNode): string => (n.type === "text" ? (n as unknown as { data: string }).data : isEl(n) && !/^(script|style|svg)$/i.test(n.name) ? n.children.map(textOf).join(" ") : "");
+    const inLink = (n: AnyNode) => { for (let e = n.parent as AnyNode | null; e; e = e.parent as AnyNode | null) if (isEl(e) && /^(a|button|script|style|template)$/i.test(e.name)) return true; return false; };
+    const taken = (s: { start: number; end: number }) => edits.some((e) => !(s.end <= e.start || s.start >= e.end));
+    const add = (s: { start: number; end: number } | null, text = "") => { if (s && !taken(s)) { edits.push({ ...s, text }); fixed++; } };
+    const walk = (n: AnyNode) => {
+      if (n.type === "text" && !inLink(n)) {
+        const raw = (n as unknown as { data: string }).data; const words = flat(unesc(raw)); const s = span(n); if (!s || !words) return;
+        const holder = n.parent && isEl(n.parent as AnyNode) ? (n.parent as Element).name : "";
+        if (CHANNEL_WORDS.test(words) && !/^(h[1-6]|strong|b|dt|label|legend|th|caption|figcaption|option|title)$/i.test(holder)) {
+          // the loose words, and a decorative icon right after them
+          const sib = n.parent && isEl(n.parent as AnyNode) ? (n.parent as Element).children : []; const i = sib.indexOf(n as never); let end = s.end;
+          for (let k = i + 1; k < sib.length; k++) { const x = sib[k]; if (x.type === "text" && !flat((x as unknown as { data: string }).data)) continue; if (isEl(x) && x.name === "svg" && /aria-hidden/i.test(cur.slice(span(x)!.start, span(x)!.start + 300).split(">")[0])) end = span(x)!.end; break; }
+          add({ start: s.start, end });
+          return;
+        }
+        const parts = sentences(raw); const keep = parts.filter((t) => !HOLLOW.test(" " + t) && (hasForm || !FORM_TALK.test(t)));
+        if (keep.length !== parts.length) {
+          const par = n.parent as AnyNode | null; const alone = par && isEl(par) && par.children.filter((c) => c.type !== "text" || flat((c as unknown as { data: string }).data)).length === 1;
+          if (!keep.length && alone && /^(p|li|span|small)$/i.test((par as Element).name)) add(span(par!)); else add(s, keep.join(" "));
+        }
+        return;
+      }
+      if (!isEl(n) || /^(script|style|svg|template)$/i.test(n.name)) return;
+      if (n.name === "li" && !flat(textOf(n)) && !/<(img|svg|input|iframe|video|picture|a)\b/i.test(cur.slice(span(n)?.start ?? 0, span(n)?.end ?? 0))) { add(span(n)); return; }
+      // a heading or bold label that only names a channel, in a row or tile with nothing to reach it by: the whole row or tile goes
+      if (/^(strong|b|dt|h[2-6]|span)$/i.test(n.name) && CHANNEL_LABEL.test(flat(textOf(n)))) {
+        let up = n.parent as AnyNode | null;
+        for (let k = 0; up && isEl(up) && k < 3; k++, up = up.parent as AnyNode | null) {
+          if (!(up.name === "li" || /\b(tile|card|item|row|info|contact|detail)/i.test(up.attribs.class ?? ""))) continue;
+          const r = span(up); if (!r) break; const inner = cur.slice(r.start, r.end); const txt = flat(textOf(up));
+          if (!/@|\d{5}|\+\d/.test(txt.replace(/\s/g, "")) && !/<(a|form|button|iframe|input)\b/i.test(inner) && txt.split(" ").length <= 12) add(r);
+          break;
+        }
+      }
+      n.children.forEach(walk);
+    };
+    doc.children.forEach(walk);
+    if (!edits.length) break;
+    cur = applyEdits(cur, edits);
+  }
+  return { html: cur, fixed };
+}
+
 export function bindContacts(files: DraftFile[], brief: ContactBrief): ContactResult {
   const notes: string[] = []; const ref = reference(files);
   const socials = socialLinks(brief), wa = waLink(brief), map = mapLink(brief);
   const phone = (brief.phone ?? "").trim(), mail = (brief.email ?? "").trim();
-  let changed = 0, links = 0, removedSocial = 0, formsBound = 0, formsRemoved = 0, ld = 0;
+  let changed = 0, links = 0, removedSocial = 0, formsBound = 0, formsRemoved = 0, ld = 0, tidied = 0;
 
   const out = files.map((f) => {
     if (f.b64 || !/\.html?$/i.test(f.path)) return f;
@@ -165,7 +223,26 @@ export function bindContacts(files: DraftFile[], brief: ContactBrief): ContactRe
         const set = (target: string) => { if (target && !sameUrl(href, target)) { const open = /^<a\b[^>]*>/i.exec(p.tag)?.[0] ?? p.tag; edits.push({ start: p.start, end: p.start + open.length, text: setAttr(open, "href", target) }); links++; changed++; } };
         // a link whose visible words ARE an address (a phone number, an email) must show the client's address too, not only point at it
         const relabel = (target: string, text: string) => { const open = /^<a\b[^>]*>/i.exec(p.tag)?.[0] ?? p.tag; edits.push({ start: p.start, end: p.end, text: setAttr(open, "href", target) + esc(text) + "</a>" }); links++; changed++; };
-        const drop = (always = false) => { if (!always && label && !/[\d@]/.test(label)) { edits.push({ start: p.start, end: p.end, text: innerOf(p.tag, "a") }); } else { edits.push({ start: p.start, end: p.end, text: "" }); removedSocial++; } changed++; };
+        // a button (its class, or an icon inside) goes whole: unwrapped it would leave loose words and an icon with no size, drawn as big as its box.
+        // a row that only held this address under a short label ("Email") goes with it, so no empty label is left behind
+        const buttonLike = /\bclass\s*=\s*["'][^"']*\b(btn|button|cta)/i.test(/^<a\b[^>]*>/i.exec(p.tag)?.[0] ?? "") || /<(svg|img)\b/i.test(p.tag);
+        const row = (): { start: number; end: number } | null => {
+          let up = n.parent as AnyNode | null;
+          for (let k = 0; up && isEl(up) && k < 3; k++, up = up.parent as AnyNode | null) {
+            if (!/^(li|dd|tr|p)$/.test(up.name) && !/\b(item|row|info|contact|detail)/i.test(up.attribs.class ?? "")) continue;
+            const r = at(up); if (!r || (r.tag.match(/<a\b/gi) ?? []).length !== 1) return null;
+            const rest = flat(r.tag.replace(p.tag, " ").replace(/<[^>]*>/g, " ")); return rest.length <= 24 ? r : null;
+          }
+          return null;
+        };
+        // its words stay only when the link sits inside a sentence ("find us on Google Maps, beside the hall"); a link that stood alone
+        // ("Open in Google Maps" in a button row) unwrapped became loose words with nothing to click
+        const inSentence = (() => { const par = n.parent as AnyNode | null; if (!par || !isEl(par) || !/^(p|span|li|dd|td|small|em|strong|label|figcaption|blockquote)$/.test(par.name)) return false; const r = at(par); if (!r) return false; return flat(r.tag.replace(p.tag, " ").replace(/<[^>]*>/g, " ")).split(" ").filter(Boolean).length >= 3; })();
+        const drop = (always = false) => {
+          if (!always && !buttonLike && label && !/[\d@]/.test(label) && inSentence) edits.push({ start: p.start, end: p.end, text: innerOf(p.tag, "a") });
+          else { const r = buttonLike ? null : row(); if (r) { edits.push({ start: r.start, end: r.end, text: "" }); dead.push(r); } else edits.push({ start: p.start, end: p.end, text: "" }); removedSocial++; }
+          changed++;
+        };
         if (/^tel:/i.test(href)) { if (phone) { if (/^[\s()+\d.\-]{5,}$/.test(label)) relabel(phoneHref(phone), phone); else if (!samePhone(href, phone)) set(phoneHref(phone)); } else drop(); return; }
         if (/^mailto:/i.test(href)) { if (mail) { if (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(label)) relabel(`mailto:${mail}`, mail); else if (!sameEmail(href, mail)) set(`mailto:${mail}`); } else drop(); return; }
         if (/^https?:\/\//i.test(href) || /^\/\//.test(href)) {
@@ -223,10 +300,11 @@ export function bindContacts(files: DraftFile[], brief: ContactBrief): ContactRe
       doc.children.forEach((c) => walkText(c, false));
     }
 
-    if (!edits.length) return f;
-    const content = applyEdits(f.content, edits);
-    return content === f.content ? f : { ...f, content };
+    const bound = edits.length ? applyEdits(f.content, edits) : f.content;
+    const t = tidyContactLeftovers(bound); if (t.fixed) { changed += t.fixed; tidied += t.fixed; }
+    return t.html === f.content ? f : { ...f, content: t.html };
   });
+  if (tidied) notes.push(`${tidied} leftover(s) of removed contact links were cleaned up (loose link words and arrows, empty contact rows, sentences pointing at an address that is not there).`);
 
   if (links) notes.push(`${links} contact link(s) now use your own phone, email, WhatsApp, map or social address.`);
   if (removedSocial) notes.push(`${removedSocial} contact link(s) the reference had (social, map or WhatsApp) were removed because you did not give that address.`);

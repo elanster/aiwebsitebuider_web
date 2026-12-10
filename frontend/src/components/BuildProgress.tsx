@@ -13,7 +13,10 @@ const WEIGHT: Record<string, number> = { "Reading the reference": 8, "Building t
 export function progressShare(p: Progress): number {
   const w = p.parts.map((n) => WEIGHT[n] ?? 8); const all = w.reduce((a, b) => a + b, 0) || 1;
   const done = w.slice(0, p.part).reduce((a, b) => a + b, 0);
-  const inPart = p.step && p.maxSteps ? Math.min(0.95, p.step / p.maxSteps) : 0.1;
+  // maxSteps is the most the AI MAY take, not what it takes: real builds stop at about 28-42% of it (4 pages: 24 of 87 steps in the main part). Measuring against
+  // the maximum made a build 10 minutes from done say "about 45 minutes left". Expected = a third of the maximum, and never less than a few steps ahead of now.
+  const expected = p.maxSteps ? Math.min(p.maxSteps, Math.max((p.step ?? 0) + 3, Math.round(p.maxSteps * 0.33))) : 0;
+  const inPart = p.step && expected ? Math.min(0.95, p.step / expected) : 0.1;
   return Math.min(0.99, (done + w[p.part] * inPart) / all);
 }
 const mins = (ms: number) => { const m = Math.round(ms / 60_000); return m < 1 ? "less than a minute" : m === 1 ? "about 1 minute" : `about ${m} minutes`; };
@@ -28,7 +31,7 @@ export function BuildProgress({ progress, startedAt, step }: { progress?: Progre
   const name = progress.parts[progress.part];
   return (<div role="status" aria-live="polite" style={{ display: "grid", gap: 8, fontSize: 13.5 }}>
     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-      <b>Part {progress.part + 1} of {progress.parts.length}: {name}{progress.step ? ` (step ${progress.step} of at most ${progress.maxSteps})` : ""}</b>
+      <b>Part {progress.part + 1} of {progress.parts.length}: {name}{progress.step ? ` (step ${progress.step}, at most ${progress.maxSteps})` : ""}</b>
       <span className="mut">{Math.round(share * 100)}%{spent ? ` · ${mins(spent)} so far` : ""}{left ? ` · ${mins(left)} left (estimate)` : ""}</span>
     </div>
     <div aria-hidden style={{ height: 8, borderRadius: 99, background: "var(--line, #e5e7eb)", overflow: "hidden" }}>

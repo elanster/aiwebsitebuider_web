@@ -6,6 +6,7 @@ import { SECTION_LIBRARY } from "./sections";
 import { insertSection } from "./sectioninsert";
 import { bindTokens, siteTokens } from "./sitetokens";
 import { mergeAttrs } from "./elementstyle";
+import { addKitModules } from "./motionkit";
 
 /* Page management for a draft: add, rename, change the address of, duplicate, hide and delete whole pages, edit a page's search details, and
    manage the navigation menu. A draft is a set of plain files, so a page is an .html file; the menu is the links inside <nav> (or <header>)
@@ -176,6 +177,14 @@ export function addToMenu(files: DraftFile[], target: string, label: string): Dr
     if (f.path === target && !navItems(f.content, f.path, h).length) return null;
     const items = navItems(f.content, f.path, h); if (!items.length) return null;
     if (items.some((i) => i.target === target)) return null;
+    // A menu link with the same words that jumps to a spot on another page ("Services" → index.html#services) now opens the new page instead,
+    // so the menu does not show the same name twice.
+    const same = items.filter((i) => !i.cta && i.label.toLowerCase() === flat(label).toLowerCase() && i.href.includes("#")).sort((x, y) => y.aStart - x.aStart);
+    if (same.length) {
+      let html = f.content;
+      for (const i of same) { const a = html.slice(i.aStart, i.aEnd); const gt = a.indexOf(">") + 1; html = html.slice(0, i.aStart) + mergeAttrs(a.slice(0, gt), { href: relHref(f.path, target) }) + a.slice(gt) + html.slice(i.aEnd); }
+      return html;
+    }
     const plain = items.filter((i) => !i.cta); const src = plain[plain.length - 1] ?? items[items.length - 1];
     let raw = stripActive(src.raw);
     const newHref = relHref(f.path, target);
@@ -239,6 +248,68 @@ export function relabelMenu(files: DraftFile[], target: string, label: string): 
     return html;
   });
 }
+/* ---- Dropdowns. A page can sit UNDER another page in the menu: the parent's entry becomes a button that opens a small panel holding the parent page
+   ("Services overview") and its sub-pages. The markup is the motion kit's ready dropdown (data-menu / data-menu-button / data-menu-panel): it opens on
+   click and on hover, closes on Escape or a click outside, and folds flat inside the phone menu. One level deep, like most site menus. ---- */
+const inPanel = (el: Element | null): Element | null => { for (let e = el; e; e = e.parent as Element | null) { if (e.attribs && e.attribs["data-menu-panel"] !== undefined) return e; } return null; };
+const groupOf = (el: Element | null): Element | null => { for (let e = el; e; e = e.parent as Element | null) { if (e.attribs && e.attribs["data-menu"] !== undefined) return e; } return null; };
+const spanOf = (html: string, el: Element) => { const p = pos(el); return p.startIndex != null && p.endIndex != null ? { start: p.startIndex, end: p.endIndex + 1, raw: html.slice(p.startIndex, p.endIndex + 1) } : null; };
+const plainA = (raw: string) => { const a = /<a\b[\s\S]*?<\/a>/i.exec(raw)?.[0] ?? raw; return stripActive(a); };
+
+/** Which page each sub-page sits under in the home page's menu: { "team.html": "about.html" }. */
+export function menuParents(files: DraftFile[]): Record<string, string> {
+  const home = files.find((f) => f.path === homePath(files)); if (!home) return {};
+  const out: Record<string, string> = {}; const items = navItems(home.content, home.path, have(files));
+  for (const i of items) {
+    const panel = inPanel(i.parent); if (!panel || !i.target) continue;
+    const first = items.find((x) => x.target && inPanel(x.parent) === panel);
+    if (first && first.target && first.target !== i.target) out[i.target] = first.target;
+  }
+  return out;
+}
+
+/** Puts `target` under `parent` in every menu (the parent's entry turns into a dropdown the first time), or, with parent null, back on the top level. */
+export function nestInMenu(files: DraftFile[], target: string, parent: string | null, label?: string): { ok: true; files: DraftFile[] } | { ok: false; error: string } {
+  const h = have(files);
+  if (parent === target) return { ok: false, error: "A page cannot sit under itself." };
+  if (parent && menuParents(files)[parent]) return { ok: false, error: "That page is itself inside a dropdown. Choose a page on the top level of the menu." };
+  if (parent && !menuOf(files).some((m) => m.path === parent)) return { ok: false, error: "That page is not in the menu. Add it to the menu first." };
+  if (parent && Object.values(menuParents(files)).includes(target)) return { ok: false, error: "That page has its own dropdown. Move its sub-pages out first." };
+  const name = label || menuOf(files).find((m) => m.path === target)?.label || slugOf(target);
+  // 1) out of wherever it is now; a dropdown left with only its own page turns back into a plain link
+  let next = removeFromMenu(files, target);
+  next = edit(next, (f) => {
+    const doc = parseDocument(f.content, { withStartIndices: true, withEndIndices: true }); const groups: Element[] = [];
+    const walk = (ns: AnyNode[]) => { for (const n of ns) if (isEl(n)) { if (n.attribs["data-menu"] !== undefined && n.attribs["data-cms-drop"] !== undefined) groups.push(n); walk(n.children); } }; walk(doc.children);
+    let html = f.content;
+    for (const g of groups.reverse()) {
+      const s = spanOf(f.content, g); if (!s) continue; const links = s.raw.match(/<a\b[\s\S]*?<\/a>/gi) ?? [];
+      if (links.length === 1) html = html.slice(0, s.start) + links[0].replace(/\sdata-cms-overview(="")?/, "") + html.slice(s.end);
+    }
+    return html;
+  });
+  if (!parent) return { ok: true, files: addToMenus(next, target, name) };
+  // 2) into the parent's dropdown on every page that lists the parent
+  next = edit(next, (f) => {
+    const items = navItems(f.content, f.path, h); const p = items.find((i) => i.target === parent && !i.cta && (!inPanel(i.parent) || groupOf(i.parent)?.attribs["data-cms-drop"] !== undefined)); if (!p) return null;
+    const childA = setAnchorText(mergeAttrs(`<a href="">`, { href: relHref(f.path, target), ...(f.path === target ? { "aria-current": "page" } : {}) }) + "x</a>", name);
+    const g = groupOf(p.parent);
+    if (g && g.attribs["data-cms-drop"] !== undefined) {   // the dropdown is already there: the new page goes at the end of its panel
+      const panelEl = (function find(ns: AnyNode[]): Element | null { for (const n of ns) if (isEl(n)) { if (n.attribs["data-menu-panel"] !== undefined) return n; const r = find(n.children); if (r) return r; } return null; })(g.children);
+      const ps = panelEl && spanOf(f.content, panelEl); if (!ps) return null;
+      const close = ps.raw.lastIndexOf("</"); return f.content.slice(0, ps.start + close) + childA + f.content.slice(ps.start + close);
+    }
+    // the parent's own link becomes the dropdown's button (same classes, so it looks like the other menu words) and the first line of its panel
+    const a = f.content.slice(p.aStart, p.aEnd); const cls = /\sclass\s*=\s*["']([^"']*)["']/i.exec(a)?.[1] ?? "";
+    const current = /aria-current/i.test(a) || f.path === target;
+    const overview = plainA(a).replace(/^<a\b/i, "<a data-cms-overview");
+    const btn = `<button type="button" data-menu-button aria-expanded="false"${cls ? ` class="${cls.split(/\s+/).filter((k) => !/^(active|current|is-active|is-current)$/i.test(k)).join(" ")}"` : ""}${current ? ' data-current=""' : ""}>${esc(p.label)}</button>`;
+    const drop = `<div class="nav-drop" data-menu data-cms-drop>${btn}<div class="nav-drop-panel" data-menu-panel hidden>${overview}${childA}</div></div>`;
+    return f.content.slice(0, p.aStart) + drop + f.content.slice(p.aEnd);
+  });
+  return { ok: true, files: addKitModules(next, ["menu"]) };
+}
+
 /** Puts the menu entries in the given page order on every page (entries that are not pages, such as outside links, keep their places). */
 export function reorderMenu(files: DraftFile[], order: string[]): DraftFile[] {
   const h = have(files); const rank = (p: string | null) => { const i = p ? order.indexOf(p) : -1; return i < 0 ? 9999 : i; };
@@ -257,9 +328,9 @@ export function reorderMenu(files: DraftFile[], order: string[]): DraftFile[] {
 }
 
 /* ---------- listing ---------- */
-export type PageInfo = { path: string; slug: string; title: string; description: string; h1: string; home: boolean; status: "published" | "draft"; inNav: boolean; navLabel: string; noindex: boolean; sections: number; inLinks: number };
+export type PageInfo = { path: string; slug: string; title: string; description: string; h1: string; home: boolean; status: "published" | "draft"; inNav: boolean; navLabel: string; /** the page it sits under in a menu dropdown, if any */ under: string; noindex: boolean; sections: number; inLinks: number };
 export function listPages(files: DraftFile[], source: unknown): PageInfo[] {
-  const st = readState(source); const pages = htmlPages(files); const home = homePath(files); const menu = menuOf(files); const h = have(files);
+  const st = readState(source); const pages = htmlPages(files); const home = homePath(files); const menu = menuOf(files); const h = have(files); const parents = menuParents(files);
   const inLinks = new Map<string, number>();
   for (const f of pages) for (const m of f.content.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']*)["']/gi)) { const t = resolveLink(f.path, m[1], h); if (t && t !== f.path) inLinks.set(t, (inLinks.get(t) ?? 0) + 1); }
   const rank = (p: string) => { const i = st.order.indexOf(p); if (i >= 0) return i; const m = menu.findIndex((x) => x.path === p); return m >= 0 ? 1000 + m : p === home ? -1 : 5000; };
@@ -267,7 +338,7 @@ export function listPages(files: DraftFile[], source: unknown): PageInfo[] {
     const meta = readMeta(f.content); const m = menu.find((x) => x.path === f.path);
     const doc = parseDocument(f.content); const h1 = (function find(ns: AnyNode[]): string { for (const n of ns) { if (!isEl(n)) continue; if (n.name === "h1") return flat(textOf(n)); const r = find(n.children); if (r) return r; } return ""; })(doc.children);
     return { path: f.path, slug: slugOf(f.path), title: meta.title || h1 || slugOf(f.path), description: meta.description, h1, home: f.path === home, status: st.status[f.path] === "draft" && f.path !== home ? "draft" : "published",
-      inNav: !!m, navLabel: m?.label ?? "", noindex: meta.noindex, sections: listSections(f.content).filter((s) => s.kind !== "header" && s.kind !== "footer").length, inLinks: inLinks.get(f.path) ?? 0 };
+      inNav: !!m || !!parents[f.path], navLabel: m?.label ?? "", under: parents[f.path] ?? "", noindex: meta.noindex, sections: listSections(f.content).filter((s) => s.kind !== "header" && s.kind !== "footer").length, inLinks: inLinks.get(f.path) ?? 0 };
   }).sort((a, b) => (a.home ? -1 : b.home ? 1 : rank(a.path) - rank(b.path) || a.path.localeCompare(b.path)));
 }
 /** Pages (and how many links in each) that link to `target` from their body or menu. */
@@ -297,17 +368,28 @@ type Out = { ok: true; files: DraftFile[]; source: unknown; path?: string; notes
 const MAX_PAGES = 60;
 
 export type TemplateKey = "blank" | "text" | "about" | "services" | "contact" | "faq" | "gallery" | "team" | "copy";
-export const PAGE_TEMPLATES: { key: TemplateKey; label: string; hint: string; blocks: string[] }[] = [
+/** `lead` is the line under the page's banner heading (the banner itself is the home page's own hero, see bannerFrom). */
+export const PAGE_TEMPLATES: { key: TemplateKey; label: string; hint: string; blocks: string[]; lead?: string }[] = [
   { key: "blank", label: "Blank page", hint: "Your header and footer with just a heading. Add what you like.", blocks: [] },
   { key: "text", label: "Text page", hint: "A heading and a column of text, for policies or a simple message.", blocks: ["_text"] },
-  { key: "about", label: "About", hint: "Heading, team and a call to action.", blocks: ["team", "cta"] },
-  { key: "services", label: "Services or ministries", hint: "Heading, a list of what you offer, and a call to action.", blocks: ["features", "cta"] },
-  { key: "contact", label: "Contact", hint: "Heading with contact details and a form.", blocks: ["contact"] },
-  { key: "faq", label: "Questions", hint: "Heading and an FAQ list.", blocks: ["faq"] },
-  { key: "gallery", label: "Gallery", hint: "Heading and a grid of pictures.", blocks: ["gallery"] },
-  { key: "team", label: "People", hint: "Heading and a grid of portraits.", blocks: ["team"] },
+  { key: "about", label: "About", hint: "Heading, team and a call to action.", blocks: ["team", "cta"], lead: "Who we are, how we work and the people you will meet." },
+  { key: "services", label: "Services or ministries", hint: "Heading, a list of what you offer, and a call to action.", blocks: ["features", "cta"], lead: "What we can do for you, and how to get started." },
+  { key: "contact", label: "Contact", hint: "Heading with contact details and a form.", blocks: ["contact"], lead: "How to reach us. We reply as soon as we can." },
+  { key: "faq", label: "Questions", hint: "Heading and an FAQ list.", blocks: ["faq"], lead: "Answers to the questions we hear most often." },
+  { key: "gallery", label: "Gallery", hint: "Heading and a grid of pictures.", blocks: ["gallery"], lead: "A look at some of our recent work." },
+  { key: "team", label: "People", hint: "Heading and a grid of portraits.", blocks: ["team"], lead: "The people you will meet." },
   { key: "copy", label: "Copy of another page", hint: "Start from a page you already have.", blocks: [] },
 ];
+/** Which of the site's own sections can stand in for a library block, by its heading (or kind). The site's own section already has the site's
+    look, so a new page reads as part of the same website; the library design is used only when the site has no such section. */
+const SITE_BLOCK: Record<string, { kinds: string[]; label?: RegExp }> = {
+  features: { kinds: ["services", "generic", "gallery"], label: /servic|ministr|programs?\b|what we (do|offer)|we offer|our work/i },
+  team: { kinds: ["team", "about", "generic"], label: /team|staff|people|leaders?|pastors?|who we are|meet/i },
+  cta: { kinds: ["cta"] },
+  contact: { kinds: ["contact"] },
+  faq: { kinds: ["faq"] },
+  gallery: { kinds: ["gallery", "generic"], label: /gallery|photos?|portfolio|our work|projects/i },
+};
 const heading = (title: string) => `<section style="max-width:1100px;margin:0 auto;padding:72px 24px 24px"><h1 style="margin:0;font-size:clamp(2rem,5vw,3.25rem);line-height:1.1">${esc(title)}</h1></section>`;
 const textBlock = `<section style="max-width:1100px;margin:0 auto;padding:16px 24px 72px"><div style="max-width:760px"><p style="line-height:1.7;margin:0 0 16px">Write your text here. Click it to change it.</p><p style="line-height:1.7;margin:0">Add another paragraph, a picture or a button from the Add section bar.</p></div></section>`;
 
@@ -316,11 +398,54 @@ export const slugFrom = (title: string) => title.toLowerCase().normalize("NFKD")
 const brandOf = (title: string) => { const m = /^(.*?)\s*[|–—-]\s*([^|–—-]+)$/.exec(title); return m ? m[2].trim() : ""; };
 const pageTitleFor = (homeTitle: string, title: string) => { const b = brandOf(homeTitle); return b && b.toLowerCase() !== title.toLowerCase() ? `${title} | ${b}` : title; };
 
+/** Links to a spot on the same page ("#services") that the copied block does not contain go back to that spot on the home page. */
+function homeAnchors(html: string, home: string): string {
+  const ids = new Set([...html.matchAll(/\sid\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]));
+  return html.replace(/(<a\b[^>]*?\shref\s*=\s*)(["'])#([^"']+)\2/gi, (m, pre: string, q: string, id: string) => (ids.has(id) ? m : `${pre}${q}${home}#${id}${q}`));
+}
+/** Text of one element replaced (its markup kept); `text` null removes the element. */
+function setElText(html: string, el: Element, text: string | null): string {
+  const p = pos(el); if (p.startIndex == null || p.endIndex == null) return html;
+  if (text === null) return cleanIndent(html, p.startIndex, p.endIndex + 1);
+  const open = html.indexOf(">", p.startIndex) + 1; const close = html.lastIndexOf("</", p.endIndex);
+  return open > 0 && close >= open ? html.slice(0, open) + esc(text) + html.slice(close) : html;
+}
+/** The banner of a new page: the home page's own hero (same picture, colours, motion and layout), with the page's name as its heading and a
+    line about the page under it. Null when the home page has no hero, so the caller falls back to a plain heading. */
+export function bannerFrom(homeHtml: string, title: string, lead?: string): string | null {
+  const hero = listSections(homeHtml).find((s) => s.kind === "hero" && s.tag !== "header" && s.tag !== "nav"); if (!hero) return null;
+  let html = homeHtml.slice(hero.start, hero.end);
+  const find = (name: string, after = -1): Element | null => {
+    const doc = parseDocument(html, { withStartIndices: true, withEndIndices: true }); let hit = null as Element | null;
+    const walk = (ns: AnyNode[]) => { for (const n of ns) { if (hit || !isEl(n)) continue; if (n.name === name && (pos(n).startIndex ?? -1) > after) { hit = n; return; } walk(n.children); } };
+    walk(doc.children); return hit;
+  };
+  const h1 = find("h1"); if (!h1) return null;
+  html = setElText(html, h1, title);
+  const h1End = html.indexOf("</h1>") + 5; const p = find("p", h1End - 1);
+  if (p) html = setElText(html, p, lead ?? null);
+  return html;
+}
+/** The site's own section that can stand in for library block `key` (see SITE_BLOCK), home page first. Tiny blocks (a bare heading) do not count. */
+export function siteSection(files: DraftFile[], key: string): string | null {
+  const want = SITE_BLOCK[key]; if (!want) return null;
+  const home = homePath(files); const pages = htmlPages(files).sort((a, b) => (a.path === home ? -1 : b.path === home ? 1 : 0));
+  for (const f of pages) for (const s of listSections(f.content)) {
+    if (!want.kinds.includes(s.kind) || s.end - s.start < 600) continue;
+    if (want.label && !want.label.test(s.label)) continue;
+    return f.content.slice(s.start, s.end);
+  }
+  return null;
+}
+
 /** A new page built from the home page's own header, footer, scripts and styles, with new content in the middle. */
-function shellFrom(files: DraftFile[], title: string, description: string, blocks: string[], raw?: string): string | null {
+function shellFrom(files: DraftFile[], title: string, description: string, blocks: string[], raw?: string, lead?: string): string | null {
   const homeF = files.find((f) => f.path === homePath(files) && !f.b64); if (!homeF) return null;
-  const tokens = siteTokens(files, homeF.path);
-  const content = raw !== undefined ? raw : [heading(title), ...blocks.map((k) => (k === "_text" ? textBlock : SECTION_LIBRARY.find((t) => t.key === k)?.variants[0]?.html ?? ""))].filter(Boolean).map((b) => bindTokens(b, tokens)).join("\n");
+  const tokens = siteTokens(files, homeF.path); const bind = (b: string) => bindTokens(b, tokens);
+  const homeFile = slugOf(homeF.path) + ".html";
+  const banner = raw === undefined ? bannerFrom(homeF.content, title, description || lead) : null;
+  // "#spot" links stay on the new page when it has that spot (the banner's "See our services" and the copied services block), else go to the home page
+  const content = raw !== undefined ? raw : homeAnchors([banner ?? bind(heading(title)), ...blocks.map((k) => (k === "_text" ? bind(textBlock) : siteSection(files, k) ?? bind(SECTION_LIBRARY.find((t) => t.key === k)?.variants[0]?.html ?? "")))].filter(Boolean).join("\n"), homeFile);
   let html = homeF.content; const secs = listSections(html);
   const middle = secs.filter((s) => s.kind !== "header" && s.kind !== "footer").sort((a, b) => b.start - a.start);
   let at = -1;
@@ -353,7 +478,7 @@ export function addPage(files: DraftFile[], source: unknown, a: AddInput): Out {
     html = writeMeta(stripActive(src.content), { title: pageTitleFor(titleOf(src.content), title), description: a.description ?? "" });
   } else {
     const t = PAGE_TEMPLATES.find((x) => x.key === a.template); if (!t) return { ok: false, error: "That page type does not exist." };
-    html = shellFrom(files, title, a.description ?? "", t.blocks);
+    html = shellFrom(files, title, a.description ?? "", t.blocks, undefined, t.lead);
   }
   if (html === null) return { ok: false, error: "Could not build the page from your home page. Add it with “Copy of another page”." };
   let next: DraftFile[] = [...files, { path, content: html }];

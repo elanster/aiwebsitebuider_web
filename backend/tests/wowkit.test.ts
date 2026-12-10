@@ -76,8 +76,9 @@ test("wow kit: size growth", () => {
   const sizes = (ids: string[]) => { const f = buildKit(KIT.filter((m) => ids.includes(m.id))).files; return { js: f.find((x) => x.path === "js/kit.js")!.content.length, css: f.find((x) => x.path === "css/kit.css")!.content.length }; };
   const before = sizes(ORIGINAL), after = sizes(KIT.map((m) => m.id));
   console.log(`kit.js ${before.js} -> ${after.js} bytes (+${after.js - before.js}), kit.css ${before.css} -> ${after.css} bytes (+${after.css - before.css}), doc ${buildKit(KIT).doc.length} chars`);
-  assert.ok(after.js - before.js < 40_000, "kit.js grew by a reasonable amount");
-  assert.ok(after.css - before.css < 24_000, "kit.css grew by a reasonable amount");
+  // the whole kit; a site ships only the modules its pages use (pruneKit). Raised from 40k/24k for the Consilio-gap modules (motionkit-extra.ts) and the motion-survey modules (motionkit-survey.ts).
+  assert.ok(after.js - before.js < 52_000, "kit.js grew by a reasonable amount");
+  assert.ok(after.css - before.css < 32_000, "kit.css grew by a reasonable amount");
 });
 
 const BODY = `<style>:root{--bg:#ffffff;--ink:#111111;--accent:#2563eb}body{margin:0;background:var(--bg);color:var(--ink)}.card{width:62vw;height:200px;background:var(--bg-alt,#eee)}</style>

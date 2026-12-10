@@ -556,6 +556,15 @@ const SPACER: ElementType = {
   variants: [["s1", "Small", 32], ["s2", "Medium", 72], ["s3", "Large", 128]].map(([id, name, h]) => ({ id: id as string, name: name as string, description: `${h}px of empty space.`, render: (): Rendered => ({ html: `<div aria-hidden="true" style="height:${h}px;background:${bg}"></div>`, files: [] }) })),
 };
 
+/** A video file for a <video> element (a background video): an https address or a path on the site, ending .mp4, .webm, .mov or .m4v; null for anything else. */
+export function videoFile(raw: string): string | null {
+  const s = raw.trim(); if (!s || s.length > 500 || /["'<>\s\\]/.test(s)) return null;
+  const path = s.split(/[?#]/)[0];
+  if (!/\.(mp4|webm|mov|m4v)$/i.test(path)) return null;
+  if (/^https:\/\//i.test(s)) { try { return new URL(s).protocol === "https:" ? s : null; } catch { return null; } }
+  return /^[a-z0-9][\w./-]*$/i.test(s) && !s.includes("..") ? s : null;
+}
+
 /** The embed address for a pasted link from any of the supported services (to change a video or player that is already on the page), or null. */
 export function embedSrc(raw: string): string | null {
   const u = parse(raw); if (!u) return null;

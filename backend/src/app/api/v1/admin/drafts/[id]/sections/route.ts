@@ -15,6 +15,7 @@ import { briefOf, fillContent, siteFacts } from "@/lib/sitecontent";
 import { draftFields } from "@/lib/draftfields";
 import { apply as applyMotion } from "@/lib/motionedit";
 import { addKitModules, kitInline, kitNeeds } from "@/lib/motionkit";
+import { fillNavLinks } from "@/lib/sitenav";
 import { commitDraft } from "@/lib/drafthistory";
 import { loadDraft } from "@/lib/draftcache";
 
@@ -81,7 +82,17 @@ export const PUT = admin<Ctx>(async (req, c) => {
   } else {
     // a navbar or footer replaces the page's own (one step in History, so it can be undone); a hero goes to the top of the main area
     const place = d.kind === "section" ? SECTION_LIBRARY.find((t) => t.key === d.type)?.place : undefined;
-    if (place) {
+    if (place === "header" && /\bdata-cms-navlinks\b/.test(snippet)) {
+      // a menu header goes on every page, each with the site's real pages and dropdowns and its own page marked as the current one
+      const pages = files.filter((f) => !f.b64 && /\.html?$/i.test(f.path)); const out = new Map<string, string>();
+      for (const p of pages) { const r = placeSection(p.content, fillNavLinks(snippet, files, p.path), "header"); if (r.inserted) out.set(p.path, repairPage(p.path, r.html).html); }
+      if (!out.has(d.file)) return fail("Could not find a place to add it on that page", 422);
+      html = out.get(d.file)!; where = ` on ${out.size} page${out.size === 1 ? "" : "s"}`;
+      const nextAll: DraftFile[] = [...files.map((f) => (out.has(f.path) ? { ...f, content: out.get(f.path)! } : f)), ...extra.map((e) => ({ path: e.path, content: e.content }))];
+      const withKit = addKitModules(nextAll, [...new Set([...kitNeeds(snippet), "menu"])]);
+      await commitDraft(cur, withKit, `Added ${what.toLowerCase()}${where}`);
+      return json({ ok: true, files: withKit, textFields: draftFields(withKit) });
+    } else if (place) {
       const r = placeSection(file.content, snippet, place);
       if (!r.inserted) return fail("Could not find a place to add it on that page", 422);
       html = place === "header" ? repairPage(d.file, r.html).html : r.html;   // the new header's skip link needs an id on the page's main area

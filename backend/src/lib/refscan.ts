@@ -7,7 +7,8 @@ import { motionScript, entranceScript, type CapturedMotion } from "./refmotion";
 import { HERO_TRACK, heroMoves, heroTimelineLines, type HeroTrack } from "./refhero";
 import { FRAME_PROBE, frameLines, type Frame } from "./refframe";
 import { FOOTER_PROBE, footerLines, type Footer } from "./reffooter";
-import { COMPONENT_PROBE, componentLines, type SeenComponent } from "./refcomponents";
+import { COMPONENT_PROBE, canvasLook, componentLines, type SeenComponent } from "./refcomponents";
+import sharp from "sharp";
 import { SPACING_PROBE, type Spacing } from "./spacingcheck";
 import { BOT_WALL_PROBE, WALL_NOTE } from "./botwall";
 
@@ -26,6 +27,7 @@ export type Scan = { styled: number; anim: number; trans: number; pictures: numb
 
 const SCAN = `(function(){
 function cs(e){return getComputedStyle(e);}
+function kidsOf(p){var o=[],c=p.children||[];for(var i=0;i<c.length;i++){if(cs(c[i]).display==='contents')o=o.concat(kidsOf(c[i]));else o.push(c[i]);}return o;}
 function bgOf(e){var x=e;for(var i=0;i<14&&x;i++){var c=cs(x).backgroundColor;if(c&&c!=='rgba(0, 0, 0, 0)'&&c!=='transparent')return c;x=x.parentElement;}return 'rgb(255, 255, 255)';}
 function lum(c){var m=c.match(/[0-9.]+/g);if(!m||m.length<3)return 1;return (0.2126*(+m[0])+0.7152*(+m[1])+0.0722*(+m[2]))/255;}
 function hex(c){var m=c.match(/[0-9.]+/g);if(!m||m.length<3)return c;function h(n){n=Math.round(+n);return (n<16?'0':'')+n.toString(16);}return '#'+h(m[0])+h(m[1])+h(m[2]);}
@@ -39,15 +41,15 @@ for(var i=0;i<all.length&&i<5000;i++){var e=all[i],s=cs(e);if(s.position==='stic
 var list=[];for(var q in fam)list.push(fam[q]);list.sort(function(a,b){return b.count-a.count;});out.families=list.slice(0,8);
 var h1=document.querySelector('h1');if(h1){var hs=cs(h1);out.h1={size:hs.fontSize,weight:hs.fontWeight,tracking:hs.letterSpacing,family:hs.fontFamily.split(',')[0].replace(/["']/g,'')};}
 var bk=null,bc=0;for(var q2 in lfam){if(lfam[q2]>bc){bc=lfam[q2];bk=q2;}}if(bk){var pr=bk.split('|');out.body={family:pr[0],size:pr[1]};}
-var cand=[];for(var j=0;j<all.length&&j<6000;j++){var el=all[j],r2=el.getBoundingClientRect();if(r2.width>=innerWidth*0.85&&r2.height>=220&&r2.height<=2600&&r2.top+scrollY>-20&&cs(el).position!=='absolute'&&cs(el).position!=='fixed')cand.push({el:el,top:r2.top+scrollY,h:r2.height});}
+var cand=[];for(var j=0;j<all.length&&j<6000;j++){var el=all[j],r2=el.getBoundingClientRect();if(!(el instanceof SVGElement)&&r2.width>=innerWidth*0.85&&r2.height>=220&&r2.height<=4200&&r2.top+scrollY>-20&&cs(el).position!=='absolute'&&cs(el).position!=='fixed')cand.push({el:el,top:r2.top+scrollY,h:r2.height});}
 cand.sort(function(a,b){return a.top-b.top||b.h-a.h;});var chosen=[];
 for(var c=0;c<cand.length;c++){var cc=cand[c],clash=false;for(var d=0;d<chosen.length;d++){var o=chosen[d],ov=Math.min(o.top+o.h,cc.top+cc.h)-Math.max(o.top,cc.top);if(ov>0.5*Math.min(o.h,cc.h)){clash=true;break;}}if(!clash)chosen.push(cc);}
 chosen.sort(function(a,b){return a.top-b.top;});
 for(var n=0;n<chosen.length&&n<24;n++){var b=chosen[n],el2=b.el,bg=bgOf(el2),st=0,cols=1;var kids=el2.querySelectorAll('*');for(var z=0;z<kids.length&&z<800;z++){if(cs(kids[z]).position==='sticky')st++;}
- var flow=[].slice.call(el2.children).filter(function(k){var p=cs(k).position,q=k.getBoundingClientRect();return p!=='absolute'&&p!=='fixed'&&q.width>40&&q.height>40;});var rs=flow.map(function(k){return k.getBoundingClientRect();});
+ var flow=kidsOf(el2).filter(function(k){var p=cs(k).position,q=k.getBoundingClientRect();return p!=='absolute'&&p!=='fixed'&&q.width>40&&q.height>40;});var rs=flow.map(function(k){return k.getBoundingClientRect();});
  for(var a=0;a<rs.length;a++){var row=1;for(var c2=0;c2<rs.length;c2++){if(c2!==a&&rs[c2].top<rs[a].bottom-20&&rs[c2].bottom>rs[a].top+20&&(rs[c2].left>=rs[a].right-4||rs[c2].right<=rs[a].left+4))row++;}if(row>cols)cols=row;}
  /* the cards often sit one or two levels down (a wrapper holding the heading and then the grid): the widest row found in any wide container of the section counts (page builders nest the cards five or more levels down), cards only (80px tall or more, so a row of buttons is not a column layout) */
- var sub=[].slice.call(el2.querySelectorAll('*'),0,1500).filter(function(k){return k.children.length>=2&&k.getBoundingClientRect().width>=innerWidth*0.5});for(var s2=0;s2<sub.length&&s2<300;s2++){var inner=[].slice.call(sub[s2].children||[]).filter(function(k){var p=cs(k).position;return p!=='absolute'&&p!=='fixed'}).map(function(k){return k.getBoundingClientRect();}).filter(function(q){return q.width>60&&q.height>80&&q.left>-4&&q.right<innerWidth+4;});for(var a2=0;a2<inner.length;a2++){var row2=1;for(var c3=0;c3<inner.length;c3++){if(c3!==a2&&inner[c3].top<inner[a2].bottom-20&&inner[c3].bottom>inner[a2].top+20&&(inner[c3].left>=inner[a2].right-4||inner[c3].right<=inner[a2].left+4))row2++;}if(row2>cols)cols=row2;}}
+ var sub=[].slice.call(el2.querySelectorAll('*'),0,1500).filter(function(k){return k.children.length>=2&&k.getBoundingClientRect().width>=innerWidth*0.5});for(var s2=0;s2<sub.length&&s2<300;s2++){var inner=kidsOf(sub[s2]).filter(function(k){var p=cs(k).position;return p!=='absolute'&&p!=='fixed'}).map(function(k){return k.getBoundingClientRect();}).filter(function(q){return q.width>60&&q.height>80&&q.left>-4&&q.right<innerWidth+4;});for(var a2=0;a2<inner.length;a2++){var row2=1;for(var c3=0;c3<inner.length;c3++){if(c3!==a2&&inner[c3].top<inner[a2].bottom-20&&inner[c3].bottom>inner[a2].top+20&&(inner[c3].left>=inner[a2].right-4||inner[c3].right<=inner[a2].left+4))row2++;}if(row2>cols)cols=row2;}}
  out.blocks.push({y:Math.round(b.top),h:Math.round(b.h),bg:hex(bg),dark:lum(bg)<0.35,headings:el2.querySelectorAll('h1,h2,h3').length,buttons:el2.querySelectorAll('button,a[role=button],[class*=button],[class*=btn]').length,images:el2.querySelectorAll('img,picture').length,svgs:el2.querySelectorAll('svg').length,canvases:el2.querySelectorAll('canvas').length,videos:el2.querySelectorAll('video').length,cols:cols,sticky:st});}
 out.styled+=document.querySelectorAll('[data-reveal],[data-aos],[data-animate],[data-framer-appear-id],[class*="reveal"],[data-from],[data-stagger]>*,[data-words],[data-scrollwords],[data-parallax],[data-drift],[data-tilt],[data-mask]').length;var cv=document.querySelectorAll('canvas');for(var v=0;v<cv.length&&v<24;v++){var cr=cv[v].getBoundingClientRect();if(cr.width>60&&cr.height>60)out.canvases.push({y:Math.round(cr.top+scrollY),w:Math.round(cr.width),h:Math.round(cr.height)});}
 var pn=0;for(var p1=0;p1<all.length&&p1<6000;p1++){var pe=all[p1],pr=pe.getBoundingClientRect();if(pr.width>=innerWidth*0.4&&pr.width<innerWidth*0.97&&pr.height>=240&&pr.height<=1400){var ps=cs(pe),br=parseFloat(ps.borderTopLeftRadius)||0,bi=ps.backgroundImage&&ps.backgroundImage!=='none',bcol=ps.backgroundColor,dk=bcol&&bcol!=='rgba(0, 0, 0, 0)'&&lum(bcol)<0.35;if(br>=8&&(bi||dk))pn++;}}
@@ -97,6 +99,26 @@ export function scanFacts(s: Scan, hovers: string[], motion: string[]): string {
   if (motion.length) L.push(`MOTION at each scroll position (measured by sampling the page twice 0.7 s apart; extra frames were taken where something moves): ${motion.join("; ")}.`);
   L.push("Anything not listed above was not observed.");
   return L.join("\n");
+}
+
+const CANVAS_ALONE = String.raw`(function(){var cv=[].slice.call(document.querySelectorAll('canvas')),best=null,ba=0;cv.forEach(function(c){var r=c.getBoundingClientRect(),a=r.width*r.height;if(a>ba){ba=a;best=c}});if(!best||ba<innerWidth*innerHeight*.2)return null;
+window.__cvY=scrollY;best.scrollIntoView({block:'start'});var gb='',up=best;while(up&&!gb){var bc=getComputedStyle(up).backgroundColor;var al=bc&&bc.indexOf('rgba')===0?parseFloat(bc.split(',')[3]):1;if(bc&&bc!=='transparent'&&al>0.5)gb=bc;up=up.parentElement}var st=document.createElement('style');st.id='__cv-alone';st.textContent='body *{visibility:hidden!important;transition:none!important}canvas{visibility:visible!important}'+(gb?'html,body{background:'+gb+'!important}':'');document.head.appendChild(st);
+var r=best.getBoundingClientRect();return {x:Math.max(0,r.left),y:Math.max(0,r.top),w:Math.min(innerWidth,r.right)-Math.max(0,r.left),h:Math.min(innerHeight,r.bottom)-Math.max(0,r.top)}})()`;
+const CANVAS_BACK = `(function(){var s=document.getElementById('__cv-alone');if(s)s.remove();scrollTo(0,window.__cvY||0)})()`;
+
+/** What the page's largest canvas draws ("lines" or "dust"), from a screenshot of the canvas with everything else hidden. Null when there is no large canvas or nothing drawn. */
+async function canvasLookOf(send: (m: string, p: Record<string, unknown>) => Promise<unknown>, evalv: <T>(e: string) => Promise<T | undefined>, wait: (ms: number) => Promise<void>): Promise<"lines" | "dust" | null> {
+  const y0 = (await evalv<number>("scrollY")) ?? 0; await evalv("scrollTo(0,0)"); await wait(1200);   // a page may only keep its canvas while it is on screen
+  const box = await evalv<{ x: number; y: number; w: number; h: number } | null>(CANVAS_ALONE.replace("window.__cvY=scrollY", `window.__cvY=${Math.round(y0)}`));
+  if (!box || box.w < 100 || box.h < 100) { await evalv(CANVAS_BACK); return null; }
+  try {
+    await wait(400);
+    const s = (await send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false })) as { data?: string };
+    if (!s.data) return null;
+    const { data, info } = await sharp(Buffer.from(s.data, "base64")).extract({ left: Math.round(box.x), top: Math.round(box.y), width: Math.floor(box.w), height: Math.floor(box.h) })
+      .resize({ width: 720 }).greyscale().raw().toBuffer({ resolveWithObject: true });
+    return canvasLook(data, info.width, info.height);
+  } finally { await evalv(CANVAS_BACK); }
 }
 
 /** Opens a live public https page and returns pictures (top, down the page, extra frames where something moves, a phone view) plus measured facts. */
@@ -166,7 +188,14 @@ export async function scanReference(url: string, o: { allowLocal?: boolean; maxS
     }
     const captured = await evalv<CapturedMotion | null>(motionScript("final")).catch(() => null);
     if (captured) { captured.hovers = hovers; const en = await evalv<NonNullable<CapturedMotion["entrances"]>>(entranceScript("read")).catch(() => undefined); if (en?.length) captured.entrances = en; }
-    const compEnd = await evalv<SeenComponent[]>(COMPONENT_PROBE).catch(() => undefined); const compSeen = [...(compEnd ?? []), ...(compTop ?? []).filter((c) => !(compEnd ?? []).some((e) => e.id === c.id))]; const compLines = componentLines(compSeen);
+    const compEnd = await evalv<SeenComponent[]>(COMPONENT_PROBE).catch(() => undefined); const compSeen = [...(compEnd ?? []), ...(compTop ?? []).filter((c) => !(compEnd ?? []).some((e) => e.id === c.id))];
+    // a large canvas read as particles may really draw thin flowing lines: a WebGL canvas cannot be read back, so look at a picture of the canvas alone
+    const dustAt = compSeen.findIndex((c) => c.id === "dust");
+    if (dustAt >= 0) {
+      const look = await canvasLookOf((m, p) => cdp.send(m, p, sessionId), evalv, wait).catch(() => null);
+      if (look === "lines") compSeen[dustAt] = { id: "lines", why: "a large canvas that draws thin flowing lines behind the content" };
+    }
+    const compLines = componentLines(compSeen);
     const frameSeen = await evalv<Frame>(FRAME_PROBE).catch(() => undefined); const frameText = frameLines(frameSeen);
     const footSeen = await evalv<Footer | null>(FOOTER_PROBE).catch(() => null); const footText = footerLines(footSeen);   // the closing band, for the shared _footer.html
     const spacing = await evalv<Spacing>(SPACING_PROBE).catch(() => undefined);   // empty bands and empty grid columns at desktop width, to judge the build against
