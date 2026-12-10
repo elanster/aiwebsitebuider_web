@@ -85,7 +85,7 @@ export function themeRules(t: ClientTheme): string {
 
 type Check = { id: string; label: string; status: "ok" | "warn" | "fail"; detail: string };
 /** Proves the built site uses the client's theme. */
-export function themeCheck(files: DraftFile[], t: ClientTheme): Check[] {
+export function themeCheck(files: DraftFile[], t: ClientTheme, extra: string[] = []): Check[] {
   const own = files.filter((f) => !f.b64 && !/^css\/kit\.css$|^js\/kit\.js$|(^|\/)vendor\//i.test(f.path));
   const css = own.filter((f) => /\.css$/i.test(f.path)).map((f) => f.content).join("\n") + own.filter((f) => /\.html?$/i.test(f.path)).map((f) => (f.content.match(/<style[\s\S]*?<\/style>|style="[^"]*"/gi) ?? []).join("\n")).join("\n");
   const html = own.filter((f) => /\.html?$/i.test(f.path)).map((f) => f.content).join("\n");
@@ -98,7 +98,7 @@ export function themeCheck(files: DraftFile[], t: ClientTheme): Check[] {
     const accent = mainAccent(own.filter((f) => /\.(css|html?)$/i.test(f.path)));
     if (t.colours.primary) out.push({ id: "theme-primary", label: "Your primary colour is the main accent", status: accent && accent !== t.colours.primary ? "fail" : "ok", detail: accent && accent !== t.colours.primary ? `The most used colour is ${accent}, not your primary ${t.colours.primary}.` : `${t.colours.primary} is the main accent.` });
     // a saturated colour used three or more times that is not in the palette is a foreign hue (often the reference's own colour)
-    const allowed = new Set(pal.map(([, v]) => v)); const count = new Map<string, number>();
+    const allowed = new Set([...pal.map(([, v]) => v), ...extra.map((x) => x.toLowerCase())]); /* extra: soft companion colours from a many-coloured reference */ const count = new Map<string, number>();
     for (const m of css.replace(/var\(\s*--[\w-]+\s*,\s*#[0-9a-f]{3,6}\s*\)/gi, "").matchAll(/#[0-9a-f]{6}\b/gi)) { const h = m[0].toLowerCase(); if (!allowed.has(h)) count.set(h, (count.get(h) ?? 0) + 1); }
     const sat = (h: string) => { const r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); };
     const foreign = [...count].filter(([h, n]) => n >= 3 && sat(h) > 0.45).map(([h, n]) => `${h} (${n}x)`);

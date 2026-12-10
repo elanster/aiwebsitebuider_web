@@ -33,6 +33,9 @@ import { behaviourChecks } from "./sitebehaviour";
 import { buildKit, pickKit, pruneKit } from "./motionkit";
 import { pickLibs, vendorLibs, vendorTags } from "./techcatalog";
 import { findCutouts, findStockPhotos } from "./stockphotos";
+import { companionColours, companionHexes, companionText, referenceColours } from "./companions";
+import { addStickers, decorGaps, STICKER_NAMES, type StickerLook } from "./stickers";
+import { addArt, paletteFrom, type IllustrationKind } from "./illustrations";
 import { enforceBrand } from "./brand";
 import { bindContacts } from "./contactbind";
 import { safeDataUris } from "./htmlfix";
@@ -213,6 +216,10 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions 
   let refBp: Blueprint | null = null;
   if (refBase) { const got = await cam.blueprint(refBase.toString(), "reference"); if (got?.bp.sections.length) refBp = got.bp; else notes.push("The reference's sections could not be read in the browser, so the agent worked from screenshots only."); }
   const refBpText = refBp ? blueprintText(refBp, "reference") : "";
+  // a many-coloured reference (sky, yellow and pink sections and doodles) gets soft companion colours from its own hues; the client's colour stays the accent
+  const primary = clientTheme?.colours.primary ?? brief.color;
+  const companions = companionColours(primary, referenceColours(refBp));
+  if (companions.length) notes.push(`Soft companion colours from the reference: ${companions.map((c) => c.mid).join(", ")} (pale grounds ${companions.map((c) => c.soft).join(", ")}).`);
   // THE PAGE PLAN: which pages, what each is for, and the reference's own page that plays each part (read from the reference's menu); the partners are
   // read section by section too, so About and Pricing follow the reference's About and Pricing instead of being invented from its home page
   const design = buildDesign(brief);
@@ -228,7 +235,7 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions 
     notes.push(`Page plan: ${plan.pages.length} pages; ${refPages.size} of ${read.length} reference partner page(s) read${plan.refNav.length ? "" : " (the reference's menu could not be read)"}.`);
   }
   const partnersText = refPagesText(plan, new Map([...refPages].map(([f, v]) => [f, v.text])));
-  const measured = [intel?.facts ? `${picked.length ? `The ${picked.length} attached picture(s), in order: ${picked.map((p, i) => `${i + 1}) ${p.label}`).join("; ")}. Use look_at_reference to see any other part.\n` : ""}${intel.facts}` : "", refBpText].filter(Boolean).join("\n\n");
+  const measured = [intel?.facts ? `${picked.length ? `The ${picked.length} attached picture(s), in order: ${picked.map((p, i) => `${i + 1}) ${p.label}`).join("; ")}. Use look_at_reference to see any other part.\n` : ""}${intel.facts}` : "", refBpText, companionText(companions, primary)].filter(Boolean).join("\n\n");
   // the reference's real motion (durations, easings, each effect and its trigger) becomes the site's motion theme: theme/motion.json and css/theme.css
   // are in the site from the start, the prompt tells the agent to use them, and the checks prove it did (the client's own motion rules win)
   const motionTheme = motionThemeFrom(refBp?.motionCapture, hasTheme(clientTheme) ? clientTheme.motion : null);
@@ -308,7 +315,9 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions 
           const one = (bp: Blueprint, s: BpSection, label: string) => blueprintText({ ...bp, sections: [s] }, label === "reference" ? "reference" : "site").split("\n").slice(1).join("\n");
           const r = await cam.look(rurl, width, at(rs, rbp.height), `Reference S${rs.i}`, rs.heading?.text);
           const m = await cam.look(`${base}/${page}`, width, at(ms, mine.bp.height), `Your S${ms.i}`, ms.heading?.text);
-          return { text: `LEFT PICTURE = reference S${rs.i}, RIGHT PICTURE = your S${ms.i}.\nREFERENCE:\n${one(rbp, rs, "reference")}\n${r.text}\nYOURS:\n${one(mine.bp, ms, "site")}\n${m.text}\nName every difference in composition, components, spacing, type and motion, then fix the biggest ones.`, images: [...(r.images ?? []), ...(m.images ?? [])] };
+          const pageHtml = state.files.find((f) => f.path === page)?.content ?? "";
+          const gaps = decorGaps(rs, ms, pageHtml, { prevEdges: mine.bp.sections.find((x) => x.i === ms.i - 1)?.edges, nextEdges: mine.bp.sections.find((x) => x.i === ms.i + 1)?.edges });
+          return { text: `LEFT PICTURE = reference S${rs.i}, RIGHT PICTURE = your S${ms.i}.\nREFERENCE:\n${one(rbp, rs, "reference")}\n${r.text}\nYOURS:\n${one(mine.bp, ms, "site")}\n${m.text}${gaps ? `\nMISSING DECORATION: ${gaps}` : ""}\nName every difference in composition, components, spacing, type and motion, then fix the biggest ones.`, images: [...(r.images ?? []), ...(m.images ?? [])] };
         });
       } },
     { name: "read_client_page", description: "Read the words and links of a page of the CLIENT's own current website (their content and facts).", parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
@@ -333,7 +342,7 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions 
     { name: "run_checks", description: "Run the site's full check: pages, links, phone layout, motion, brand colour, contrast, contacts, AI look, and facts the client did not give. Returns what is not ok.", parameters: { type: "object", properties: {} },
       run: async () => {
         checkedAt = writes;
-        const cs = [...probeSite(state.files, brief), ...finalVerify(state.files, brief, { existingText: o.existing }), ...(hasTheme(clientTheme) ? themeCheck(state.files, clientTheme) : []), ...motionThemeCheck(state.files, motionTheme)];
+        const cs = [...probeSite(state.files, brief), ...finalVerify(state.files, brief, { existingText: o.existing }), ...(hasTheme(clientTheme) ? themeCheck(state.files, clientTheme, companionHexes(companions)) : []), ...motionThemeCheck(state.files, motionTheme)];
         // the generic "AI look" rules (no glow, few gradients, small radii, few shadows, no floating cards, no pill above headings) fought a reference that uses
         // exactly those things (CoinCraft): the agent was told to remove the reference's own style. While a live reference is followed they are reported as
         // questions to settle against the reference with compare_sections, not as faults.
@@ -367,6 +376,27 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions 
             lines.push(`- ${name}: "${p.title ?? "untitled"}" (preview ${images.length + 1}, shown on a tinted square; the file itself is transparent)`); if (p.thumb && p.thumbType) images.push({ type: p.thumbType, b64: p.thumb }); }
           changed(); return paths.length ? { text: `Added:\n${lines.join("\n")}\nThese are transparent PNGs: place them with no frame, no radius and no background behind them.`, images } : { text: "No clean cut-out was found for that subject. Try a simpler object name, or use a normal photo in a frame instead." }; }
         catch (e) { return { text: `The cut-out search failed: ${(e as Error).message}` }; }
+      } },
+    { name: "add_stickers", description: `Add small designed drawings (stickers) in the site's colours, for the doodles a reference sets around headings, pictures and section edges (a sun, a paper plane, a coffee cup, a leaf, a sparkle). Each becomes images/sticker-<name>.svg. look: "sticker" (filled with an outline: playful sites), "flat" (filled, no outline: friendly business sites) or "line" (outline only: calm or premium sites); face: true gives the sun, cloud, star, moon and planet a smile (children's sites); colors: one colour per subject in order, from your palette (match the blueprint: a line drawing in one colour gets look "line" in that palette colour). Available: ${STICKER_NAMES.join(", ")}.`, parameters: { type: "object", properties: { subjects: { type: "array", items: { type: "string" } }, look: { type: "string" }, colors: { type: "array", items: { type: "string" } }, face: { type: "boolean" } }, required: ["subjects"] },
+      run: async (a) => {
+        const subjects = Array.isArray(a.subjects) ? a.subjects.map(String) : [String(a.subjects ?? "")];
+        const r = addStickers([], { subjects, color: brief.color, colors: Array.isArray(a.colors) ? a.colors.map(String) : undefined, look: a.look as StickerLook | undefined, face: !!a.face });
+        for (const f of r.files) put(f.path, f.content);
+        if (r.files.length) changed();
+        const lines = r.made.map((m) => `- ${m.path} (${m.name}${m.subject.toLowerCase() !== m.name ? ` for "${m.subject}"` : ""}): <img class="sticker" src="${m.path}" alt="" width="96" height="96" data-float="${m.float}">`);
+        const how = "Place each like the reference's drawing: position:absolute in a section with position:relative, about the reference's size (usually 60 to 150px), beside a heading, at a picture corner or across a section edge, never over text; pointer-events:none; hide the smallest ones on phones if they crowd the text. The kit's data-float makes them drift gently (add_motion_kit floatfx).";
+        return { text: `${lines.length ? `Added:\n${lines.join("\n")}\n${how}` : "No sticker was added."}${r.missing.length ? `\nNo sticker for: ${r.missing.join(", ")}. Pick from: ${STICKER_NAMES.join(", ")}.` : ""}` };
+      } },
+    { name: "add_illustration", description: "Draw larger art pictures in the site's colours (a hero picture, a feature picture, a card picture) when no photo fits. Returns one image path per subject. kind: hero, feature, card, banner or spot.", parameters: { type: "object", properties: { subjects: { type: "array", items: { type: "object", properties: { section: { type: "string" }, subject: { type: "string" }, kind: { type: "string" } }, required: ["subject"] } } }, required: ["subjects"] },
+      run: async (a) => {
+        const kinds = ["hero", "feature", "card", "banner", "spot"];
+        const raw = (Array.isArray(a.subjects) ? a.subjects : []) as { section?: unknown; subject?: unknown; kind?: unknown }[];
+        const subjects = raw.slice(0, 8).map((x, i) => ({ section: String(x?.section || `art-${i + 1}`), subject: String(x?.subject || ""), kind: kinds.includes(String(x?.kind)) ? (String(x.kind) as IllustrationKind) : undefined }));
+        if (!subjects.length) return { text: "Give at least one subject." };
+        const r = addArt([], { subjects, palette: paletteFrom(brief.color), seed: brief.name });
+        for (const f of r.files) put(f.path, f.content);
+        changed();
+        return { text: `Added:\n${r.paths.map((p, i) => `- ${p}: ${subjects[i].subject}`).join("\n")}\nUse <img src="..." alt="what it shows" width height>.` };
       } },
   ];
 
@@ -459,7 +489,7 @@ ${o.wants?.trim() ? "4. CLIENT REQUESTS: check each of the client's own requests
   if (credits.length) files = [...files, { path: "images/CREDITS.txt", content: Buffer.from(`Free online photos used on this site (CC0 / public domain):\n\n${credits.join("\n")}\n`).toString("base64"), b64: true }];
   const left = finalVerify(files, brief, { existingText: o.existing }).filter((c) => c.status === "fail");
   { const off = motionThemeCheck(files, motionTheme).filter((c) => c.status !== "ok"); notes.push(off.length ? `Motion theme: ${off.map((c) => `${c.label} (${c.detail})`).join("; ")}` : "Motion theme is followed: css/theme.css is linked, its tokens are used and every effect kind has an implementation."); }
-  if (hasTheme(clientTheme)) { const off = themeCheck(files, clientTheme).filter((c) => c.status !== "ok"); notes.push(off.length ? `Your theme: ${off.map((c) => `${c.label} (${c.detail})`).join("; ")}` : "Your theme is followed: palette, main colour and the motion you chose all check out."); }
+  if (hasTheme(clientTheme)) { const off = themeCheck(files, clientTheme, companionHexes(companions)).filter((c) => c.status !== "ok"); notes.push(off.length ? `Your theme: ${off.map((c) => `${c.label} (${c.detail})`).join("; ")}` : "Your theme is followed: palette, main colour and the motion you chose all check out."); }
   if (left.length) notes.push(`Still to check: ${left.map((c) => `${c.label} (${c.detail.slice(0, 120)})`).join("; ")}.`);
   step("Final check in a real browser (phone, tablet, desktop, motion)…");
   const last = await finalQA(files, { ref: refBp ?? undefined }).catch((e) => ({ available: false, checks: [], text: `The final check could not run: ${(e as Error).message}` }));

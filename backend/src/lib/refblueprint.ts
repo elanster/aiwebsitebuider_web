@@ -12,7 +12,7 @@ export type BpCard = { n: number; w: number; h: number; has: string[]; sample: s
 export type BpSection = {
   i: number; y: number; h: number; tag: string; cls: string; ground: string; dark: boolean; gradient: boolean; layout: string;
   eyebrow?: string; heading?: { tag: string; text: string; size: number; weight: number; accents: string[]; align: string }; lead?: string;
-  groups: BpCard[]; media: string[]; controls: string[]; motion: string[]; buttons: string[];
+  groups: BpCard[]; media: string[]; /** small free-placed drawings: name, size, where */ stickers?: string[]; /** shaped top or bottom edges */ edges?: string[]; /** decoration and background layers that keep moving on their own */ moving?: string[]; controls: string[]; motion: string[]; buttons: string[];
 };
 export type Blueprint = { url: string; height: number; libs: string[]; sections: BpSection[]; /** the REAL motion (timings, easings, keyframes, GSAP), read on the reference only: refmotion.ts turns it into a theme */ motionCapture?: CapturedMotion };
 
@@ -24,6 +24,9 @@ function abs(e){var r=e.getBoundingClientRect();return {x:Math.round(r.left),y:M
 function txt(e){return (e.innerText||e.textContent||'').replace(/\s+/g,' ').trim()}
 function rgb(c){var m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c||'');return m?{r:+m[1],g:+m[2],b:+m[3],a:m[4]===undefined?1:+m[4]}:null}
 function hex(c){var o=rgb(c);if(!o)return c;return '#'+[o.r,o.g,o.b].map(function(v){return ('0'+Math.round(v).toString(16)).slice(-2)}).join('')}
+function nameOf(e){var src=(e.currentSrc||(e.getAttribute&&e.getAttribute('src'))||'');if(!src&&e.tagName==='DIV'){var m=/url\(["']?([^"')]+)/.exec(getComputedStyle(e).backgroundImage);if(m)src=m[1]}var base='';try{base=decodeURIComponent(src.split('?')[0].split('/').pop()||'')}catch(x){base=''}if(/^data:/.test(src))base='';base=base.replace(/\.(svg|png|webp|jpe?g|gif|avif)$/i,'');if(/^[a-z0-9]{16,}$/i.test(base)&&/\d/.test(base))base='';base=base.replace(/^[0-9a-f]{12,}[_-]/i,'').replace(/[_-]+/g,' ').replace(/\b[0-9a-f]{8,}\b/gi,'').replace(/\b(v\d+|\d+|mb|dt|img|image|icon|vector|svg|copy|min|webp|png|group|frame)\b/gi,'').replace(/\s+/g,' ').trim();var alt=((e.getAttribute&&(e.getAttribute('alt')||e.getAttribute('aria-label')))||'').trim();var cls=String(e.className&&e.className.baseVal!==undefined?e.className.baseVal:(e.className||'')).replace(/[_-]+/g,' ').replace(/\b(w|image|img|icon|svg|embed|absolute|position)\b/gi,'').replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');return ((alt&&alt.length<30?alt:'')||base||cls||'drawing').toLowerCase().slice(0,32)}
+function fillOf(e){if(e.tagName!=='svg')return '';var p=e.querySelector('path,circle,rect,ellipse,polygon');if(!p)return '';var f=getComputedStyle(p).fill;var o=rgb(f);return o&&o.a>0?hex(f):''}
+function shapeOf(e){if(e.tagName!=='svg')return 'shape';var d=[].map.call(e.querySelectorAll('path'),function(p){return p.getAttribute('d')||''}).join(' ');return /[CcQqSsAa]/.test(d)?'curved':/[Ll]/.test(d)?'angled':'shape'}
 function lum(o){return (0.2126*o.r+0.7152*o.g+0.0722*o.b)/255}
 function ground(e){var n=e;while(n&&n.nodeType===1){var s=getComputedStyle(n);var c=rgb(s.backgroundColor);if(s.backgroundImage&&s.backgroundImage!=='none'&&/gradient/.test(s.backgroundImage))return {c:c&&c.a>0.5?c:{r:250,g:250,b:250,a:1},grad:true};if(c&&c.a>0.5)return {c:c,grad:false};n=n.parentElement}return {c:{r:255,g:255,b:255,a:1},grad:false}}
 // the sections: the element whose children stack down the page (most blocks over 120px tall, covering most of its height); fixed and absolute layers are ignored
@@ -35,6 +38,7 @@ if(secs.length<4){var bands=[].filter.call(document.querySelectorAll('body *'),f
   var top=bands.filter(function(e){var p=e.parentElement;while(p&&p!==document.body){if(bands.indexOf(p)>=0)return false;p=p.parentElement}return true});
   top.sort(function(a,b){return abs(a).y-abs(b).y});var last=-1e9;var picked=[];top.forEach(function(e){var r=abs(e);if(r.y>=last-12){picked.push(e);last=r.y+r.h}});if(picked.length>secs.length)secs=picked}
 var libs=[];if(window.gsap)libs.push('GSAP');if(window.ScrollTrigger)libs.push('ScrollTrigger');if(window.SplitText||window.SplitType)libs.push('split text');if(window.Lenis||document.documentElement.classList.contains('lenis'))libs.push('Lenis smooth scroll');if(window.Webflow)libs.push('Webflow interactions');if(window.Swiper)libs.push('Swiper');if(window.AOS)libs.push('AOS');if(document.querySelector('[data-framer-name],[data-framer-component-type]'))libs.push('Framer motion');
+window.__bpMove=[];
 var out=secs.slice(0,24).map(function(s,i){
   var b=abs(s),g=ground(s),dark=lum(g.c)<0.35;
   var hs=[].filter.call(s.querySelectorAll('h1,h2,h3'),vis);var h=hs[0];var head=null,eyebrow=null,lead=null;
@@ -55,11 +59,43 @@ var out=secs.slice(0,24).map(function(s,i){
   var layout=(head&&head.align==='center'?'centred heading':'left heading')+(cols>1?', '+cols+' columns':'');
   // repeated components: 3 or more siblings of one kind
   var groups=[];var seen=[];[].forEach.call(s.querySelectorAll('*'),function(par){if(seen.indexOf(par)>=0||!vis(par))return;var ks=[].filter.call(par.children,function(c){return vis(c)&&abs(c).h>40&&abs(c).w>60});if(ks.length<3)return;var sig=function(c){return c.tagName+'.'+(c.className&&c.className.baseVal===undefined?String(c.className).split(' ')[0]:'')};var main=sig(ks[0]);var same=ks.filter(function(c){return sig(c)===main});if(same.length<3||same.length<ks.length*0.6)return;if(groups.some(function(g){return g.el.contains(par)}))return;
-    var ex=same[0];var has=[];if(ex.querySelector('img,picture'))has.push('picture');if(ex.querySelector('svg')&&!ex.querySelector('img'))has.push('icon');if(ex.querySelector('h2,h3,h4,h5,h6,strong'))has.push('title');if(ex.querySelector('p'))has.push('text');if(ex.querySelector('a,button'))has.push('link or button');if(/[★⭐]/.test(txt(ex))||ex.querySelectorAll('svg').length>=5)has.push('stars');if(ex.querySelectorAll('li').length>=3)has.push('list of '+ex.querySelectorAll('li').length);if(/\$|€|£|\d+%|\d{2,}/.test(txt(ex)))has.push('numbers');
+    var ex=same[0];var has=[];if(ex.querySelector('img,picture'))has.push('picture');if(ex.querySelector('svg')&&!ex.querySelector('img'))has.push('icon');if(ex.querySelector('h2,h3,h4,h5,h6,strong'))has.push('title');if(ex.querySelector('p'))has.push('text');if(ex.querySelector('a,button'))has.push('link or button');if(/[★⭐]/.test(txt(ex))||ex.querySelectorAll('svg').length>=5)has.push('stars');if(ex.querySelectorAll('li').length>=3)has.push('list of '+ex.querySelectorAll('li').length);if(/\$|€|£|\d+%|\d{2,}/.test(txt(ex)))has.push('numbers');var er=abs(ex);if([].some.call(ex.querySelectorAll('img,svg'),function(x){var xr=abs(x);var pp=getComputedStyle(x).position,pq=x.parentElement?getComputedStyle(x.parentElement).position:'';return (pp==='absolute'||pq==='absolute')&&xr.w>=er.w*0.6&&xr.h>=er.h*0.4}))has.push('a coloured shape behind it');
     var r=abs(ex);groups.push({el:par,n:same.length,w:r.w,h:r.h,has:has,sample:txt(ex).slice(0,90)});[].forEach.call(par.querySelectorAll('*'),function(x){seen.push(x)})});
+  // section edges: wide, short shapes on the top or bottom of the section (curves, waves, scallops) and sections cut or masked to a shape
+  var edges=[],edgeEls=[];var cs0=getComputedStyle(s);
+  if(cs0.clipPath&&cs0.clipPath!=='none')edges.push('the section is cut to a shape ('+cs0.clipPath.slice(0,40)+')');
+  if((cs0.maskImage&&cs0.maskImage!=='none')||(cs0.webkitMaskImage&&cs0.webkitMaskImage!=='none'))edges.push('the section is masked to a shape');
+  [].forEach.call(s.querySelectorAll('img,svg,div'),function(e){if(edges.length>=4||!vis(e))return;if(e.tagName==='svg'&&e.parentElement&&e.parentElement.closest('svg'))return;var r=abs(e);if(r.w<W*0.6||r.h<12||r.h>180)return;
+    if(e.tagName==='DIV'){var es=getComputedStyle(e);if(e.children.length||!(es.backgroundImage&&/url\(/.test(es.backgroundImage)))return}
+    var top=r.y<b.y+70,bot=r.y+r.h>b.y+b.h-70;if(top===bot)return;edgeEls.push(e);var f=fillOf(e);
+    edges.push((top?'top':'bottom')+' edge: '+shapeOf(e)+' '+nameOf(e)+', '+r.h+'px tall'+(f?', filled '+f:''))});
+  // small drawings (stickers, doodles): small pictures placed freely around headings, pictures and edges, not icons inside cards or buttons
+  var stick=[],stEls=[];[].forEach.call(s.querySelectorAll('img,svg'),function(e){if(stEls.length>=10||!vis(e)||edgeEls.indexOf(e)>=0)return;if(e.tagName==='svg'&&e.parentElement&&e.parentElement.closest('svg'))return;var r=abs(e);if(r.w<24||r.h<24||r.w>230||r.h>230)return;if(e.closest('a,button,nav,form,label'))return;
+    var free=false,n=e;for(var k=0;k<3&&n&&n!==s;k++){var ps=getComputedStyle(n).position;var nr=abs(n);if((ps==='absolute'||ps==='fixed')&&nr.w<=280&&nr.h<=280){free=true;break}n=n.parentElement}
+    var srcx=e.tagName==='IMG'?(e.currentSrc||e.getAttribute('src')||''):'';if(e.tagName==='IMG'&&(/\.(jpe?g|webp|avif)(\?|$)/i.test(srcx)||parseFloat(getComputedStyle(e).borderRadius)>=r.w*0.45))return;
+    var nm=nameOf(e);if(!free&&!/doodle|shape|sticker|deco|element|vector|ornament|illustr/i.test((e.getAttribute('src')||'')+' '+String(e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className)))return;
+    if(nm==='drawing'&&Math.max(r.w,r.h)<44)return;
+    stEls.push(e);var hz=r.x+r.w/2<W*0.33?'left':r.x+r.w/2>W*0.66?'right':'centre';var vt=(r.y+r.h/2-b.y)/Math.max(1,b.h);var vz=vt<0.15?'top edge':vt<0.4?'upper':vt<0.7?'middle':vt<0.9?'lower':'bottom edge';
+    var near='';if(h){var hr=abs(h);if(Math.abs(r.x+r.w/2-(hr.x+hr.w/2))<hr.w/2+200&&Math.abs(r.y+r.h/2-(hr.y+hr.h/2))<hr.h/2+140)near=', by the heading'}
+    var sty='';if(e.tagName==='svg'){var cols=[],line=false;[].forEach.call(e.querySelectorAll('path,circle,rect,ellipse,polygon,polyline,line'),function(q){var qs=getComputedStyle(q);var f=rgb(qs.fill),k=rgb(qs.stroke);if(k&&k.a>0&&parseFloat(qs.strokeWidth)>0&&(!f||f.a===0))line=true;[f,k].forEach(function(o){if(o&&o.a>0){var hx=hex('rgb('+o.r+','+o.g+','+o.b+')');if(cols.indexOf(hx)<0)cols.push(hx)}})});sty=(line?'line drawing':'filled drawing')+(cols.length?' in '+cols.slice(0,3).join(', '):'')}
+    stick.push(nm+' '+Math.max(r.w,r.h)+'px ('+vz+' '+hz+near+')'+(sty?', '+sty:srcx&&/\.(svg|png|gif)(\?|$)/i.test(srcx)?' @@'+srcx+'@@':''))});
+  var unnamed=stick.filter(function(x){return /^drawing /.test(x)});if(unnamed.length>1){stick=stick.filter(function(x){return !/^drawing /.test(x)});stick.push(unnamed.length+' unnamed drawings ('+unnamed.map(function(x){return x.replace(/^drawing /,'')}).slice(0,4).join(', ')+'): see what they show in the screenshot')}
+  // MOVING BACKGROUND: decoration and background layers that keep moving on their own (CSS or Web animations that loop; script-driven loops are caught after a pause, below)
+  var moving=[],seenM=[];var bgLayer=function(t){var tr=abs(t);if(tr.w<20)return '';if(stEls.indexOf(t)>=0||stEls.some(function(x){return t.contains(x)}))return 'a drawing ('+nameOf(stEls.filter(function(x){return x===t||t.contains(x)})[0])+')';var ts=getComputedStyle(t);if(txt(t).length>2||t.querySelector('a,button,input'))return '';if(edgeEls.indexOf(t)>=0)return 'an edge shape';if(tr.w>=b.w*0.4&&tr.h>=80)return 'a large background layer';if(ts.position==='absolute'||ts.position==='fixed')return 'a background shape';return ''};
+  try{document.getAnimations().forEach(function(a){var t=a.effect&&a.effect.target;if(!t||t.nodeType!==1||!s.contains(t)||moving.length>=6)return;var tm=a.effect.getTiming?a.effect.getTiming():{};if(tm.iterations!==Infinity)return;var nm=bgLayer(t);if(!nm)return;var ks='';try{ks=JSON.stringify(a.effect.getKeyframes())}catch(e){}
+    var what=/backgroundPosition|background-position/i.test(ks)?'drifts its colours':/rotate\(|"rotate"/.test(ks)?'turns':/scale/.test(ks)?'pulses':/transform|translate/.test(ks)?'floats':/opacity/.test(ks)?'fades in and out':'moves';var key=nm.split(' (')[0]+what;if(seenM.indexOf(key)>=0)return;seenM.push(key);var dur=Math.round((tm.duration||0)/100)/10;moving.push(nm+' '+what+(dur?' ('+dur+'s a cycle, endless)':' (endless)'))})}catch(e){}
+  if(s.querySelector('animate,animateTransform,animateMotion'))moving.push('an SVG drawing animates itself');
+  if([].some.call(s.querySelectorAll('canvas'),function(c){var r=abs(c);return vis(c)&&r.w>=b.w*0.4}))moving.push('a drawn canvas fills the background (moving shapes or a shader)');
+  // remember the candidates for the script-loop check
+  window.__bpMove=window.__bpMove||[];[].concat(stEls,[].filter.call(s.querySelectorAll('div,img,svg'),function(e){return vis(e)&&!!bgLayer(e)&&stEls.indexOf(e)<0}).slice(0,12)).forEach(function(e){var cs=getComputedStyle(e);window.__bpMove.push({e:e,sec:i,label:bgLayer(e),tf:cs.transform+'|'+cs.backgroundPosition+'|'+cs.opacity})});
+  // a picture or video seen through a SHAPED WINDOW: a big shape (svg background) laid over it in the ground colour, or the picture itself masked or clipped
+  var bigMedia=[].filter.call(s.querySelectorAll('img,video,picture'),function(e){var r=abs(e);return vis(e)&&r.w>W*0.3&&r.h>200});
+  [].forEach.call([s].concat([].slice.call(s.querySelectorAll('div'))),function(e){if(!vis(e))return;var es=getComputedStyle(e);if(!(es.backgroundImage&&/url\([^)]*\.svg/i.test(es.backgroundImage)))return;var r=abs(e);if(r.w<W*0.6||r.h<b.h*0.5)return;
+    var nm=nameOf(e);if(bigMedia.length){var m=abs(bigMedia[0]);edges.push('SHAPED WINDOW: the '+(bigMedia[0].tagName==='VIDEO'?'video':'picture')+' ('+m.w+'x'+m.h+(m.x+m.w>=W-4?', bleeding off the right edge':m.x<=4?', bleeding off the left edge':'')+(m.y<=b.y+4?' and the top':'')+') shows through a shape cut in a '+nm+' layer laid over it, so its inner edge is a soft wavy curve, not a box')}else edges.push('background shape across the section: '+nm)});
+  bigMedia.forEach(function(e){var es=getComputedStyle(e),ps=e.parentElement?getComputedStyle(e.parentElement):es;var cp=es.clipPath!=='none'?es.clipPath:ps.clipPath!=='none'?ps.clipPath:'';var mk=[es.maskImage,es.webkitMaskImage,ps.maskImage,ps.webkitMaskImage].filter(function(x){return x&&x!=='none'})[0];if(cp||mk)edges.push('SHAPED WINDOW: the '+(e.tagName==='VIDEO'?'video':'picture')+' is '+(cp?'clipped to '+cp.slice(0,40):'masked to a shape ('+nameOf({tagName:'DIV',getAttribute:function(){return ''},className:'',currentSrc:(/url\(["']?([^"')]+)/.exec(mk)||[])[1]||''})+')'))});
   // pictures and mock-ups
-  var media=[];var imgs=[].filter.call(s.querySelectorAll('img,picture,video,canvas,svg'),function(e){var r=abs(e);return vis(e)&&r.w>120&&r.h>80});
-  imgs.slice(0,8).forEach(function(e){var r=abs(e);var kind=e.tagName==='VIDEO'?'video':e.tagName==='CANVAS'?'drawn canvas':e.tagName==='svg'?'drawing':'picture';var ratio=r.h/r.w;var desc=kind+' '+r.w+'x'+r.h;if(kind==='picture'&&ratio>1.6&&r.w<520)desc='PHONE-shaped picture '+r.w+'x'+r.h;if(r.w>W*0.6)desc='WIDE '+desc;var alt=e.getAttribute&&e.getAttribute('alt');if(alt)desc+=' "'+alt.slice(0,40)+'"';media.push(desc)});
+  var media=[];var imgs=[].filter.call(s.querySelectorAll('img,picture,video,canvas,svg'),function(e){var r=abs(e);return vis(e)&&r.w>120&&r.h>80&&edgeEls.indexOf(e)<0&&stEls.indexOf(e)<0});
+  imgs.slice(0,8).forEach(function(e){var r=abs(e);var kind=e.tagName==='VIDEO'?'video':e.tagName==='CANVAS'?'drawn canvas':e.tagName==='svg'?'drawing':'picture';var ratio=r.h/r.w;var desc=kind+' '+r.w+'x'+r.h;if(kind==='picture'&&ratio>1.6&&r.w<520)desc='PHONE-shaped picture '+r.w+'x'+r.h;if(r.w>W*0.6)desc='WIDE '+desc;if(r.w>W*0.3&&r.w<W*1.2&&r.x+r.w>=W-4)desc+=' bleeding off the right edge';else if(r.w>W*0.3&&r.w<W*1.2&&r.x<=4)desc+=' bleeding off the left edge';var alt=e.getAttribute&&e.getAttribute('alt');if(alt)desc+=' "'+alt.slice(0,40)+'"';media.push(desc)});
   var floats=[].filter.call(s.querySelectorAll('div'),function(e){var st=getComputedStyle(e);var r=abs(e);return vis(e)&&st.position==='absolute'&&st.boxShadow!=='none'&&r.w>120&&r.h>60&&r.w<W*0.4});
   if(floats.length)media.push(floats.length+' floating card(s) over the picture: '+floats.slice(0,4).map(function(f){var t=txt(f);return '"'+t.slice(0,40)+'"'}).join(', '));
   var mocks=[].filter.call(s.querySelectorAll('div'),function(e){var r=abs(e);var st=getComputedStyle(e);return vis(e)&&r.w>=230&&r.w<=460&&r.h/r.w>1.7&&parseFloat(st.borderRadius)>=24});
@@ -80,10 +116,18 @@ var out=secs.slice(0,24).map(function(s,i){
   var split=s.querySelectorAll('.word,.char,.line,[class*=split]').length;if(split>5)motion.push('text split into words or letters ('+split+')');
   var anims=[];try{document.getAnimations().forEach(function(a){var t=a.effect&&a.effect.target;if(t&&s.contains(t)){var n=a.animationName||a.transitionProperty||'scripted';if(anims.indexOf(n)<0)anims.push(n)}})}catch(e){}if(anims.length)motion.push('running: '+anims.slice(0,5).join(', '));
   var buttons=[].filter.call(s.querySelectorAll('a,button'),function(e){var r=abs(e);var cs=getComputedStyle(e);return vis(e)&&r.h>=32&&r.h<=72&&txt(e).length<30&&(cs.backgroundColor!=='rgba(0, 0, 0, 0)'||parseFloat(cs.borderWidth)>0)}).slice(0,4).map(function(e){var cs=getComputedStyle(e);return '"'+txt(e)+'" ('+(parseFloat(cs.borderRadius)>=20?'pill':'rounded '+Math.round(parseFloat(cs.borderRadius))+'px')+(rgb(cs.backgroundColor)&&rgb(cs.backgroundColor).a>0.5?', filled '+hex(cs.backgroundColor):', outlined')+')'});
-  return {i:i+1,y:b.y,h:b.h,tag:s.tagName.toLowerCase(),cls:String(s.className&&s.className.baseVal===undefined?s.className:'').split(' ').slice(0,2).join('.'),ground:hex('rgb('+g.c.r+','+g.c.g+','+g.c.b+')'),dark:dark,gradient:g.grad,layout:layout,eyebrow:eyebrow||undefined,heading:head||undefined,lead:lead||undefined,groups:groups.slice(0,4).map(function(g){return {n:g.n,w:g.w,h:g.h,has:g.has,sample:g.sample}}),media:media,controls:controls,motion:motion,buttons:buttons};
+  return {i:i+1,y:b.y,h:b.h,tag:s.tagName.toLowerCase(),cls:String(s.className&&s.className.baseVal===undefined?s.className:'').split(' ').slice(0,2).join('.'),ground:hex('rgb('+g.c.r+','+g.c.g+','+g.c.b+')'),dark:dark,gradient:g.grad,layout:layout,eyebrow:eyebrow||undefined,heading:head||undefined,lead:lead||undefined,groups:groups.slice(0,4).map(function(g){return {n:g.n,w:g.w,h:g.h,has:g.has,sample:g.sample}}),media:media,stickers:stick,edges:edges,moving:moving,controls:controls,motion:motion,buttons:buttons};
 });
 return {height:H,libs:libs,sections:out};
 })()`;
+
+/** Runs in the page after a pause: which remembered decoration layers moved on their own (script loops such as Webflow interactions), by section. */
+export const MOVED_SCRIPT = String.raw`(function(){var out=[];(window.__bpMove||[]).forEach(function(m){try{var cs=getComputedStyle(m.e);if(cs.transform+'|'+cs.backgroundPosition+'|'+cs.opacity!==m.tf)out.push({sec:m.sec,label:m.label})}catch(e){}});return out})()`;
+
+/** Runs in the page: for each drawing file, whether it is a LINE drawing (little ink in its box) or a FILLED one, and its colours. Reads the file's code (same-origin or CORS) and draws it on a canvas. */
+export const DRAWING_STYLE_SCRIPT = String.raw`async function(srcs){var out={};await Promise.all(srcs.map(async function(src){try{var res=await fetch(src);if(!res.ok)return;var blob=await res.blob();var cols=[];if(/svg/.test(blob.type)||/\.svg(\?|$)/i.test(src)){var t=await blob.text();(t.match(/(?:fill|stroke|stop-color)\s*[=:]\s*"?(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/g)||[]).forEach(function(m){var c=m.replace(/.*(#[0-9a-fA-F]+).*/,'$1').toLowerCase();if(c.length===4)c='#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3];if(c!=='#ffffff'&&cols.indexOf(c)<0)cols.push(c)});blob=new Blob([t],{type:'image/svg+xml'})}
+var url=URL.createObjectURL(blob);var img=new Image();await new Promise(function(ok,no){img.onload=ok;img.onerror=no;img.src=url});var cv=document.createElement('canvas');cv.width=cv.height=80;var g=cv.getContext('2d');g.drawImage(img,0,0,80,80);var d=g.getImageData(0,0,80,80).data,ink=0;for(var i=3;i<d.length;i+=4)if(d[i]>60)ink++;URL.revokeObjectURL(url);var share=ink/6400;
+out[src]=(share<0.2?'line drawing':share<0.45?'drawing with some fill':'filled shape')+(cols.length?' in '+cols.slice(0,3).join(', '):'')}catch(e){}}));return out}`;
 
 /** Opens a page in an already open browser (desktop 1440), scrolls down so lazy parts and scroll animations run, and reads its blueprint. */
 export async function readBlueprint(b: OpenBrowser, url: string, whose: "reference" | "site" = "reference"): Promise<{ bp: Blueprint; text: string }> {
@@ -92,12 +136,21 @@ export async function readBlueprint(b: OpenBrowser, url: string, whose: "referen
   const loaded = new Promise<void>((r) => { const off = cdp.on("Page.loadEventFired", () => { off(); r(); }); setTimeout(() => { off(); r(); }, 20_000); });
   await cdp.send("Page.navigate", { url }, s, T); await loaded; await wait(2000);
   const ev = async <T>(expression: string) => ((await cdp.send("Runtime.evaluate", { expression, returnByValue: true }, s, T)) as { result?: { value?: T } }).result?.value;
+  const evAsync = async <T>(expression: string) => ((await cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, s, T)) as { result?: { value?: T } }).result?.value;
   const h = (await ev<number>("document.documentElement.scrollHeight")) ?? 900;
   const live = whose === "reference";   // the real motion is read while the page runs: what moves on load, then what moves at each scroll step
   if (live) { await ev(entranceScript("snap")).catch(() => undefined); await ev(motionScript("load")).catch(() => undefined); }
   for (let y = 0; y < Math.min(h, 30_000); y += 600) { await ev(`window.scrollTo(0,${y})`); await wait(220); if (live) { await ev(entranceScript("mid")).catch(() => undefined); await ev(motionScript("scroll")).catch(() => undefined); } }
   await wait(800); await ev("window.scrollTo(0,0)"); await wait(400);
   const got = await ev<Omit<Blueprint, "url">>(BLUEPRINT_SCRIPT);
+  if (got?.sections?.length) {
+    await wait(1200);
+    const moved = await ev<{ sec: number; label: string }[]>(MOVED_SCRIPT).catch(() => undefined);
+    for (const m of moved ?? []) { const x = got.sections[m.sec]; if (!x) continue; x.moving = x.moving ?? []; const kind = m.label.split(" (")[0]; if (x.moving.length < 6 && !x.moving.some((t) => t.startsWith(kind))) x.moving.push(`${m.label} floats (moved by script, endless)`); }
+    const srcs = [...new Set(got.sections.flatMap((x) => (x.stickers ?? []).map((t) => /@@(.+)@@/.exec(t)?.[1]).filter((v): v is string => !!v)))].slice(0, 40);
+    const styles = srcs.length ? await evAsync<Record<string, string>>(`(${DRAWING_STYLE_SCRIPT})(${JSON.stringify(srcs)})`).catch(() => undefined) : undefined;
+    for (const x of got.sections) if (x.stickers) x.stickers = x.stickers.map((t) => t.replace(/ @@(.+)@@$/, (_, u: string) => (styles?.[u] ? `, ${styles[u]}` : "")));
+  }
   const motion = live ? await ev<CapturedMotion | null>(motionScript("final")).catch(() => null) : null;
   if (motion) { const en = await ev<NonNullable<CapturedMotion["entrances"]>>(entranceScript("read")).catch(() => undefined); if (en?.length) motion.entrances = en; }
   const bp: Blueprint = { url, height: got?.height ?? h, libs: got?.libs ?? [], sections: got?.sections ?? [], ...(motion ? { motionCapture: motion } : {}) };
@@ -115,6 +168,9 @@ export function blueprintText(bp: Blueprint, whose: "reference" | "site" = "refe
       s.lead ? `  lead: "${s.lead}"` : "",
       ...s.groups.map((g) => `  repeated: ${g.n} x ${g.w}x${g.h} blocks, each with ${g.has.join(", ") || "text"} - e.g. "${g.sample}"`),
       s.media.length ? `  pictures and mock-ups: ${s.media.join("; ")}` : "",
+      s.stickers?.length ? `  small drawings (stickers): ${s.stickers.join("; ")}` : "",
+      s.edges?.length ? `  ${s.edges.join("; ")}` : "",
+      s.moving?.length ? `  moving background: ${s.moving.join("; ")}` : "",
       s.controls.length ? `  controls: ${s.controls.join("; ")}` : "",
       s.buttons.length ? `  buttons: ${s.buttons.join(", ")}` : "",
       s.motion.length ? `  motion: ${s.motion.join("; ")}` : "",
