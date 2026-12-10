@@ -1,28 +1,14 @@
 import { defaultKitIds, kitLinks, kitSkills, MAX_KIT_CHARS } from "./designkits";
 import { loadSkills, skillsRubric, type Skill } from "./skillsource";
 import { findVariant, SECTION_LIBRARY } from "./sections";
-import { KIT_RULEBOOK, KIT_RULEBOOK_RULES, KIT_RULEBOOK_SOURCES } from "./kitbook.generated";
 
 /* Connects the parts that used to sit apart from the builds:
    - kitRubric: the design kits (GitHub rules and the studio standards) as text for a build's system prompt (before, only the /ai wizard read them);
    - layoutMenu / layoutsFor: the ready section layouts (the same tested designs as the editor's "Add to the page") offered to the planner by id, and handed to the page
      writer as a starting structure, so a page is composed from tested components instead of every section being written from nothing. */
 
-/* THE MERGED RULEBOOK. Every build used to read ~25 kits from GitHub and send each, cut to an equal share, with every AI request (~38k tokens, most of
-   each kit cut off). kitbook.generated.ts is all of them merged once (scripts/kits-rulebook.ts): every rule kept and checked, repeats said once,
-   ~29.5k tokens, no GitHub read during a build. KITS_MODE=raw goes back to reading the kits (to compare the two on the same build). */
-export const rulebookOn = () => process.env.KITS_MODE !== "raw" && KIT_RULEBOOK.length > 0;
-export function rulebookText(): string {
-  const std = kitSkills(defaultKitIds()).map((s) => `===== ${s.name} =====\n${s.text}`).join("\n\n");
-  return `DESIGN RULEBOOK (the studio's standards, then ${KIT_RULEBOOK_RULES} rules merged from ${KIT_RULEBOOK_SOURCES} public design kits). Use it as guidance for how the site looks, reads and moves. `
-    + `When the client chose a reference design, its measured layout, colours and motion win over a style rule here, never over accessibility, honesty or layout-bug rules.\n\n${std}\n\n${KIT_RULEBOOK}`;
-}
-export const rulebookNote = () => `Design rules used: the studio's standards and the merged rulebook (${KIT_RULEBOOK_RULES} rules from ${KIT_RULEBOOK_SOURCES} design kits).`;
-
 /** The chosen kits (the defaults when none are named) as one rubric. Never throws: when GitHub cannot be reached the built-in standards still apply. */
 export async function kitRubric(ids: string[] = defaultKitIds()): Promise<{ text: string; note: string }> {
-  // the full default set is the merged rulebook (same rules, read once, much shorter); a hand-picked set still reads its kits
-  if (rulebookOn() && ids.length === defaultKitIds().length && ids.every((id) => defaultKitIds().includes(id))) return { text: rulebookText(), note: rulebookNote() };
   const read = await readKits(ids);
   const all = [...kitSkills(ids), ...read.skills];
   // a kit GitHub did not answer for, or one that was shortened, is said, not hidden (the shortened ones in one line)

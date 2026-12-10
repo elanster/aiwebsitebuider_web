@@ -5,8 +5,7 @@ import { budgetFor } from "./pageplan";
 
 export type BuildEstimate = { pages: number; steps: number; minutes: { low: number; high: number }; tokens: { input: number; output: number };
   cost: { low: number; high: number; currency: "USD"; known: boolean }; basis: string };
-/** cacheWrite: input written to the prompt cache (1.25x the input price). batch: the part of the usage sent through the Batch API (half price). */
-export type Usage = { input: number; output: number; cached: number; calls: number; cacheWrite?: number; /** the part of cacheWrite kept for an hour (2x the input price) */ cacheWrite1h?: number; batch?: Omit<Usage, "batch"> };
+export type Usage = { input: number; output: number; cached: number; calls: number };
 
 /** US dollars per million tokens: input, output, and input read back from the prompt cache. These are list prices as best known when this was written;
     new models and price changes are covered by AI_PRICE_INPUT / AI_PRICE_OUTPUT / AI_PRICE_CACHED_INPUT. The first matching prefix wins. */
@@ -36,9 +35,7 @@ const usd = (n: number) => `$${n.toFixed(2)}`;
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** The cost in dollars: input not read from the cache at the full price, cached input at the cache price, output at the output price. */
-const costOf = (p: Price, input: number, cached: number, output: number, cacheWrite = 0, cacheWrite1h = 0) => ((Math.max(0, input - cached - cacheWrite) * p.input) + ((cacheWrite - cacheWrite1h) * p.input * 1.25) + (cacheWrite1h * p.input * 2) + (cached * p.cached) + (output * p.output)) / 1_000_000;
-/** What a run really cost: cache writes at 1.25x, and the part sent through the Batch API at half of everything. */
-export const usageCost = (p: Price, u: Usage) => costOf(p, u.input, u.cached, u.output, u.cacheWrite ?? 0, u.cacheWrite1h ?? 0) - (u.batch ? costOf(p, u.batch.input, u.batch.cached, u.batch.output, u.batch.cacheWrite ?? 0, u.batch.cacheWrite1h ?? 0) / 2 : 0);
+const costOf = (p: Price, input: number, cached: number, output: number) => ((Math.max(0, input - cached) * p.input) + (cached * p.cached) + (output * p.output)) / 1_000_000;
 
 /* THE FORMULA
    steps    : the budget claudebuild gives the run (budgetFor, same CLAUDE_MODE_STEPS / CLAUDE_MODE_MINUTES base). A typical run uses 55% to 85% of it.
@@ -72,8 +69,7 @@ export function estimateBuild(o: { pages: number; screens?: number; images?: num
 export function formatUsage(u: Usage | undefined, model?: string): string {
   if (!u) return "AI usage was not recorded for this run.";
   const p = priceOf(model);
-  const cost = p && u.calls > 0 ? `, about ${usd(usageCost(p, u))}` : "";
+  const cost = p && u.calls > 0 ? `, about ${usd(costOf(p, u.input, u.cached, u.output))}` : "";
   const cache = u.cached > 0 ? ` (${whole(u.cached)} read from cache)` : "";
-  const batch = u.batch?.calls ? `; ${whole(u.batch.calls)} of the requests at the half Batch price` : "";
-  return `AI used: ${whole(u.calls)} request${u.calls === 1 ? "" : "s"}, ${whole(u.input)} input tokens${cache}, ${whole(u.output)} output tokens${cost}${batch}`;
+  return `AI used: ${whole(u.calls)} request${u.calls === 1 ? "" : "s"}, ${whole(u.input)} input tokens${cache}, ${whole(u.output)} output tokens${cost}`;
 }

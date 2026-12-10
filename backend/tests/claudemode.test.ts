@@ -53,6 +53,17 @@ test("a queue answer can call tools in a JSON line and write whole files as bloc
   assert.deepEqual(parseQueueAnswer("All done: five sections built.").calls, []);
 });
 
+test("a queue answer: text written after the last file's END FILE line never goes into that file", () => {
+  // the travel queue test: a sentence after the last file was saved inside images/placeholder-2.svg and js/script.js and broke them
+  const a = parseQueueAnswer(`=== FILE: js/script.js ===\nvar x = 1;\n=== END FILE ===\n\nChecking the menus now.\n{"calls":[{"name":"test_behaviour","args":{}}]}\n`);
+  assert.deepEqual(a.calls.map((c) => c.name), ["write_file", "test_behaviour"]);
+  assert.equal(a.calls[0].args.content, "var x = 1;", "the file ends at its END FILE line");
+  assert.equal(a.rest, "Checking the menus now.", "the sentence after it stays in the answer");
+  const b = parseQueueAnswer(`=== FILE: a.css ===\nbody{}\n=== END FILE ===\n=== FILE: b.svg ===\n<svg/>\n=== END FILE ===\nDone with both.`);
+  assert.deepEqual(b.calls.map((c) => c.args.content), ["body{}", "<svg/>"]);
+  assert.equal(b.rest, "Done with both.");
+});
+
 test("build like Claude: the agent studies, writes, checks and finishes; repairs run after it (queue test mode, the test plays the AI)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "claude-mode-")); const keep = { ...process.env };
   // the last pass (skills, text, animation) is a second agent run with its own answers: this test plays only the main build

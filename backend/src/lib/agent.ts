@@ -15,17 +15,6 @@ function markCache(messages: Json[]) {
    without asking for a tool or the step limit is reached. This is what lets the CMS work the way a person does: build, look at the result, find what is wrong,
    fix it, look again. Anthropic and Gemini are supported (both have native tool calls); a free OpenAI-style model is skipped because tool support varies. */
 
-/** One edit_file change: old_text must be found (once, unless replaceAll), and the file may not end up empty. */
-export function applyEdit(content: string, oldT: string, newT: string, replaceAll: boolean, path = "the file"): { content: string; count: number } | { error: string } {
-  if (!oldT) return { error: "old_text is empty: copy the exact text to replace from the file." };
-  const count = content.split(oldT).length - 1;
-  if (!count) return { error: `old_text was not found in ${path}. Copy it exactly from read_file (spaces and line breaks included).` };
-  if (count > 1 && !replaceAll) return { error: `old_text appears ${count} times in ${path}. Add more of the text around it so it is unique, or set replace_all.` };
-  const next = replaceAll ? content.split(oldT).join(newT) : content.replace(oldT, () => newT);
-  if (!next.trim()) return { error: "That would leave the file empty, so it was not changed." };
-  return { content: next, count };
-}
-
 export type ToolResult = { text: string; images?: AIImage[] };
 export type Tool = { name: string; description: string; parameters: { type: "object"; properties: Record<string, unknown>; required?: string[] }; run: (args: Record<string, unknown>) => Promise<ToolResult> };
 /** `tier: "strong"` uses ANTHROPIC_STRONG_MODEL (e.g. claude-opus-5-5); `think` turns on Claude's adaptive thinking (off with AI_THINKING=0); `requestTimeoutMs` is the limit for ONE model call
@@ -38,12 +27,12 @@ export type AgentOptions = { system: string; task: string; images?: AIImage[]; t
 export type AgentResult = { text: string; steps: number; calls: { name: string; args: Record<string, unknown> }[]; stopped: "done" | "steps" | "time" | "error"; error?: string;
   /** what the model requests added up (tokens as the provider reported them; the free queue mode reports no tokens, only the request count) */
   usage?: AgentUsage };
-export type AgentUsage = { input: number; output: number; cached: number; calls: number; /** input written to the prompt cache (billed at 1.25x the input price) */ cacheWrite?: number };
+export type AgentUsage = { input: number; output: number; cached: number; calls: number };
 
 /** Adds one model reply to the running total. The providers name the fields differently, so each loop passes the numbers it found; missing or odd values count as 0. */
-export function addUsage(u: AgentUsage, r: { input?: unknown; output?: unknown; cached?: unknown; cacheWrite?: unknown } = {}): void {
+export function addUsage(u: AgentUsage, r: { input?: unknown; output?: unknown; cached?: unknown } = {}): void {
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
-  u.calls += 1; u.input += n(r.input); u.output += n(r.output); u.cached += n(r.cached); if (n(r.cacheWrite)) u.cacheWrite = (u.cacheWrite ?? 0) + n(r.cacheWrite);
+  u.calls += 1; u.input += n(r.input); u.output += n(r.output); u.cached += n(r.cached);
 }
 
 export const agentProvider = (): "anthropic" | "gemini" | "compat" | "queue" | null => {
@@ -116,7 +105,10 @@ export function parseQueueAnswer(text: string): { calls: { name: string; args: R
   if (parts.length > 1) {
     rest = parts[0];
     for (let i = 1; i < parts.length; i += 2) {
-      const body = (parts[i + 1] ?? "").split(/\r?\n/); const tail: string[] = [];
+      let body = (parts[i + 1] ?? "").split(/\r?\n/); const tail: string[] = [];
+      // the file ends at its "=== END FILE ===" line: text written after it (a sentence, then the call line) belongs to the answer, never to the file
+      const end = body.findIndex((l) => /^=== END FILE ===\s*$/.test(l));
+      if (end >= 0) { const after = body.slice(end + 1); body = body.slice(0, end); for (const l of after) if (l.trim()) tail.push(l); }
       while (body.length && (isCall(body[body.length - 1]) || !body[body.length - 1].trim() || /^=== END FILE ===\s*$/.test(body[body.length - 1]))) { const l = body.pop()!; if (isCall(l)) tail.unshift(l); }
       calls.push({ name: "write_file", args: { path: parts[i].trim(), content: body.join("\n") } });
       if (tail.length) rest += "\n" + tail.join("\n");
@@ -188,7 +180,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
       catch (e) { void logCall({ provider: "anthropic", model, caller, stage: `agent step ${step}`, ms: Date.now() - t0, ok: false, error: String((e as Error).message).slice(0, 300) }); return stop("error", "", step - 1, (e as Error).message); }
       // Anthropic reports cache reads (and cache writes) separately from input_tokens, so the full input is all three
       const cw = j.usage?.cache_creation_input_tokens ?? 0;
-      addUsage(usage, { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + cw, output: j.usage?.output_tokens, cached: j.usage?.cache_read_input_tokens, cacheWrite: cw });
+      addUsage(usage, { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + cw, output: j.usage?.output_tokens, cached: j.usage?.cache_read_input_tokens });
       void logCall({ provider: "anthropic", model, caller, stage: `agent step ${step}`, think, maxTokens, ms: Date.now() - t0, ok: true, truncated: j.stop_reason === "max_tokens", usage: { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + cw, output: j.usage?.output_tokens ?? 0, cached: j.usage?.cache_read_input_tokens ?? 0, cacheWrite: cw } });
       const content = j.content ?? [];
       const uses = content.filter((c) => c.type === "tool_use") as { id: string; name: string; input: Record<string, unknown> }[];

@@ -8,9 +8,9 @@ import { CHANGE_SYSTEM } from "@/lib/skills";
 import { forKind } from "@/lib/universal";
 import { completeSite } from "@/lib/sitecomplete";
 import { defaultKitIds, kitSkills } from "@/lib/designkits";
-import { readKits, rulebookNote, rulebookText, rulebookOn } from "@/lib/kituse";
+import { readKits } from "@/lib/kituse";
 import { BRIEF_KIT, buildKit, pickKit, shipKit, siteMotionNote } from "@/lib/motionkit";
-import { loadSkills, skillsRubric, type Skill } from "@/lib/skillsource";
+import { loadSkills, skillsRubric } from "@/lib/skillsource";
 import { repairSections } from "@/lib/sectionfix";
 import { bindContacts } from "@/lib/contactbind";
 import { findStockPhotos } from "@/lib/stockphotos";
@@ -47,14 +47,11 @@ async function run(raw: unknown, user: { id: string }) {
     const BASE = forKind(MASTER_SYSTEM, d.brief.kind); let system = BASE; const kitNotes: string[] = [];
     if (!previous) {
       // every chosen kit is read, each with a fair share of the budget (kituse.ts readKits); the person's own extra links are read after them
-      // the merged rulebook (kituse.ts) instead of reading every kit from GitHub, unless KITS_MODE=raw
-      const book = rulebookOn();
-      const kitRead = book ? { skills: [] as Skill[], notes: [] as string[] } : await readKits(defaultKitIds());
+      const kitRead = await readKits(defaultKitIds());
       const extra = d.skills.split(/[\s,]+/).filter(Boolean).join("\n");
       const read = extra ? await loadSkills(extra, { maxLinks: 4, maxSkills: 4, maxTotal: 30_000 }).catch(() => ({ skills: [], notes: [] as string[] })) : { skills: [], notes: [] as string[] };
       const all = [...kitSkills(defaultKitIds()), ...kitRead.skills, ...read.skills];   // the built-in standards first, then what was read from GitHub
-      if (book) { system = `${BASE}\n\n${rulebookText()}${read.skills.length ? `\n\n${skillsRubric(read.skills)}` : ""}`; kitNotes.push(rulebookNote()); }
-      else if (all.length) { system = `${BASE}\n\n${skillsRubric(all)}`; kitNotes.push(`Design kits used: ${all.map((k) => k.name).join(", ")}.`); }
+      if (all.length) { system = `${BASE}\n\n${skillsRubric(all)}`; kitNotes.push(`Design kits used: ${all.map((k) => k.name).join(", ")}.`); }
       // the shortened kits in one line, as the other builds say it (kituse.ts kitRubric)
       const cut = kitRead.notes.filter((n) => /shortened to its first/.test(n)).map((n) => n.split(":")[0]);
       kitNotes.push(...[...kitRead.notes, ...read.notes].filter((n) => !/^Skills read for the final review|shortened to its first/.test(n)), ...(cut.length ? [`${cut.length} kit(s) were shortened a little so every chosen kit fits: ${cut.join(", ")}.`] : []));
