@@ -125,7 +125,7 @@ export function pictureToVideo(files: DraftFile[], page: string, path: number[],
   return { ok: true, files: out.map((x) => (x === f ? { ...x, content: html } : x)), video: src.kind === "file" ? src.src : undefined };
 }
 
-/** "Use the picture again": the video made by pictureToVideo goes, and the picture (or the block's own style) comes back. */
+/** "Use a picture instead": the video made by pictureToVideo goes and the picture (or the block's own style) comes back; a video the site was built with gives way to its still picture (poster). */
 export function videoToPicture(files: DraftFile[], page: string, path: number[], tags: string[]): Result {
   const f = files.find((x) => x.path === page && !x.b64); if (!f) return { ok: false, error: "That page was not found." };
   let html = f.content;
@@ -138,7 +138,18 @@ export function videoToPicture(files: DraftFile[], page: string, path: number[],
     let open = html.slice(ps, oe + 1).replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/i, "").replace(/\sdata-cms-vbox\s*=\s*("[^"]*"|'[^']*')/i, "");
     if (base) open = open.replace(/^<([a-z0-9-]+)/i, `<$1 style="${esc(base)}"`);
     html = html.slice(0, ps) + open + html.slice(oe + 1, s) + html.slice(e + 1);
-  } else return { ok: false, error: "This video was not a picture before, so there is no picture to go back to. To change it, paste a new address above." };
+  } else if (el.name === "video" && /^[^\s"<>]+\.(jpe?g|png|webp|avif|gif|svg)(\?[^\s"<>]*)?$/i.test(attr(el, "poster").trim())) {
+    // a video the site was built with (a hero or banner video) that shows a still picture first: that picture takes its place,
+    // filling the same frame, and the video's own pause button goes with it
+    const keep = ["class", "id", "width", "height"].filter((k) => attr(el, k)).map((k) => ` ${k}="${esc(attr(el, k))}"`).join("");
+    const own = attr(el, "style") ? `;${esc(attr(el, "style"))}` : "";
+    const img = `<img src="${esc(attr(el, "poster").trim())}" alt="${esc(attr(el, "aria-label") || attr(el, "title"))}"${keep} style="width:100%;height:100%;object-fit:cover;display:block${own}">`;
+    const cuts: [number, number, string][] = [[s, e, img]];
+    const box = el.parent && isEl(el.parent) ? el.parent : null;
+    if (box) for (const c of box.children) { const cs = at(c).startIndex, ce = at(c).endIndex; if (isEl(c) && c !== el && c.attribs["data-video-toggle"] != null && cs != null && ce != null) cuts.push([cs, ce, ""]); }
+    cuts.sort((x, y) => y[0] - x[0]);   // from the end backwards, so earlier positions stay right
+    for (const [a, b, put] of cuts) html = html.slice(0, a) + put + html.slice(b + 1);
+  } else return { ok: false, error: "This video has no picture to go back to. To change it, paste a new address above, or remove it and add a picture." };
   html = withVideoLook(files, page, html);
   return { ok: true, files: files.map((x) => (x === f ? { ...x, content: html } : x)) };
 }

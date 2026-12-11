@@ -49,6 +49,17 @@ test("Picture to video: a block with a background picture gets the video behind 
   assert.equal(videoToPicture(plain, "p.html", [0], ["iframe"]).ok, false);
 });
 
+test("Use a picture: a built-in video with a still picture becomes that picture, and its pause button goes", () => {
+  const html = `<html><body><section class="hero" data-video-bg><div class="window"><video class="v" muted loop playsinline autoplay poster="images/toys.jpg" width="640" height="640" aria-label="Wooden toys"></video><button class="video-toggle" type="button" data-video-toggle aria-label="Pause the video"></button></div></section></body></html>`;
+  const r = videoToPicture([{ path: "index.html", content: html }], "index.html", [0, 0, 0], ["section", "div", "video"]); assert.ok(r.ok); if (!r.ok) return;
+  const out = r.files[0].content;
+  assert.match(out, /<img src="images\/toys\.jpg" alt="Wooden toys" class="v" width="640" height="640" style="width:100%;height:100%;object-fit:cover;display:block">/);
+  assert.doesNotMatch(out, /<video|data-video-toggle/);
+  // a video with no still picture has nothing to show instead
+  const bare = [{ path: "p.html", content: `<html><body><video src="videos/a.mp4"></video></body></html>` }];
+  assert.equal(videoToPicture(bare, "p.html", [0], ["video"]).ok, false);
+});
+
 test("Picture to video: only 'img' rules outside @media are copied", () => {
   assert.equal(videoRules(`.a img,.b p{color:red}`), `.a [data-cms-was]{color:red}`);
   assert.equal(videoRules(`img{max-width:100%}`), `[data-cms-was]{max-width:100%}`);

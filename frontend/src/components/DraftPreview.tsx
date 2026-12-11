@@ -125,7 +125,7 @@ function showLayers(){lm.textContent="";lay.forEach(function(p,i){var b=document
 addEventListener("resize",function(){box(selEl)});addEventListener("load",function(){box(selEl)});if(window.ResizeObserver)new ResizeObserver(function(){box(selEl)}).observe(document.body);
 function attrs(el){return{alt:el.getAttribute("alt")||"",target:el.getAttribute("target")||"",rel:el.getAttribute("rel")||"",ariaLabel:el.getAttribute("aria-label")||"",title:el.getAttribute("title")||""}}
 function styleOf(cs){var al=cs.textAlign,w=String(cs.fontWeight),dec=String(cs.textDecorationLine||"none");
-return{color:hex(cs.color),background:hex(cs.backgroundColor),fontSize:cs.fontSize,fontWeight:w==="bold"?"700":w==="normal"?"400":(/^[0-9]+$/.test(w)?w:"400"),textAlign:al==="start"?"left":al==="end"?"right":al,borderRadius:cs.borderTopLeftRadius,fontFamily:cs.fontFamily,lineHeight:cs.lineHeight,letterSpacing:cs.letterSpacing,padding:cs.padding,margin:cs.margin,borderWidth:cs.borderTopWidth,borderStyle:cs.borderTopStyle,borderColor:hex(cs.borderTopColor),boxShadow:cs.boxShadow,opacity:cs.opacity,textTransform:cs.textTransform,fontStyle:cs.fontStyle,textDecoration:dec==="none"?"none":dec.split(" ")[0],display:cs.display}}
+return{color:hex(cs.color),background:hex(cs.backgroundColor),fontSize:cs.fontSize,fontWeight:w==="bold"?"700":w==="normal"?"400":(/^[0-9]+$/.test(w)?w:"400"),textAlign:al==="start"?"left":al==="end"?"right":al,borderRadius:cs.borderTopLeftRadius,fontFamily:cs.fontFamily,lineHeight:cs.lineHeight,letterSpacing:cs.letterSpacing,padding:cs.padding,margin:cs.margin,borderWidth:cs.borderTopWidth,borderStyle:cs.borderTopStyle,borderColor:hex(cs.borderTopColor),boxShadow:cs.boxShadow,opacity:cs.opacity,textTransform:cs.textTransform,fontStyle:cs.fontStyle,textDecoration:dec==="none"?"none":dec.split(" ")[0],display:cs.display,width:cs.width}}
 function info(el,kind,extra){var cs=getComputedStyle(el),pt=pathOf(el),sec=el.closest("[data-el-sec]"),a=el.closest("a[href]");
 var o={type:"select",kind:kind,tag:el.tagName.toLowerCase(),path:pt.path,tags:pt.tags,style:styleOf(cs),attrs:attrs(el),sec:sec?{index:+sec.getAttribute("data-el-sec"),kind:sec.getAttribute("data-el-kind")||"",hidden:sec.hasAttribute("data-el-hidden")}:null,link:null};
 if(a&&document.body.contains(a)){var ap=pathOf(a);o.link=Object.assign({href:a.getAttribute("href")||"",path:ap.path,tags:ap.tags},attrs(a))}
@@ -224,7 +224,7 @@ export function srcDoc(files: DFile[], page: string, opts: { editable?: boolean;
 
 export type SelStyle = { color: string; background: string; fontSize: string; fontWeight: string; textAlign: string; borderRadius: string;
   fontFamily?: string; lineHeight?: string; letterSpacing?: string; padding?: string; margin?: string; borderWidth?: string; borderStyle?: string; borderColor?: string;
-  boxShadow?: string; opacity?: string; textTransform?: string; fontStyle?: string; textDecoration?: string; display?: string };
+  boxShadow?: string; opacity?: string; textTransform?: string; fontStyle?: string; textDecoration?: string; display?: string; width?: string };
 export type SelAttrs = { alt: string; target: string; rel: string; ariaLabel: string; title: string };
 /** What the editor script reports when something in the preview is clicked. */
 export type Selection = { type: "select"; kind: "text" | "image" | "svg" | "video" | "block"; tag: string; path: number[]; tags: string[]; style: SelStyle; attrs: SelAttrs;

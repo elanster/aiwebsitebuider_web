@@ -87,6 +87,9 @@ export const STYLE_PROPS: Record<string, { css: string; ok: (v: string) => boole
   objectPosition: { css: "object-position", ok: POS },
   backgroundPosition: { css: "background-position", ok: POS },
   objectFit: { css: "object-fit", ok: (v) => ["cover", "contain", "fill"].includes(v) },
+  // a picture or drawing made bigger or smaller with the editor's size slider (the height follows the width, so it keeps its shape)
+  width: { css: "width", ok: (v) => (/^\d{1,4}px$/.test(v) && parseInt(v) >= 8 && parseInt(v) <= 2400) || (/^\d{1,3}%$/.test(v) && parseInt(v) <= 100) },
+  height: { css: "height", ok: (v) => v === "auto" || (/^\d{1,4}px$/.test(v) && parseInt(v) >= 8 && parseInt(v) <= 2400) },
 };
 
 const STYLE_ATTR = /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i;

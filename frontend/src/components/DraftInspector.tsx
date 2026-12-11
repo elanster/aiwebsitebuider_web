@@ -251,12 +251,16 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
       <Row label="Colour" hint="Changes every colour inside this drawing."><ColorField label="Icon colour" value={icon ?? sel.iconColor ?? st?.color ?? ""} onChange={(color, typed) => {
         if (sel.index === undefined) return; setIcon(color); if (timer.current) clearTimeout(timer.current);
         const go = () => call({ op: "svgcolor", page, index: sel.index, color }, "Recolouring…", "Colour changed"); if (typed) go(); else timer.current = setTimeout(go, 500); }} /></Row>
+      <Row label="Size" hint="Drag to make it smaller or bigger; it keeps its shape."><span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <input type="range" aria-label="Drawing size" min={12} max={600} step={2} value={Math.round(parseFloat(st?.width ?? "") || 96)} onChange={(e) => style({ width: `${e.target.value}px`, height: "auto" }, 350)} style={{ flex: 1 }} />
+        <span className="mut" style={{ fontSize: 12, minWidth: 44 }}>{Math.round(parseFloat(st?.width ?? "") || 0) || ""}px</span>
+        <button type="button" className="btn sm" onClick={() => style({ width: "", height: "" })}>Reset</button></span></Row>
     </>}
 
     {sel.kind === "video" && <>
       <input type="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder={sel.tags?.[sel.tags.length - 1]?.toLowerCase() === "video" ? "Paste a video file address (…/hero.mp4 or .webm)" : "Paste a new YouTube, Vimeo, Spotify… address"} aria-label="New video address" autoComplete="off" spellCheck={false} style={{ width: "100%" }} />
       <button type="button" className="btn dark sm" style={{ marginTop: 8 }} disabled={!video.trim() || !!busy} onClick={() => call({ op: "video", page, path: sel.path, tags: sel.tags, url: video.trim() }, "Changing video…", "Video changed")}>Change video</button>
-      <button type="button" className="btn sm" style={{ marginTop: 8, marginLeft: 6 }} disabled={!!busy} onClick={async () => { if (await asset({ kind: "videoback" }, "Bringing the picture back…", "The picture is back")) onClear(); }}>Use the picture again</button>
+      <button type="button" className="btn sm" style={{ marginTop: 8, marginLeft: 6 }} disabled={!!busy} onClick={async () => { if (await asset({ kind: "videoback" }, "Changing it to a picture…", "It is a picture now: click it to change the picture")) onClear(); }}>Use a picture instead</button>
     </>}
 
     {(showColor || sel.kind === "image") && <>
@@ -280,6 +284,10 @@ export function DraftInspector({ draftId, files, page, pages, sel, secs, referen
         <ChoiceStylePicker onPick={(style, accent) => call({ op: "formchoices", page, path: sel.path, tags: sel.tags, style, accent }, "Styling the choices…", style === "site" ? "The choices look as the website made them again" : "Choice style changed")} /></details>}
       {sel.tags.includes("form") && <details style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "6px 10px" }}><summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Add a field</summary>
         <div style={{ paddingTop: 8 }}><AddFieldForm busy={!!busy} onAdd={(field) => call({ op: "formfield", page, path: sel.path, tags: sel.tags, field }, "Adding the field…", field.second ? `Fields added: ${field.label} and ${field.second.label}` : `Field added: ${field.label}`)} /></div></details>}
+      {sel.kind === "image" && <Row label="Size" hint="Drag to make it smaller or bigger; it keeps its shape."><span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <input type="range" aria-label="Picture size" min={16} max={900} step={2} value={Math.round(parseFloat(st?.width ?? "") || 120)} onChange={(e) => style({ width: `${e.target.value}px`, height: "auto" }, 350)} style={{ flex: 1 }} />
+        <span className="mut" style={{ fontSize: 12, minWidth: 44 }}>{Math.round(parseFloat(st?.width ?? "") || 0) || ""}px</span>
+        <button type="button" className="btn sm" onClick={() => style({ width: "", height: "" })}>Reset</button></span></Row>}
       {(sel.kind === "image" || sel.kind === "block") && <Row label="Shape"><ShapePicker onPick={(s) => style({ shape: s })} /></Row>}
       {sel.kind === "text" && <>
         <Row label="Size"><select aria-label="Text size" value={st?.fontSize ?? ""} onChange={(e) => style({ fontSize: e.target.value })} style={{ width: "100%" }}>{sizes.map((s) => <option key={s} value={s}>{s}</option>)}</select></Row>
