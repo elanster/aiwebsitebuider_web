@@ -111,3 +111,44 @@ export function brandCheck(files: DraftFile[], hex: string): { status: "ok" | "w
   if (accent && accent.toLowerCase() !== hex.toLowerCase()) return { status: "warn", detail: `Your colour ${hex} appears, but the site's main accent is ${accent}. Check the header, buttons and links.` };
   return { status: "ok", detail: `Your brand colour ${hex} is the site's main accent.` };
 }
+
+/* THEME ONLY (12 Dec: sections came out in the reference's own colours, a teal label and a charcoal panel, not the client's theme). Every colour outside
+   css/tokens.css is moved to the theme by code: a bright colour becomes the theme colour nearest in hue (usually the accent), an off-theme dark or light
+   shade the nearest theme neutral. Pure white and black stay. A variable the theme does not define is pointed at the theme one it stands for (--bg is
+   --ground, --accent-2 is --accent), or at its own fallback. */
+const hexRgb = (h: string): [number, number, number] => { const x = h.length === 4 ? h.slice(1).split("").map((c) => c + c).join("") : h.slice(1, 7); return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)) as [number, number, number]; };
+const satOf = ([r, g, b]: number[]) => (Math.max(r, g, b) - Math.min(r, g, b)) / 255 * 1.5;   // chroma, so a deep navy counts as a neutral dark, not a bright colour
+const hueOf = ([r, g, b]: number[]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const ALIAS: Record<string, string[]> = { ground: ["bg", "background", "page", "paper", "base"], ink: ["text", "fg", "foreground", "body-color", "heading"], line: ["border", "rule", "hairline", "divider"], surface: ["surface-2", "card", "panel", "tint", "soft-bg"], accent: ["accent-2", "primary", "brand", "highlight"], muted: ["muted-ink", "subtle", "text-muted", "secondary-text"], dark: ["dark-bg", "night", "inverse"] };
+export function themeOnly(files: DraftFile[]): { files: DraftFile[]; moved: number; vars: number } {
+  const tokens = files.find((f) => f.path === "css/tokens.css")?.content ?? ""; const theme: Record<string, string> = {};
+  for (const m of tokens.matchAll(/--([\w-]+)\s*:\s*(#[0-9a-f]{3}(?:[0-9a-f]{3})?)\b/gi)) theme[m[1]] = m[2].toLowerCase();
+  const names = Object.keys(theme); if (!names.length) return { files, moved: 0, vars: 0 };
+  const defined = new Set<string>(); for (const f of files) if (!f.b64 && /\.(css|html?)$/i.test(f.path)) for (const m of f.content.matchAll(/(?:^|[;{\s])--([\w-]+)\s*:/g)) defined.add(m[1]);
+  const vivid = names.filter((n) => satOf(hexRgb(theme[n])) > 0.3), calm = names.filter((n) => !vivid.includes(n));
+  const toTheme = (hex: string): string | null => {
+    const h = hex.toLowerCase(); if (/^#(fff|ffffff|000|000000)$/.test(h) || names.some((n) => theme[n] === h)) return null;
+    const c = hexRgb(h); const near = names.reduce((a, n) => (dist(hexRgb(theme[n]), c) < dist(hexRgb(theme[a]), c) ? n : a)); if (dist(hexRgb(theme[near]), c) < 10) return null;   // a shade of a theme colour already
+    if (satOf(c) > 0.3 && vivid.length) { const hue = hueOf(c); const hd = (x: string) => Math.min(Math.abs(hueOf(hexRgb(theme[x])) - hue), 360 - Math.abs(hueOf(hexRgb(theme[x])) - hue));
+      if (vivid.some((n) => hd(n) <= 45)) return null;   // a tint or shade in the theme's own hue family: kept
+      return vivid.reduce((a, n) => { const d = (x: string) => Math.min(Math.abs(hueOf(hexRgb(theme[x])) - hue), 360 - Math.abs(hueOf(hexRgb(theme[x])) - hue)); return d(n) < d(a) ? n : a; }); }
+    const pool = calm.length ? calm : names; return pool.reduce((a, n) => (dist(hexRgb(theme[n]), c) < dist(hexRgb(theme[a]), c) ? n : a));
+  };
+  const alias = (v: string) => Object.entries(ALIAS).find(([t, as]) => theme[t] && as.includes(v))?.[0];
+  let moved = 0, vars = 0;
+  const out = files.map((f) => {
+    if (f.b64 || f.path === "css/tokens.css" || !/\.(css|html?)$/i.test(f.path) || /(^|\/)(kit|vendor)[\w.-]*\.css$|\/vendor\//.test(f.path)) return f;
+    let s = f.content.replace(/var\(--([\w-]+)\s*(?:,\s*([^()]*?(?:\([^()]*\)[^()]*?)*))?\)/g, (all, v: string, fb?: string) => { if (defined.has(v) || theme[v]) return all; const a = alias(v); vars++; return a ? `var(--${a})` : fb ? fb.trim() : all; });
+    // a moved colour keeps its lightness: a mix of the theme colour with white or black, so soft gradients stay soft
+    const lum = (c: number[]) => (Math.max(...c) + Math.min(...c)) / 510;
+    const recolor = (css: string) => css.replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi, (hex) => { const t = toTheme(hex); if (!t) return hex; moved++; const l = lum(hexRgb(hex)), lt = lum(hexRgb(theme[t]));
+      if (Math.abs(l - lt) < 0.08) return `var(--${t})`; const pct = Math.round(Math.max(8, Math.min(92, l > lt ? (1 - l) / Math.max(0.01, 1 - lt) * 100 : l / Math.max(0.01, lt) * 100)));
+      return `color-mix(in srgb, var(--${t}) ${pct}%, ${l > lt ? "#fff" : "#000"})`; });
+    // a brand logo or a status colour (success, error, warning, live) keeps its own colour: those rules are left alone
+    const byRule = (css: string) => css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel: string, body: string) => (/logo|brand|success|error|danger|warn|status|live|\bok\b/i.test(sel) ? all : `${sel}{${recolor(body)}}`));
+    s = /\.css$/i.test(f.path) ? byRule(s) : s.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (_a, o: string, css: string, c: string) => o + byRule(css) + c).replace(/style="([^"]*)"/gi, (_a, css: string) => `style="${recolor(css)}"`);
+    return s === f.content ? f : { ...f, content: s };
+  });
+  return { files: out, moved, vars };
+}

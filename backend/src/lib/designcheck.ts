@@ -34,7 +34,7 @@ export function designChecks(files: DraftFile[]): Result[] {
   add("gradients", "Gradients are used sparingly", grads - scrim > 6, `${grads - scrim} decorative gradients. Keep gradients for a reason (a picture scrim), not as decoration.`, "Gradients are used sparingly.");
 
   const floaty = [...css.matchAll(/@keyframes\s+([\w-]*(?:float|bob|levitat|blob|orb|pulse-glow|sparkle|twinkle)[\w-]*)/gi)].map((m) => m[1]);
-  const deco = (css.match(/\.[\w-]*(?:blob|orb|sparkle|glow-|floating|particle)[\w-]*/gi) ?? []);
+  const deco = (css.match(/\.[\w-]*(?:blob|orb(?!it)|sparkle|glow-|floating|particle)[\w-]*/gi) ?? []);   // an orbit (integrations ring) is not an orb
   add("floating", "No floating decorative shapes", floaty.length > 0 || deco.length > 2, `Decorative floating or glowing shapes found (${[...new Set([...floaty, ...deco])].slice(0, 3).join(", ")}). Remove them unless they carry meaning.`, "No floating decoration.");
 
   const radii = rules.filter((r) => /border-radius\s*:\s*(?:2[4-9]|[3-9]\d|\d{3,})px|border-radius\s*:\s*(?:1\.[5-9]|[2-9](?:\.\d+)?)rem/i.test(r.body) && !/999|50%|9999/.test(r.body));

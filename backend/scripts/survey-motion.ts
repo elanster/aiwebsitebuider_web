@@ -4,7 +4,7 @@
 //  - every inline style change while the page loads, while it scrolls, while it sits still and while the pointer moves (Webflow interactions and Framer
 //    scroll effects change styles frame by frame and are invisible to an animation list),
 //  - how elements enter (side, distance, fade), and page features (sticky stacks, split text, custom cursor, Lottie, video, 3D, blend modes).
-// Run: npx tsx scripts/survey-motion.ts [--framer 40] [--webflow 40] [--jobs 3] [--redo]   then   npx tsx scripts/survey-motion.ts --report
+// Run: npx tsx scripts/survey-motion.ts [--framer 40] [--webflow 40] [--themeforest 0] [--jobs 3] [--redo]   then   npx tsx scripts/survey-motion.ts --report
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -17,10 +17,15 @@ const FILE = join(process.cwd(), "data", "motion-survey.json");
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 type Mut = Record<string, { load: number; scroll: number; idle: number; pointer: number; els: number; eg: string }>;
 type Probe = Record<string, number | string | boolean>;
-type Row = { slug: string; name: string; platform: "framer" | "webflow"; groups: string[]; url: string; at: string; error?: string; capture?: CapturedMotion | null; mut?: Mut; classes?: Record<string, number>; probe?: Probe };
+type Row = { slug: string; name: string; platform: "framer" | "webflow" | "themeforest"; groups: string[]; url: string; at: string; error?: string; capture?: CapturedMotion | null; mut?: Mut; classes?: Record<string, number>; probe?: Probe };
 
 const load = (): Record<string, Row> => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : {});
-const save = (all: Record<string, Row>) => writeFileSync(FILE, JSON.stringify(all, null, 1) + "\n");
+// Windows can hold the file for a moment (indexer, antivirus): a failed write is tried again, and a save that still fails is skipped (the next one writes everything)
+const save = (all: Record<string, Row>) => {
+  const text = JSON.stringify(all, null, 1) + "\n";
+  for (let i = 0; i < 5; i++) { try { writeFileSync(FILE, text); return; } catch { const t = Date.now() + 300 * (i + 1); while (Date.now() < t) { /* wait */ } } }
+  console.log("(could not save this time; the next save writes it)");
+};
 
 /* In the page: records every inline style and class change, by phase (window.__svPhase), as "property" -> counts, without the values. */
 const WATCH = `(function(){if(window.__sv)return 1;var S=window.__sv={mut:{},cls:{},els:new WeakMap(),n:0};window.__svPhase='load';
@@ -57,7 +62,7 @@ o.pageTransition=q('[class*=transition],[class*=page-wipe],[data-framer-name*=Tr
 return o})()`;
 
 async function survey(r: Ref, jobDir: string): Promise<Row> {
-  const platform = /webflow/.test(r.preview ?? "") || r.source === "webflow" ? "webflow" : "framer";
+  const platform = /webflow/.test(r.preview ?? "") || r.source === "webflow" ? "webflow" : r.source === "other" ? "themeforest" : "framer";
   const row: Row = { slug: r.slug, name: r.name, platform, groups: r.categories, url: r.preview!, at: new Date().toISOString() };
   const b = await openBrowser(join(jobDir, "p-" + Math.random().toString(36).slice(2)), true); if (!b) return { ...row, error: "no browser" };
   const ev = async <T,>(expression: string): Promise<T | undefined> => { const res = await b.cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, b.sessionId) as { result?: { value?: T } }; return res.result?.value; };
@@ -69,6 +74,14 @@ async function survey(r: Ref, jobDir: string): Promise<Row> {
     await b.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener('DOMContentLoaded',function(){${WATCH}})` }, b.sessionId);
     const loaded = new Promise<void>((res) => { const off = b.cdp.on("Page.loadEventFired", () => { off(); res(); }); setTimeout(() => { off(); res(); }, 25_000); });
     await b.cdp.send("Page.navigate", { url: r.preview! }, b.sessionId); await loaded;
+    // a ThemeForest preview shows the real demo inside a frame: measure the demo itself, not the frame page around it
+    if (/themeforest\.net\/item\/.*full_screen_preview/.test(r.preview!)) {
+      const demo = await ev<string>("(function(){var f=document.querySelector('iframe.full-screen-preview__frame')||document.querySelector('iframe');return f?f.src:''})()");
+      if (!demo || !/^https:\/\//.test(demo)) throw new Error("the ThemeForest preview shows no demo frame");
+      row.url = demo;
+      const again = new Promise<void>((res) => { const off = b.cdp.on("Page.loadEventFired", () => { off(); res(); }); setTimeout(() => { off(); res(); }, 25_000); });
+      await b.cdp.send("Page.navigate", { url: demo }, b.sessionId); await again;
+    }
     await ev(WATCH); await ev(motionScript("load")); await ev(entranceScript("snap"));
     await wait(2500);
     const height = (await ev<number>("document.documentElement.scrollHeight")) ?? 4000;
@@ -105,7 +118,7 @@ function pick(refs: Ref[], n: number, have: Record<string, Row>, redo: boolean):
 
 function report(all: Record<string, Row>) {
   const rows = Object.values(all).filter((r) => !r.error && r.capture);
-  for (const plat of ["framer", "webflow", "all"] as const) {
+  for (const plat of ["framer", "webflow", "themeforest", "all"] as const) {
     const rs = rows.filter((r) => plat === "all" || r.platform === plat); if (!rs.length) continue;
     const share = (f: (r: Row) => boolean) => `${Math.round((rs.filter(f).length / rs.length) * 100)}%`;
     console.log(`\n=== ${plat}: ${rs.length} templates ===`);
@@ -136,8 +149,10 @@ function report(all: Record<string, Row>) {
   const redo = process.argv.includes("--redo");
   const fr = pick(refs.filter((r) => r.source === "framer" && /framer\.(website|app|ai)|framer\.media/.test(r.preview!)), Number(arg("--framer") ?? 40), all, redo);
   const wf = pick(refs.filter((r) => /\.webflow\.io/.test(r.preview!)), Number(arg("--webflow") ?? 40), all, redo);
-  const todo = [...fr, ...wf]; const jobs = Math.max(1, Math.min(5, Number(arg("--jobs") ?? 3)));
-  console.log(`${fr.length} Framer + ${wf.length} Webflow templates, ${jobs} at a time`);
+  // ThemeForest (and other HTML) templates: their live demo pages, the third platform the builder takes references from
+  const tf = pick(refs.filter((r) => r.source === "other" && !/themeforest\.net\//.test(r.preview!)), Number(arg("--themeforest") ?? 0), all, redo);
+  const todo = [...fr, ...wf, ...tf]; const jobs = Math.max(1, Math.min(5, Number(arg("--jobs") ?? 3)));
+  console.log(`${fr.length} Framer + ${wf.length} Webflow + ${tf.length} ThemeForest templates, ${jobs} at a time`);
   const dir = await mkdtemp(join(tmpdir(), "motion-survey-")); let next = 0, done = 0;
   const worker = async () => { while (next < todo.length) { const r = todo[next++]; const row = await survey(r, dir); all[r.slug] = row; save(all); done++;
     console.log(`${done}/${todo.length} ${row.platform} ${r.name.slice(0, 30)}: ${row.error ? "error " + row.error.slice(0, 60) : `${Object.keys(row.mut ?? {}).length} style props move, ${row.capture?.anims.length ?? 0} animations, ${row.capture?.entrances?.length ?? 0} entrance groups`}`); } };

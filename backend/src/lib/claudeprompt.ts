@@ -20,7 +20,7 @@ export const INDEX_RULES = `THE CLIENT'S PRODUCT INDEX (their own facts under fi
 - 13 SAMPLE DATA is only for names, records and figures INSIDE mock-ups marked Sample view. Never state a sample value as a fact in your own sentences.
 - An empty section of the index means the client has nothing for it: never fill it with invented content.
 - 17 FIELD RESEARCH (when present) is what customers of this kind of business ask, the sections good sites in the field have, the words people search with and what builds trust. Use it to choose sections, FAQ questions, headings and wording. It is NEVER a source of facts about this client: no price, time, name, number or claim may come from it.
-- 18 STILL MISSING (when present) lists facts the client has not given: leave each one out, or show a short [placeholder] where it says so. Never invent them.`;
+- 18 STILL MISSING (when present) lists facts the client has not given: leave each one out, or write true, general content around it where it says so; never square-bracket placeholders a visitor would see. Never invent them.`;
 
 /** A service business (a church, a cleaning company, a salon...) has no app: where the reference shows a product screen, the site shows a real piece of
     the service, built in code, with only the client's own facts. Without this the slots were left empty or filled with a fake dashboard. */

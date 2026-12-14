@@ -14,7 +14,9 @@ test("extra kit: every module is in the kit, has a trigger, and is safe", () => 
     assert.ok(KIT.some((k) => k.id === m.id), `${m.id} is in the kit`);
     assert.ok(EXTRA_TRIGGERS[m.id], `${m.id} has a trigger`);
     assert.deepEqual(kitNeeds(`<div ${EXTRA_TRIGGERS[m.id]}></div>`), [m.id]);
-    assert.ok(!/eval\s*\(|new Function|document\.write|innerHTML|webgl/i.test(m.js), `${m.id} has unsafe code`);
+    assert.ok(!/eval\s*\(|new Function|document\.write|innerHTML/i.test(m.js), `${m.id} has unsafe code`);
+    // WebGL only in the shader banner (11 Dec): our own small shader, nothing loaded from outside, paused off screen, a CSS fallback without WebGL
+    if (m.id !== "shader") assert.ok(!/webgl/i.test(m.js), `${m.id} uses WebGL`);
   }
   const k = buildKit(pickKit(EXTRA_KIT.map((m) => m.id)));
   const ok = checkFiles([{ path: "index.html", content: "<!doctype html><title>x</title>" }, ...k.files]);

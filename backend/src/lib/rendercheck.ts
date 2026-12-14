@@ -186,7 +186,7 @@ export async function fontsReady(send: (method: string, params?: Record<string, 
 }
 
 /** Open the draft in a real browser. `deep` also checks up to four other pages; `shots` returns phone/tablet/desktop screenshots as data URLs. */
-export async function renderCheck(files: DraftFile[], o: { id?: string; deep?: boolean; shots?: boolean; timeoutMs?: number } = {}): Promise<RenderResult> {
+export async function renderCheck(files: DraftFile[], o: { id?: string; deep?: boolean; shots?: boolean; timeoutMs?: number; /** every page once at desktop width (the layout holes and squeezed text of every page, fast enough for each fix round) */ allPages?: boolean } = {}): Promise<RenderResult> {
   const checks: Check[] = []; const screenshots: RenderShot[] = [];
   const bin = await browserPath();
   if (!bin) {
@@ -237,8 +237,8 @@ export async function renderCheck(files: DraftFile[], o: { id?: string; deep?: b
 
     const timeout = o.timeoutMs ?? 20_000;
     const widthHeight = (width: number) => width === 320 ? 640 : width === 390 ? 844 : width === 768 || width === 1024 ? 1024 : 900;
-    const jobs: { page: string; width: number }[] = [320, 390, 768, 1024, 1440].map((width) => ({ page: home, width }));
-    if (o.deep) for (const page of pages.filter((p) => p !== home).slice(0, 4)) for (const width of [390, 1440]) jobs.push({ page, width });
+    const jobs: { page: string; width: number }[] = o.allPages ? pages.map((page) => ({ page, width: 1440 })) : [320, 390, 768, 1024, 1440].map((width) => ({ page: home, width }));
+    if (o.deep && !o.allPages) for (const page of pages.filter((p) => p !== home).slice(0, 12)) for (const width of [390, 1440]) jobs.push({ page, width });
 
     const qa: Qa[] = []; let firstError = ""; const space: string[] = [];
     for (const job of jobs) {

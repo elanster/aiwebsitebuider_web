@@ -47,3 +47,4 @@ _backups/
 # test build output (copies of test websites, fonts, screenshots): kept on disk, never committed
 /backend/reports/
 /backend/backend/
+site-previews/

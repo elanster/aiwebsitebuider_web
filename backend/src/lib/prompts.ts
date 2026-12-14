@@ -7,6 +7,8 @@ export type SiteType = { id: string; match: RegExp; sections: string };
 
 export const SITE_TYPES: SiteType[] = [
   { id: "church", match: /church|parish|chapel|ministry|mosque|temple|synagogue|congregation|fellowship/i, sections: "service or meeting times, plan a visit (address, parking, what to expect), about and beliefs, ministries or groups, sermons or media, events, giving, contact" },
+  // 14 Dec: an architecture studio matched "agency" (the word studio), so it got marketing sections and "creative team meeting" photos
+  { id: "architecture", match: /architect|interior design|construction|builders?\b|renovation|home extension|loft conversion|joinery|carpent/i, sections: "selected projects with photos, services by project type, how we work (process), about the architect or team, planning and approvals, client words, contact or first consultation" },
   { id: "saas", match: /saas|software|app\b|platform|startup|api|tool/i, sections: "what it does in one line, features, product demo or screenshots, how it works, pricing plans, integrations, security, FAQ, sign-up" },
   { id: "agency", match: /agency|studio|consult|marketing|design firm|creative/i, sections: "services, selected projects, process, team, clients, results, contact" },
   { id: "ecommerce", match: /shop|store|ecommerce|e-commerce|retail|boutique|products?/i, sections: "featured products, categories, product detail, reviews, shipping and returns, cart and checkout, contact" },
@@ -100,22 +102,30 @@ const SUBJECTS: [RegExp, string][] = [
   [/\b(dental|dentist|teeth)\b/gi, "dentist"], [/\b(flowers?|florist|bouquet)\b/gi, "flower bouquet"], [/\b(garden(?:ing)?|landscap\w*)\b/gi, "garden"], [/\b(wedding|bride)\b/gi, "wedding"],
   [/\b(pets?|dogs?|cats?|vet(?:erinary)?)\b/gi, "dog pet"], [/\b(hotel|guest ?house|resort)\b/gi, "hotel room"], [/\b(travel|tours?|trips?)\b/gi, "travel landscape"], [/\b(books?|library|bookshop)\b/gi, "books shelf"],
   [/\b(music|guitar|piano|concerts?)\b/gi, "live music"], [/\b(dance|ballet)\b/gi, "dance class"], [/\b(furniture|interiors?)\b/gi, "furniture interior"], [/\b(fashion|clothing|boutique)\b/gi, "clothing boutique"],
-  [/\b(jewel(?:le)?ry)\b/gi, "jewellery"], [/\b(mechanic|garage|car repair)\b/gi, "car mechanic"], [/\b(construction|builders?|roofing|plumb\w*)\b/gi, "construction worker"], [/\b(kids|nursery|preschool|day ?care|play ?school)\b/gi, "children playing"],
+  [/\b(jewel(?:le)?ry)\b/gi, "jewellery"], [/\b(mechanic|car repair|auto repair|car service)\b/gi, "car mechanic"], [/\b(construction|builders?|roofing|plumb\w*)\b/gi, "construction worker"], [/\b(kids|nursery|preschool|day ?care|play ?school)\b/gi, "children playing"],
   [/\b(paintings?|painters?|canvas|art ?works?|art gallery|exhibitions?)\b/gi, "art gallery painting"], [/\b(sculptures?|sculptors?|statues?|stone carvings?)\b/gi, "sculpture"], [/\b(wood(?:en)? carvings?|handicrafts?|handmade crafts?|artisans?|pottery|ceramics?)\b/gi, "handmade craft artisan"],
 ];
 /** One photo search per dish, product or service the client lists ("Honey cardamom latte - double espresso ... - from ₹260" searches
     "honey cardamom latte"), so a menu or service card gets a real photo of that thing. Prices, times and notes after a dash are dropped. */
-export function serviceQueries(services: string, max = 8): { name: string; query: string; shorter: string }[] {
+/** The subject word of a kind of business ("Architecture studio" -> "architecture", "Cake shop" -> "cake"): added to each service search so the photo library knows the field. */
+export function fieldWord(kind?: string): string {
+  return (kind ?? "").toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).find((w) => w.length >= 3 && !/^(studio|studios|company|shop|store|service|services|business|website|agency|firm|the|and|small|local|family|online|centre|center|practice)$/.test(w)) ?? "";
+}
+
+// 14 Dec: "Small workplaces and studios" found a tree frog and "New homes" the US Capitol for an architecture studio: each search now carries the field word
+export function serviceQueries(services: string, max = 8, kind?: string): { name: string; query: string; shorter: string }[] {
+  const field = fieldWord(kind);
   return services.split(/\r?\n|;/).map((l) => l.replace(/^[\s*•\-\d.)]+/, "").split(/\s+[-–—|:]\s+|\s*\(/)[0].trim()).filter((n) => n.length >= 3 && n.length <= 60)
     .filter((n, i, a) => a.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i)
     // an abstract service ("Private events", "Workshops & music", "Consulting") is not a thing a free photo library can show: its search
     // returned a Renaissance painting, a train museum and a game screenshot. Those places use the general photos instead.
-    .filter((n) => !/\b(events?|workshops?|music|private|services?|consult\w*|support|booking|membership|plans?|packages?|classes?|lessons?|tours?|delivery|catering|hire|rental)\b/i.test(n))
+    .filter((n) => !/\b(events?|workshops?|music|private|services?|consult\w*|support|booking|membership|plans?|packages?|classes?|lessons?|tours?|delivery|catering|hire|rental|applications?|permits?|approvals?|regulations?|advice|surveys?)\b/i.test(n))
     .slice(0, max)
     .map((name) => {
       const query = name.replace(/[,&]/g, " ").replace(/\b(our|the|a|an|for|with|and|of|slowly|fresh)\b/gi, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 50);
       const w = query.split(" ");
-      return { name, query, shorter: w.length > 1 ? w[w.length - 1] : "" };   // "honey cardamom latte" finds nothing in a free library; "latte" does
+      const withField = (q: string) => (field && q && !q.includes(field) ? `${q} ${field}` : q);
+      return { name, query: withField(query), shorter: withField(w.length > 1 ? w[w.length - 1] : "") };   // "honey cardamom latte" finds nothing in a free library; "latte" does
     });
 }
 
@@ -129,6 +139,7 @@ const photoQueriesForKind = (kind: string | undefined): string[] => {
   switch (id) {
     case "church": return [`${k || "church"} interior`, `${k || "church"} congregation`, `${k || "church"} community gathering`, `${k || "church"} prayer`, `${k || "church"} children`, `${k || "church"} worship`];
     case "saas": case "ecommerce": case "portfolio": return [];
+    case "architecture": return ["modern house exterior", "bright living room interior", "modern wooden house", "architect drawing plans", "modern kitchen interior", "minimal office interior", "brick house facade"];
     case "agency": return [...(k ? [k] : []), "design studio workspace", "creative team meeting", "designer desk sketches"];
     case "healthcare": return [...(k ? [k, `${k} treatment`] : []), "clinic reception", "doctor patient consultation", "medical team"];
     case "restaurant": return [...(k ? [k] : []), "restaurant interior", "chef kitchen cooking", "food table sharing"];

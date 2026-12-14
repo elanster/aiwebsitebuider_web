@@ -106,7 +106,10 @@ export function matchRefLink(title: string, nav: RefLink[]): RefLink | null {
   const k = kindOf(title); if (!k || k === "home") return null;
   const re = SYNONYMS[k]; if (!re) return null;
   let best: { l: RefLink; score: number } | null = null;
+  // 14 Dec (Kora): "Services" matched the reference's "Terms of Service" page; legal pages partner only legal pages
+  const LEGAL = /\b(terms|privacy|cookies?|legal|imprint|impressum|disclaimer|gdpr|license|licence)\b/i;
   for (const l of nav) {
+    if (LEGAL.test(`${l.label} ${l.path.replace(/[-_/]/g, " ")}`) && !LEGAL.test(title)) continue;
     const direct = l.label.toLowerCase() === title.toLowerCase() || l.path.toLowerCase().replace(/^\//, "") === k ? 3 : 0;
     const score = direct + (re.test(l.label) ? 2 : 0) + (re.test(l.path.replace(/[-_/]/g, " ")) ? 1 : 0);
     if (score >= 1 && (!best || score > best.score)) best = { l, score };

@@ -103,3 +103,20 @@ export async function importSite(raw: string): Promise<ImportedSite> {
   if (!photos.length) notes.push("No photographs could be taken from the site. Upload your own photos, or free online photos will be used.");
   return { host: base.host, pages: pages.map((p) => ({ title: p.title, url: p.url })), existing, color, phone, email, address, logo, images: photos, notes };
 }
+
+/** The client's old website joined into a build request (12 Dec: a client with a website should not have to retype it). The form always wins: what the client
+ * typed is kept, and the old site only fills what the form left empty — the words (as the existing content the research then works from), the phone, the email,
+ * the address, the main colour, the logo and up to 6 photos. Nothing the old site did not say is added. */
+export function mergeOldSite<T extends { brief: { phone: string; email: string; address: string }; existing: string; logo?: ImportedAsset; images: ImportedAsset[]; colors: string[] }>(d: T, old: ImportedSite): T & { logo?: ImportedAsset; notes: string[] } {
+  const filled: string[] = [];
+  const brief = { ...d.brief };
+  if (!brief.phone.trim() && old.phone) { brief.phone = old.phone; filled.push("phone"); }
+  if (!brief.email.trim() && old.email) { brief.email = old.email; filled.push("email"); }
+  if (!brief.address.trim() && old.address) { brief.address = old.address; filled.push("address"); }
+  const existing = d.existing.trim() ? d.existing : old.existing; if (!d.existing.trim() && old.existing.trim()) filled.push(`the words of ${old.pages.length} page(s)`);
+  const logo = d.logo ?? old.logo; if (!d.logo && old.logo) filled.push("the logo");
+  const room = Math.max(0, 6 - d.images.length); const images = [...d.images, ...old.images.slice(0, room)]; if (room && old.images.length) filled.push(`${Math.min(room, old.images.length)} photo(s)`);
+  const colors = d.colors.length ? d.colors : old.color ? [old.color] : []; if (!d.colors.length && old.color) filled.push("the main colour");
+  const notes = [`The client's current website (${old.host}) was read first: ${filled.length ? `it filled ${filled.join(", ")}` : "the form already had everything it says"}. Its words are the starting content; its code and layout are not used.`, ...old.notes];
+  return { ...d, brief, existing, logo, images, colors, notes };
+}

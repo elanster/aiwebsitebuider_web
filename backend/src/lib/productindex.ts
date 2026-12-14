@@ -99,7 +99,8 @@ export function parseProductIndex(text: string): IndexRead {
     contact: { email: val(con, "email"), phone: val(con, "phone"), whatsapp: val(con, "whatsapp"), address: val(con, "address"), app: val(con, "app"), demo: val(con, "demo"), social: val(con, "social") },
     brand: { color: hex(val(br, "main colour", "main color")) || theme.colours.primary || "", color2: hex(val(br, "second colour", "second color")) || theme.colours.secondary || "", fonts: val(br, "fonts") || theme.headingFont, avoid: val(br, "words to avoid") || themeBlocks.map((x) => val(x, "words to avoid")).find(Boolean) || "" },
     theme,
-    service: items("services").length > 0 || /church|clean|salon|clinic|dental|restaurant|cafe|plumb|electric|trade|lawyer|law firm|school|gym|spa|barber|repair|garden|removal|tutor|photograph|wedding|care home|hotel/i.test(val(idn, "kind")),
+    // 14 Dec: every business that is not software is a service business (an architect, accountant or agency got "Screens" and "Roles or plans" from a fixed list of trades)
+    service: items("services").length > 0 || ((k) => !!k.trim() && !/\b(app|apps|software|saas|platform|api|sdk|dashboard|plugin|extension|startup|tool for|ai (assistant|tool|agent)|crm|erp)\b/i.test(k))(val(idn, "kind")),
     times: Object.fromEntries(Object.entries(blk("times")?.kv ?? {}).map(([k, v]) => [k, clean(v)]).filter(([, v]) => v)),
     people: items("people").map((b) => ({ name: b.title, role: val(b, "role"), line: val(b, "one line") })),
     photos: [...(blk("photos")?.lists[""] ?? [])].map(clean).filter(Boolean),

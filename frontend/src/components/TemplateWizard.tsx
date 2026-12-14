@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { api } from "@/components/ui";
+import { ColorField } from "@/components/ColorField";
 
 export type Q = { key: string; label: string; type: "text" | "textarea" | "color" | "list"; default: string; required: boolean; help: string };
 export type TD = { slug: string; name: string; description: string; questions: Q[] };
@@ -22,7 +23,7 @@ export function Wizard({ t, onBack, onDone }: { t: TD; onBack: () => void; onDon
       {t.questions.length > 0 && <h2 style={{ marginTop: 22 }}>2. Tell us about it</h2>}
       {t.questions.map((q) => (<div className="field" key={q.key}><label htmlFor={"q-" + q.key}>{q.label}{q.required && " *"}</label>
         {q.type === "textarea" || q.type === "list" ? <textarea id={"q-" + q.key} rows={q.type === "list" ? 4 : 3} required={q.required} value={ans[q.key] ?? ""} onChange={(e) => set(q.key, e.target.value)} />
-          : q.type === "color" ? <input id={"q-" + q.key} type="color" value={/^#[0-9a-f]{6}$/i.test(ans[q.key]) ? ans[q.key] : "#2563eb"} onChange={(e) => set(q.key, e.target.value)} style={{ width: 70, height: 40, padding: 2 }} />
+          : q.type === "color" ? <ColorField id={"q-" + q.key} label={q.label ?? "Colour"} value={/^#[0-9a-f]{6}$/i.test(ans[q.key]) ? ans[q.key] : "#2563eb"} onChange={(h) => set(q.key, h)} />
           : <input id={"q-" + q.key} type="text" required={q.required} value={ans[q.key] ?? ""} onChange={(e) => set(q.key, e.target.value)} />}
         {(q.help || q.type === "list") && <small>{q.help || "One item per line."}</small>}</div>))}
       {t.questions.length === 0 && <p className="mut">This design needs no extra answers. Change every text in the editor after it is created.</p>}

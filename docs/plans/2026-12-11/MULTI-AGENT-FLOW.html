@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Multi-agent website build: plan</title>
+<style>
+@page{size:A4;margin:16mm 14mm}
+body{font:10.5pt/1.5 "Segoe UI",system-ui,sans-serif;color:#1b1f24;margin:0}
+h1{font-size:21pt;margin:0 0 4px}h2{font-size:13.5pt;margin:20px 0 6px;padding-top:8px;border-top:1px solid #dfe3e8}h3{font-size:11pt;margin:12px 0 4px}
+.sub{color:#5b6470;margin:0 0 14px}
+table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:9.5pt}th,td{border:1px solid #d5dae0;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f2f4f7}
+code{font:9pt Consolas,monospace;background:#f2f4f7;padding:0 3px;border-radius:3px}
+pre{font:8.6pt/1.4 Consolas,monospace;background:#f6f8fa;border:1px solid #e1e5ea;padding:8px 10px;white-space:pre-wrap;margin:6px 0}
+.box{border:1px solid #cfd8e3;background:#f7fafc;padding:8px 12px;border-radius:6px;margin:8px 0}
+.warn{border-color:#e9c46a;background:#fffaf0}
+ul,ol{margin:4px 0 8px 18px;padding:0}li{margin:2px 0}
+.pb{page-break-before:always}
+</style></head><body>
+
+<h1>Multi-agent website build: plan</h1>
+<p class="sub">Elanster CMS AI builder · repo <code>D:\git-hub\aiwebsitebuider_web</code> · branch <code>dev_hensalin</code> · 11 Dec 2026 · hand-over for the next Claude session</p>
+
+<div class="box"><b>Goal.</b> Replace the one-after-another "fresh build" with a team of specialist AI agents that work <b>at the same time</b>, each owning one part (pages, banner, components, motion, images, text). Their work is merged, then a checker agent tests <b>every page</b> and sends each problem back to the agent that owns it. Target: <b>a finished, reference-quality site in about 10 minutes</b> (today: 36 min), with pro-level components (Sola-style banners, real dashboard screens, logo strips), not simple "AI-looking" shapes.</div>
+
+<h2>1. What the user asked for (in their words, made exact)</h2>
+<ol>
+<li><b>Same quality as the good old builds, or better.</b> Harbor &amp; Vale (draft <code>53f5df3d…</code>) and Grace Harbour (<code>d2a50151…</code>) came from the fresh flow (<code>src/lib/freshbuild.ts</code>, "Create with AI" button). Keep that flow's strengths.</li>
+<li><b>Banner (hero) animation is the main problem.</b> Study banners of Framer, Webflow and ThemeForest templates: glow fields that follow the mouse (Sola: <code>https://sola.framer.media/</code>), image banners (cars, rooms), video, product/dashboard screens.</li>
+<li><b>Components must look designed, not AI-made:</b> cards, dashboard and product screens, logos, icons, side lines (left/right frame lines), gradients, graphics.</li>
+<li><b>The builder studies the reference design first, then builds.</b></li>
+<li><b>No gap may stay on any page.</b> A fault fixed on Home must not remain on About or Services.</li>
+<li><b>Pictures sharp and matching the theme.</b></li>
+<li><b>Many agents at the same time, then merge and check</b> (like Claude Code with subagents), so a build takes ~10 min.</li>
+<li><b>A study agent</b> studies competitors (Framer, Webflow, ThemeForest, AI site builders) and improves each specialist over time.</li>
+</ol>
+
+<h2>2. Time budget: 10 minutes</h2>
+<table><tr><th>Phase</th><th>Runs</th><th>Target</th><th>Today</th></tr>
+<tr><td>A. Research + reference study + motion record + picture search</td><td>all 4 in parallel (no waiting on each other)</td><td>2.5 min</td><td>3 min, one after another</td></tr>
+<tr><td>B. Plan + design tokens (one strong-model call, JSON)</td><td>1 call</td><td>1 min</td><td>1 min</td></tr>
+<tr><td>C. Specialist agents (6)</td><td>all at the same time</td><td>3 min</td><td>pages 3 min + shared design 12 min (one slow call)</td></tr>
+<tr><td>D. Merge by code</td><td>code, no AI</td><td>10 s</td><td>-</td></tr>
+<tr><td>E. Checker: every page, every check, then owners fix in parallel</td><td>1 check + up to 2 parallel fix rounds</td><td>3 min</td><td>fix rounds + reviewer 15 min</td></tr>
+<tr><td><b>Total</b></td><td></td><td><b>≈ 10 min</b></td><td>36 min</td></tr></table>
+<p>Rule: no step may wait on an AI call it does not need. Every AI call has a 90 s time limit and one retry; a slow agent never blocks the others (its part falls back to the plan's default and is flagged).</p>
+
+<h2>3. The agents</h2>
+<table><tr><th>Agent</th><th>Owns (files / selectors)</th><th>Input</th><th>Output</th><th>Model</th></tr>
+<tr><td><b>0. Design study</b> (code + 1 vision call)</td><td>nothing; writes the design brief</td><td>reference URL, screenshots, scan (<code>refscan.ts</code>), motion record (<code>motionrecord</code>), frame lines (<code>refframe.ts</code>), components (<code>refcomponents.ts</code>)</td><td><code>DesignBrief</code> JSON: per section kind, layout, ground (light/dark), banner type, card style (radius, border, shadow, padding, heading px), side lines, logo strip, motion per section (kind, ms, delay, distance)</td><td>strong</td></tr>
+<tr><td><b>1. Plan</b></td><td><code>plan.json</code>, <code>css/tokens.css</code></td><td>brief, research, DesignBrief</td><td>pages, sections per page, which agent fills which slot; colour, type, spacing tokens</td><td>strong</td></tr>
+<tr><td><b>2. Layout &amp; pages</b></td><td>each page's <code>&lt;main&gt;</code> skeleton, <code>css/layout.css</code></td><td>plan, tokens</td><td>sections with <b>slots</b>: <code>&lt;div data-slot="banner"&gt;</code>, <code>data-slot="card-grid"</code>, <code>data-slot="dashboard"</code>, <code>data-slot="logos"</code></td><td>main, one call per page, all pages in parallel</td></tr>
+<tr><td><b>3. Banner &amp; background</b></td><td><code>data-slot="banner"</code>, section grounds, <code>css/banner.css</code></td><td>DesignBrief.banner, tokens</td><td>banner HTML using kit modules (<code>glow</code>, <code>lines</code>, <code>videobg</code>, photo, <code>mesh</code>, <code>aurora</code>) + opening animation</td><td>main</td></tr>
+<tr><td><b>4. Components</b></td><td><code>card-grid</code>, <code>dashboard</code>, <code>logos</code>, <code>stats</code>, <code>pricing</code> slots; <code>css/components.css</code></td><td>DesignBrief.cards, component library (§5)</td><td>filled slots from the <b>component library</b> (pro templates), not free-hand</td><td>main</td></tr>
+<tr><td><b>5. Motion</b></td><td><code>data-*</code> motion attributes only, <code>css/motion.css</code></td><td>DesignBrief.motion, the merged HTML skeleton</td><td>attribute patch list (selector → attributes); timing from the reference (ms, delay, distance)</td><td>small/main</td></tr>
+<tr><td><b>6. Images</b></td><td><code>images/*</code>, every <code>&lt;img src&gt;</code></td><td>slot list with subjects, theme colours</td><td>sharp pictures matched to the theme (§6), drawn art where no photo fits</td><td>code + small</td></tr>
+<tr><td><b>7. Text</b></td><td>all visible copy (headings, body, buttons)</td><td>brief, research, plan</td><td><code>copy.json</code> keyed by slot id; no invented facts (placeholders marked Sample)</td><td>main</td></tr>
+<tr><td><b>8. Checker</b> (code first, AI only to fix)</td><td>nothing; routes problems</td><td>merged site</td><td>problem list, each tagged with its <b>owner agent</b> and page</td><td>code; owners fix</td></tr>
+<tr><td><b>9. Study</b> (between builds, not in a build)</td><td><code>data/motion-survey.json</code>, <code>data/agent-notes/*.md</code></td><td>template catalog (10,022 refs), finished builds</td><td>updated rules for each agent ("what top templates do that we miss")</td><td>code + small</td></tr></table>
+
+<div class="box"><b>Why agents can run at the same time without clashing:</b> each owns separate files and separate slots. The layout agent writes slots first (fast, one call per page in parallel); banner, components, images and text fill slots; motion only adds attributes. Nobody edits another agent's file. Merge is code.</div>
+
+<h2 class="pb">4. Flow (order and parallel groups)</h2>
+<pre>Phase A (parallel)   research ─┐   reference scan ─┐   motion record ─┐   picture search ─┐
+                               └──────────────┬─────┴──────────────────┴────────────────────┘
+Phase A2             Design study agent  → DesignBrief.json
+Phase B              Plan agent          → plan.json + css/tokens.css
+Phase C (parallel)   Layout(page 1..n) │ Banner │ Components │ Images │ Text
+                     then Motion (needs the skeleton; starts as soon as Layout is done, runs beside the others)
+Phase D              Merge by code       → pages with slots filled, one css bundle, kit modules pruned
+Phase E              Checker (every page): layout, squeezed text, holes, side lines, contrast, links,
+                     compare with reference (home + inner pages), motion timing, picture sharpness
+                     → problems grouped by owner → owners fix IN PARALLEL → check again (max 2 rounds,
+                       a round is kept only if serious problems go down)
+Phase F              Save draft + report (time per phase, cost per agent, open problems)</pre>
+
+<h3>Implementation notes</h3>
+<ul>
+<li>New file <code>backend/src/lib/teambuild.ts</code> with <code>teamBuild(ref, brief, opts)</code>, same result type as <code>freshBuild</code> (<code>FreshResult</code>) so the route <code>src/app/api/v1/admin/inspiration/[slug]/fresh/route.ts</code> can switch with an env flag <code>BUILD_FLOW=team</code>. Keep <code>freshBuild</code> as the fallback.</li>
+<li>Parallel calls: <code>Promise.allSettled</code> over agents; each agent is a function <code>(ctx) =&gt; Promise&lt;AgentResult&gt;</code> with <code>{ files, slots, notes, usage }</code>. Use <code>askRetry</code> from <code>freshbuild.ts</code>. Respect the provider's rate limit: cap at 6 concurrent calls (<code>p-limit</code> style counter, no new dependency).</li>
+<li>Slots: a small merge module <code>src/lib/slots.ts</code>: <code>fillSlots(html, fills)</code>, <code>applyAttrPatch(html, patches)</code> (use the existing HTML helpers in <code>htmlfix.ts</code>). Unit-test it.</li>
+<li>Cost: already tracked for every AI call. <code>startUsageTally()</code> / <code>usageText()</code> in <code>src/lib/ai.ts</code> (added 11 Dec). Add a per-agent label (pass <code>agent</code> into the tally) so the report shows cost per agent.</li>
+<li>Prompt caching: all agents share the same system prefix (skills, DesignBrief, tokens) so cache reads keep cost low.</li>
+<li>Queue mode for free tests: <code>AI_PROVIDER=queue AI_BATCH=0 AI_QUEUE_DIR=&lt;dir&gt;</code>; parallel requests appear together in the folder.</li>
+</ul>
+
+<h2>5. Component library (the "pro look")</h2>
+<p>The agents fill slots from <b>ready, designed components</b> (our own code, never copied from a template), each with variants measured from the study. Free-hand cards and dashboards are what look "AI-made".</p>
+<table><tr><th>Component</th><th>Variants (to build)</th><th>Exists today</th></tr>
+<tr><td><b>Banner</b></td><td>glow field following the mouse (Sola), flowing lines (Consilio), photo banner with scrim + slow zoom, video banner, product screen banner with tilt/float, split headline + picture, mesh/aurora</td><td><code>glow</code> (new 11 Dec), <code>lines</code>, <code>dust</code>, <code>mesh</code>, <code>aurora</code>, <code>videobg</code>, <code>waves</code>, <code>rays</code>, <code>particles</code> in <code>motionkit*.ts</code></td></tr>
+<tr><td><b>Dashboard / product screen</b></td><td>monitoring chart with live line, kanban board, inbox list, analytics cards with sparklines, table with status chips, mobile app frame; all in the client's colours, real HTML/SVG (crisp, animated)</td><td><code>mockscreen</code>, <code>ui-window</code> blocks (basic)</td></tr>
+<tr><td><b>Cards</b></td><td>bento grid, spotlight hover card, image card with zoom, numbered step card, stacked scroll cards, testimonial card, pricing card; radius/border/shadow/padding from DesignBrief</td><td>section packs <code>sectionpack-*.ts</code> (mixed quality)</td></tr>
+<tr><td><b>Logo strip</b></td><td>marquee with fading edges, static grid, "trusted by" row; placeholder logos are our own neutral wordmarks marked Sample (never real brands the client did not give)</td><td><code>marquee</code>, <code>edges</code></td></tr>
+<tr><td><b>Frame &amp; grounds</b></td><td>side lines (rails), section hairlines, grid/dot pattern, grain, gradient grounds</td><td><code>rails.ts</code> (adds missing side lines by code, 11 Dec)</td></tr>
+<tr><td><b>Graphics</b></td><td>isometric tiles, icons, stickers, drawn illustrations in brand colours</td><td><code>vectorart.ts</code>, <code>stickers.ts</code>, <code>illustrations</code></td></tr></table>
+<p>Each component: a TS module exporting <code>{ id, variants, html(opts), css, js? }</code>, a thumbnail test page in <code>site-previews/components/</code>, and a unit test. Quality bar: looks right next to the Sola, Consilio and Saasbright references at 1440 px and 390 px.</p>
+
+<h2>6. Pictures: sharp and on-theme</h2>
+<ul>
+<li>Search per slot subject (Pexels/Pixabay/Unsplash keys when set, Wikimedia otherwise; already in <code>stockphotos</code>).</li>
+<li>Reject below 1600 px wide for banners, 900 px for cards; check sharpness (Laplacian variance, exists for photos) and colour match (dominant hue distance to the theme; prefer neutral or on-palette pictures).</li>
+<li>Apply a light colour grade by code (overlay or duotone in the brand colour) so mixed sources look like one set.</li>
+<li>Serve WebP at 2 sizes (<code>srcset</code>), explicit width/height, lazy below the fold.</li>
+<li>No picture fits: the components agent uses drawn art or a dashboard screen instead of an off-theme photo.</li>
+</ul>
+
+<h2 class="pb">7. The checker: no gap on any page</h2>
+<p>Already built on 11 Dec (uncommitted, in the working tree), to reuse:</p>
+<ul>
+<li>Every page at 1440 px: holes, empty columns, <b>squeezed text</b> (<code>spacingcheck.ts</code>, <code>rendercheck.ts</code> option <code>allPages</code>).</li>
+<li>Home and <b>inner pages against the reference's own pages</b> (<code>src/lib/refinner.ts</code>, About↔About, Services↔Services).</li>
+<li>Serious gaps re-sent until fixed, judged by weight (high = 3, medium = 1).</li>
+<li>Side lines and entrance speed set by code from the reference.</li>
+</ul>
+<p>New: each problem gets an <b>owner</b> (layout, banner, components, motion, images, text) from its id, e.g. <code>compare-space-narrow</code> → layout, <code>compare-frame-rails</code> → banner/frame, <code>speed</code> → motion, picture missing → images. Owners fix in parallel, each seeing only its own files.</p>
+<div class="box"><b>Done means:</b> 0 high gaps on every page; the medium gaps no more than the old good draft's; all render checks pass; banner type and motion match the reference; build ≤ 12 min; cost shown per agent.</div>
+
+<h2>8. Study agent (between builds)</h2>
+<ul>
+<li>Motion survey: <code>scripts/survey-motion.ts</code> now covers <b>309 templates</b> (107 Framer, 97 Webflow, 45 ThemeForest demos via their own demo sites; ThemeForest preview pages block automated browsers, so those are skipped, never bypassed). Banner report: <code>scripts/hero-motion-report.ts</code>.</li>
+<li>Findings so far: Framer banners open with an animation on 83 % (about 1000 ms, items 500 ms apart), 84 % react to the mouse, 80 % loop while idle, 62 % split letters; Webflow 88 % use 3D tilt; entrances on the reference are slow (≈1.2 s) while our builds were 0.4–0.6 s.</li>
+<li>Next: add card/dashboard/logo measurements (radius, border, shadow, padding, heading size, logo height) and competitor AI builders' public sample sites; write the results as short rules into <code>data/agent-notes/&lt;agent&gt;.md</code>, which each agent's prompt includes.</li>
+<li>After each real build: store the checker's open problems per agent; the study agent turns repeated ones into new rules or code fixes.</li>
+</ul>
+
+<h2>9. Cost</h2>
+<table><tr><th>Model (Anthropic)</th><th>Input / output per million tokens</th><th>Cache read</th></tr>
+<tr><td>Claude Sonnet 5.5 (default)</td><td>$2 / $10</td><td>$0.10</td></tr>
+<tr><td>Claude Opus 5.5 (strong tier if set)</td><td>$8 / $40</td><td>$0.40</td></tr></table>
+<p>Today's fresh build of Harbor &amp; Vale: about 23 calls, estimated $3.30–4.80 (only 5 calls were measured then; every call is measured now). Target for the team build: ≤ $4 with shared cached prefixes and small-model agents for motion, images and checks.</p>
+
+<h2>10. Order of work for the next session</h2>
+<ol>
+<li>Read this plan, <code>freshbuild.ts</code>, <code>refcompare.ts</code>, <code>spacingcheck.ts</code>, <code>refinner.ts</code>, <code>motionkit-extra.ts</code> (glow), <code>ai.ts</code> (usage tally).</li>
+<li>Build <code>slots.ts</code> + tests (merge by code).</li>
+<li>Design study agent → <code>DesignBrief</code> type + tests on a saved scan.</li>
+<li><code>teambuild.ts</code> with the agents in parallel; owner routing in the checker.</li>
+<li>Component library: banner variants, dashboard screens, card set, logo strip (with preview pages).</li>
+<li>Picture agent rules (§6).</li>
+<li>Queue-mode test run (free), then <b>ask the user</b> before one real build (≈ $4) on the Harbor &amp; Vale brief with the consilio reference, and one SaaS build with the Sola reference; compare with the old drafts using <code>scripts/compare-draft.ts</code>.</li>
+</ol>
+
+<h2>11. Rules for the session</h2>
+<div class="box warn"><ul>
+<li>Stay on branch <code>dev_hensalin</code>; no merge to main or deploy without the manager's OK. Commit only when the user approves.</li>
+<li>Ask before spending real AI money. Use queue mode for tests.</li>
+<li>Never print secrets from <code>backend/.env.local</code>. Keep the user's email private.</li>
+<li>Never copy or download a reference's own code, images or logos: measure, then build our own.</li>
+<li>No made-up facts: missing facts become marked placeholders.</li>
+<li>Don't bypass bot protection on any site.</li>
+<li>Run <code>npx tsc --noEmit -p .</code>, <code>npm test</code> (567 pass today) and eslint after each change.</li>
+</ul></div>
+
+<h2>12. State at hand-over (11 Dec, uncommitted)</h2>
+<ul>
+<li>Changed: <code>ai.ts</code> (cost tally), <code>freshbuild.ts</code> (every-page layout check, inner pages, serious-gap rounds, side lines and speed by code, full cost note), <code>spacingcheck.ts</code> (squeezed text), <code>rendercheck.ts</code> (<code>allPages</code>), <code>rails.ts</code> (<code>addMissingRails</code>), <code>refscan.ts</code> + <code>refcomponents.ts</code> (glow banner detection, mouse-follow test), <code>motionkit-extra.ts</code> (<code>glow</code> module), fresh route + <code>scripts/build-ref.ts</code> (cost from the research call), <code>scripts/survey-motion.ts</code> (ThemeForest), new <code>refinner.ts</code>, <code>scripts/hero-motion-report.ts</code>, tests.</li>
+<li>Saved apart: today's fast-flow work as <code>docs/plans/2026-12-11/fast-flow-and-fixes.patch</code> (not in use).</li>
+<li>Test drafts: Harbor &amp; Vale new <code>5ec811848ee441c45432455a</code> (36 min; broken hero text, found by the new check), Taskloom fresh <code>08af0269…</code>. Exports in <code>site-previews/</code>; glow test page <code>site-previews/glow-test/index.html</code>.</li>
+<li>Old-code checkout for comparison: <code>D:\git-hub\aiweb-old-472ac86</code> (git worktree at 7 Dec; remove with <code>git worktree remove</code> when done).</li>
+</ul>
+</body></html>

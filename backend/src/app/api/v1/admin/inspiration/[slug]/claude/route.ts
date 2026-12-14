@@ -9,7 +9,9 @@ import { briefSchema } from "@/lib/aibrief";
 import { buildBody } from "@/lib/refbuild";
 import { agentProvider } from "@/lib/agent";
 import { buildClaudePrompt } from "@/lib/claudeprompt";
-import { claudeBuild } from "@/lib/claudebuild";
+import { claudeBuild, type ClaudeBuildResult } from "@/lib/claudebuild";
+import { teamBuild } from "@/lib/teambuild";
+import { importSite, mergeOldSite } from "@/lib/siteimport";
 import { applyResearch, MISSING_HEAD, RESEARCH_HEAD, researchIndex } from "@/lib/indexresearch";
 import { anthropicModel, geminiModel, hasAiKey } from "@/lib/ai";
 import { estimateBuild } from "@/lib/buildestimate";
@@ -45,6 +47,8 @@ type ClaudeSource = { state?: string; at?: string; job?: string; error?: string;
 
 export const GET = admin<Ctx>(async (req, _c, user) => {
   const q = new URL(req.url).searchParams;
+  // which build the form starts, so it can show the right time: the team build is held to 10 minutes, the long build takes 20 to 40
+  if (q.get("flow")) return json({ team: process.env.BUILD_FLOW === "team" });
   const draftId = q.get("draft");
   if (draftId) {
     // the page was closed or reloaded: find the build of this draft again
@@ -103,7 +107,9 @@ export const POST = admin<Ctx>(async (req, c, user) => {
     const prov = agentProvider(); const model = prov === "anthropic" ? anthropicModel("strong") : prov === "gemini" ? geminiModel("strong") : undefined;
     return json({ prompt: buildClaudePrompt(promptArgs), researchAtBuild: !hasIndex && d.research && hasAiKey(), estimate: estimateBuild({ pages: d.brief.pages.length, screens: d.screens.length, images: d.images.length, hasSkills: true, model }) });
   }
-  if (!agentProvider()) return fail("Build like Claude needs the AI key: add ANTHROPIC_API_KEY (and ANTHROPIC_STRONG_MODEL=claude-opus-5-5) to the backend settings.", 422);
+  // BUILD_FLOW=team: the CMS form builds with the specialist agents (lib/teambuild.ts), which need only an AI key, not the long-build agent
+  const team = process.env.BUILD_FLOW === "team" && !resume;
+  if (!team && !agentProvider()) return fail("Build like Claude needs the AI key: add ANTHROPIC_API_KEY (and ANTHROPIC_STRONG_MODEL=claude-opus-5-5) to the backend settings.", 422);
   if (await hit(`claude:${user.id}`, 6, 3_600_000)) return fail("Limit reached: 6 builds like this per hour. Try again later.", 429);
 
   const job = startJob(user.id, async (step, set, signal) => {
@@ -142,7 +148,19 @@ export const POST = admin<Ctx>(async (req, c, user) => {
         // the researched index is kept with the draft, so continuing an interrupted build does not pay for the research again
         await db.update(schema.siteDrafts).set({ source: { brief: d.brief, reference, index: existing, claude: { state: "building", input, at: new Date().toISOString() } } }).where(eq(schema.siteDrafts.id, draft.id)).catch(() => {});
       }
-      const r = await claudeBuild(ref, d.brief, { existing, clientSite: d.clientSite || undefined, logo: d.logo, images: d.images, screens: d.screens, prompt: d.prompt || undefined, skills: d.skills || undefined, kits: d.kits.length ? d.kits : undefined, wants: d.wants || undefined, extraPrompt: extraPrompt || undefined, signal, onStep: step, onFiles, resumeFiles: resume?.files, onProgress: (p) => set({ progress: p }) });
+      // 14 Dec: the CMS form always came here, so BUILD_FLOW=team never reached it; the team build now runs from the form too (old website first, then the agents)
+      const viaTeam = async (): Promise<ClaudeBuildResult> => {
+        let brief = d.brief; let logo = d.logo; let images = d.images;
+        if (d.clientSite) {
+          step("Reading the client's current website…");
+          try { const m = mergeOldSite({ brief, existing, logo, images, colors: [] }, await importSite(d.clientSite)); brief = m.brief; existing = m.existing; logo = m.logo; images = m.images; early.push(...m.notes); }
+          catch (e) { early.push(`The client's current website could not be read (${(e as Error).message}); the form and the research were used.`); }
+        }
+        const t = await teamBuild(ref, brief, { existing, logo, images, screens: d.screens, onStep: step, signal });
+        onFiles(t.files);
+        return { files: t.files, notes: ["Built by the team build (specialist agents working at the same time).", ...t.notes], prompt: "", steps: t.plan.pages.length, stopped: "", summary: t.report, requests: [], pages: [] };
+      };
+      const r = team ? await viaTeam() : await claudeBuild(ref, d.brief, { existing, clientSite: d.clientSite || undefined, logo: d.logo, images: d.images, screens: d.screens, prompt: d.prompt || undefined, skills: d.skills || undefined, kits: d.kits.length ? d.kits : undefined, wants: d.wants || undefined, extraPrompt: extraPrompt || undefined, signal, onStep: step, onFiles, resumeFiles: resume?.files, onProgress: (p) => set({ progress: p }) });
       if (timer) clearTimeout(timer); if (saving) await (saving as Promise<void>).catch(() => {});   // the last in-between save finishes first, so it cannot overwrite the final one
       const notes =[...early, ...(signal.aborted ? ["You stopped the build: the site is what the AI had made by then."] : []), ...r.notes];
       // a finished build gets the standard pages and SEO details (a stopped one too: it is still a website someone will edit)

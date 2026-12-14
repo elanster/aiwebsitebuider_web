@@ -1,5 +1,6 @@
 import type { Scan, MotionRow } from "./refscan";
 import type { Check } from "./sitecheck";
+import { googleFont } from "./teamplan";
 
 /* The easy way to find what a generated site lacks: measure the reference and the generated site in the same real browser, the same way, and compare the numbers. Each difference
    becomes a gap with a severity, what the reference has, what this site has, and what to do about it. The gaps are written into the build notes and the report, and the serious
@@ -29,7 +30,7 @@ export function compareScans(ref: Scan, mine: Scan, refRows: MotionRow[] = [], m
   if (ref.h1 && mine.h1) {
     const a = px(ref.h1.size), b = px(mine.h1.size);
     if (a && Math.abs(a - b) / a > 0.2) add({ id: "heading-size", severity: "low", what: "A different main heading size", ref: `${ref.h1.size}`, mine: `${mine.h1.size}`, fix: "Set the main heading size close to the reference's." });
-    if (ref.h1.family !== mine.h1.family && !/inter|geist|helvetica|arial|system/i.test(`${ref.h1.family} ${mine.h1.family}`)) add({ id: "heading-font", severity: "low", what: "A different heading typeface", ref: ref.h1.family, mine: mine.h1.family, fix: "Pick the closest Google font to the reference's heading face." });
+    if (ref.h1.family !== mine.h1.family && googleFont(ref.h1.family) !== mine.h1.family && !/inter|geist|helvetica|arial|system/i.test(`${ref.h1.family} ${mine.h1.family}`)) add({ id: "heading-font", severity: "low", what: "A different heading typeface", ref: ref.h1.family, mine: mine.h1.family, fix: "Pick the closest Google font to the reference's heading face." });
   }
 
   // drawn surfaces and animation. A reference's canvases are often animated stickers and badges (Lottie); a site that answers them with

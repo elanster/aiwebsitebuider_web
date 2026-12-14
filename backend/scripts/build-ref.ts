@@ -9,6 +9,7 @@ import { db, schema } from "../src/db";
 import { addCustomRef, findRef } from "../src/lib/framerrefs";
 import { briefSchema } from "../src/lib/aibrief";
 import { freshBuild } from "../src/lib/freshbuild";
+import { startUsageTally } from "../src/lib/ai";
 import { isProductIndex } from "../src/lib/productindex";
 import { applyResearch, researchIndex } from "../src/lib/indexresearch";
 import { BUILD_KITS } from "../src/lib/designkits";
@@ -22,6 +23,7 @@ const t0 = Date.now(); const log = (s: string) => console.log(`[${((Date.now() -
   const brief = briefSchema.parse(JSON.parse(readFileSync(join(dir, "brief.json"), "utf8")));
   let existing = readFileSync(join(dir, "existing.txt"), "utf8"); const early: string[] = [];
   const colors = (colourArg ?? "").split(",").map((c) => c.trim()).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+  startUsageTally();   // the research call is counted with the build
   if (!isProductIndex(existing)) {
     log("Researching the client's field…");
     const rs = await researchIndex(brief, existing);

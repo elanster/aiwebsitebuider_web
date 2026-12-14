@@ -1,0 +1,763 @@
+diff --git a/backend/src/lib/agent.ts b/backend/src/lib/agent.ts
+index 9a2a05c..dfa82bd 100644
+--- a/backend/src/lib/agent.ts
++++ b/backend/src/lib/agent.ts
+@@ -22,6 +22,11 @@ export type Tool = { name: string; description: string; parameters: { type: "obj
+ export type AgentOptions = { system: string; task: string; images?: AIImage[]; tools: Tool[]; maxSteps?: number; maxTokens?: number; deadlineMs?: number; onStep?: (s: string) => void; tier?: AITier; think?: boolean; requestTimeoutMs?: number;
+   /** asked when the model wants to stop: a message sends it back to work (at most maxNudges times), null lets it finish. Used to stop a build that skipped checking sections. */
+   beforeFinish?: (finalText?: string) => Promise<string | null>; maxNudges?: number;
++  /** run by code after every step, with the calls that step made: what it returns (the checks and comparisons after a write) goes to the model with that step's results,
++      so the model never spends a step asking for a check (fast flow) */
++  afterStep?: (calls: { name: string; args: Record<string, unknown> }[]) => Promise<ToolResult | null>;
++  /** at each "not finished yet" message, the full text of files written in earlier steps is replaced in the history by a one-line note (fewer tokens per step) */
++  lightHistory?: boolean;
+   /** aborted when the person presses Stop: the agent stops at the next step with stopped "error" and "Stopped by you." */
+   signal?: AbortSignal };
+ export type AgentResult = { text: string; steps: number; calls: { name: string; args: Record<string, unknown> }[]; stopped: "done" | "steps" | "time" | "error"; error?: string;
+@@ -60,6 +65,19 @@ async function post(url: string, headers: Record<string, string>, body: unknown,
+ 
+ type Json = Record<string, unknown>;
+ 
++/** Fewer tokens per step: the full text of files written in earlier steps is replaced by a one-line note. The site keeps every file; the model can read_file any
++    of them. Done only at a "not finished yet" message (a few times per build), so the prompt cache is rebuilt rarely. */
++export function lightenWrites(messages: Json[]) {
++  for (const m of messages.slice(0, -1)) {
++    if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
++    for (const b of m.content as Json[]) {
++      const input = b.input as Json | undefined;
++      if (b.type === "tool_use" && b.name === "write_file" && input && typeof input.content === "string" && input.content.length > 400)
++        b.input = { ...input, content: `(written earlier, ${Math.round(input.content.length / 1000)} kB; the site has the newest version: read_file to see it)` };
++    }
++  }
++}
++
+ /** Only the newest tool result keeps its pictures; older ones would only grow the cost of every later step. */
+ function dropOldImagesAnthropic(messages: Json[]) {
+   let seenLatest = false;
+@@ -68,6 +86,8 @@ function dropOldImagesAnthropic(messages: Json[]) {
+     const blocks = m.content as Json[]; if (!blocks.some((b) => b.type === "tool_result")) continue;
+     if (!seenLatest) { seenLatest = true; continue; }
+     for (const b of blocks) if (b.type === "tool_result" && Array.isArray(b.content)) b.content = (b.content as Json[]).map((c) => (c.type === "image" ? { type: "text", text: "(an earlier picture was removed)" } : c));
++    // pictures the system added after a step (afterStep) sit beside the tool results
++    m.content = blocks.map((b) => (b.type === "image" ? { type: "text", text: "(an earlier picture was removed)" } : b));
+   }
+ }
+ function dropOldImagesGemini(contents: Json[]) {
+@@ -124,7 +144,7 @@ export function parseQueueAnswer(text: string): { calls: { name: string; args: R
+   return { calls: [...calls, ...asked], rest: keep.join("\n").trim() };
+ }
+ 
+-async function runQueueAgent(o: AgentOptions, maxSteps: number, maxTokens: number, until: number, run: (name: string, args: Record<string, unknown>) => Promise<ToolResult>, stop: (s: AgentResult["stopped"], text: string, steps: number, error?: string) => AgentResult, notYet: () => Promise<string | null>, tally: () => void): Promise<AgentResult> {
++async function runQueueAgent(o: AgentOptions, maxSteps: number, maxTokens: number, until: number, run: (name: string, args: Record<string, unknown>) => Promise<ToolResult>, stop: (s: AgentResult["stopped"], text: string, steps: number, error?: string) => AgentResult, notYet: (finalText?: string) => Promise<string | null>, tally: () => void): Promise<AgentResult> {
+   const system = `${o.system}\n\n${QUEUE_PROTOCOL(o.tools)}`;
+   const messages: AIMessage[] = [{ role: "user", content: o.task, images: o.images }];
+   for (let step = 1; step <= maxSteps; step++) {
+@@ -133,11 +153,13 @@ async function runQueueAgent(o: AgentOptions, maxSteps: number, maxTokens: numbe
+     try { text = (await askAI({ system, messages, maxTokens, tier: o.tier, think: o.think, timeoutMs: o.requestTimeoutMs })).text; }
+     catch (e) { return stop("error", "", step - 1, (e as Error).message); }
+     const { calls, rest } = parseQueueAnswer(text);
+-    if (!calls.length) { const more = await notYet(); if (more) { messages.push({ role: "assistant", content: rest || "(finished)" }); messages.push({ role: "user", content: more }); continue; } return stop("done", rest, step); }
++    if (!calls.length) { const more = await notYet(rest); if (more) { messages.push({ role: "assistant", content: rest || "(finished)" }); messages.push({ role: "user", content: more }); continue; } return stop("done", rest, step); }
+     // the transcript keeps the answer short: file bodies are already in the site, so only their names stay
+     messages.push({ role: "assistant", content: `${rest}\n${calls.map((c) => c.name === "write_file" ? `(wrote ${String(c.args.path)})` : JSON.stringify({ calls: [c] })).join("\n")}`.trim() });
+     const out: string[] = []; const pics: AIImage[] = [];
+     for (const c of calls) { o.onStep?.(`Agent step ${step}: ${c.name}`); const r = await run(c.name, c.args); out.push(`[${c.name}] ${r.text || "(done)"}`); pics.push(...(r.images ?? [])); }
++    const after = o.afterStep ? await o.afterStep(calls).catch(() => null) : null;
++    if (after?.text) { out.push(`[checked by the system after this step] ${after.text}`); pics.unshift(...(after.images ?? [])); }
+     for (const m of messages) if (m.role === "user" && m.images?.length && m !== messages[0]) m.images = undefined;   // only the newest pictures are kept
+     messages.push({ role: "user", content: out.join("\n\n"), images: pics.length ? pics.slice(0, 6) : undefined });
+   }
+@@ -186,7 +208,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
+       const uses = content.filter((c) => c.type === "tool_use") as { id: string; name: string; input: Record<string, unknown> }[];
+       // a reply cut off by the length limit is not a finished job: its unfinished tool calls are dropped and the agent is asked to go on in smaller pieces
+       if (j.stop_reason === "max_tokens") { cutoffs++; if (cutoffs <= 3) { const said = content.filter((c) => c.type === "text"); messages.push({ role: "assistant", content: said.length ? said : [{ type: "text", text: "(my reply was cut off)" }] }); messages.push({ role: "user", content: "Your last reply was cut off at the length limit, so its tool calls were lost. Continue where you were: write smaller files or one file per call." }); continue; } }
+-      if (!uses.length || j.stop_reason !== "tool_use") { const more = await notYet(content.filter((c) => c.type === "text").map((c) => String(c.text)).join("")); if (more) { messages.push({ role: "assistant", content }); messages.push({ role: "user", content: more }); continue; } return stop("done", content.filter((c) => c.type === "text").map((c) => String(c.text)).join(""), step); }
++      if (!uses.length || j.stop_reason !== "tool_use") { const more = await notYet(content.filter((c) => c.type === "text").map((c) => String(c.text)).join("")); if (more) { messages.push({ role: "assistant", content }); if (o.lightHistory) lightenWrites(messages); messages.push({ role: "user", content: more }); continue; } return stop("done", content.filter((c) => c.type === "text").map((c) => String(c.text)).join(""), step); }
+       messages.push({ role: "assistant", content });
+       const results: Json[] = [];
+       for (const u of uses) {
+@@ -194,6 +216,8 @@ export async function runAgent(o: AgentOptions): Promise<AgentResult> {
+         const r = await run(u.name, u.input);
+         results.push({ type: "tool_result", tool_use_id: u.id, content: [{ type: "text", text: r.text || "(done)" }, ...(r.images ?? []).map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.b64 } }))] });
+       }
++      const after = o.afterStep ? await o.afterStep(uses.map((u) => ({ name: u.name, args: u.input }))).catch(() => null) : null;
++      if (after?.text) results.push({ type: "text", text: `CHECKED BY THE SYSTEM AFTER THIS STEP:\n${after.text}` }, ...(after.images ?? []).map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.b64 } })));
+       messages.push({ role: "user", content: results }); dropOldImagesAnthropic(messages);
+     }
+     return stop("steps", "", maxSteps);
+diff --git a/backend/src/lib/claudebuild.ts b/backend/src/lib/claudebuild.ts
+index cc0ae37..01d2c8e 100644
+--- a/backend/src/lib/claudebuild.ts
++++ b/backend/src/lib/claudebuild.ts
+@@ -1,10 +1,14 @@
++import { createHash } from "node:crypto";
++import { ENHANCE_STEP, kitForReference, REVIEWER_SYSTEM, reviewerTask, stickerSubjects } from "./fastflow";
++import { compareAll } from "./compareall";
++import { refCached } from "./refcache";
+ import { mkdir, mkdtemp, rm } from "node:fs/promises";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+ import { parseDocument } from "htmlparser2";
+ import type { AnyNode, Element } from "domhandler";
+ import type { DraftFile } from "@/db/schema";
+-import { anthropicModel, geminiModel, type AIImage } from "./ai";
++import { anthropicModel, askAI, geminiModel, type AIImage } from "./ai";
+ import { formatUsage } from "./buildestimate";
+ import type { Ref } from "./framerrefs";
+ import { buildDesign, type Brief } from "./aibrief";
+@@ -16,7 +20,7 @@ import { readLive } from "./liveread";
+ import { finalQA } from "./finalqa";
+ import { loadSkills, skillsRubric } from "./skillsource";
+ import { hasTheme, themeCheck } from "./clienttheme";
+-import { motionThemeCheck, motionThemeFiles, motionThemeFrom, motionThemePrompt } from "./refmotion";
++import { kitIdsFor, motionThemeCheck, motionThemeFiles, motionThemeFrom, motionThemePrompt } from "./refmotion";
+ import { budgetFor, planPages, readRefNav, refPagesText } from "./pageplan";
+ import { pageBrief, pageChecks, requestPages, type PageResult } from "./pagechecks";
+ import { chromeCheck, chromeSummary, syncChrome } from "./pagechrome";
+@@ -150,6 +154,11 @@ export class PageCam {
+   }
+   /** The section-by-section blueprint of a page, read in the same browser (one at a time with the looks, with the same time limit). */
+   async blueprint(url: string, whose: "reference" | "site"): Promise<{ bp: Blueprint; text: string } | null> {
++    // the reference does not change in a week: one read in the last 7 days is used again (refcache.ts)
++    if (whose === "reference") return refCached("blueprint", url, () => this.readBp(url, whose), (v) => !!v?.bp.sections.length);
++    return this.readBp(url, whose);
++  }
++  private async readBp(url: string, whose: "reference" | "site"): Promise<{ bp: Blueprint; text: string } | null> {
+     const run = this.chain.then(async () => {
+       const limit = (Number(process.env.LOOK_TIMEOUT_SEC) || 75) * 1000; let timer: ReturnType<typeof setTimeout> | undefined;
+       try {
+@@ -192,7 +201,7 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+   const state = { files: start }; const credits: string[] = [];
+ 
+   step("Looking at the reference in a browser…");
+-  const intel = await refIntel(ref).catch(() => null);
++  const intel = await refCached("intel", ref.preview || ref.slug, () => refIntel(ref), (v) => !!v.shots?.length).catch(() => null);
+   const edited = o.prompt?.trim();
+   // a prompt the person edited keeps their edit; the client's words are put back on top if the edit lost them, and build-time research goes underneath
+   const prompt = edited
+@@ -208,6 +217,8 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+   // the blueprint of the reference: its sections and the components in each, so the agent rebuilds the composition and not only the mood of the screenshots
+   // design skills for EVERY build (defaultskills.ts), plus the ones the person typed; the typed ones get their own review run, the defaults are part of the last pass
+   const skillLinks = withDefaultSkills(o.skills);
++  // the fast flow (BUILD_FLOW=fast): at most 20 steps, code checks and compares after every step, one session with an enhance step (fastflow.ts)
++  const fast = process.env.BUILD_FLOW === "fast"; let enhanced = false;
+   const skillSet = skillLinks ? await loadSkills(skillLinks) : { skills: [], notes: [] as string[] };
+   notes.push(...skillSet.notes);
+   // the design kits, as in every other build: the chosen ones, or the defaults (designkits.ts); their rules go into the agent's instructions
+@@ -223,7 +234,7 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+   // THE PAGE PLAN: which pages, what each is for, and the reference's own page that plays each part (read from the reference's menu); the partners are
+   // read section by section too, so About and Pricing follow the reference's About and Pricing instead of being invented from its home page
+   const design = buildDesign(brief);
+-  const plan = planPages(design, refBase && design.pages.length > 1 ? await readRefNav(refBase.toString()).catch(() => []) : []);
++  const plan = planPages(design, refBase && design.pages.length > 1 ? await refCached("nav", refBase.toString(), () => readRefNav(refBase.toString()), (v) => v.length > 0).catch(() => []) : []);
+   const refPages = new Map<string, { bp: Blueprint; text: string; url: string }>();
+   if (refBase && plan.pages.length > 1) {
+     for (const p of plan.pages.filter((x) => x.refPath && x.file !== "index.html").slice(0, 6)) {
+@@ -253,6 +264,37 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+   // what the agent really checked: reference sections it compared side by side, and whether the checks ran after its last change
+   const compared = new Set<number>(); const comparedInner = new Set<string>(); let writes = 0, checkedAt = -1, qaAt = -1; let qaFails: string[] = [];
+   const changed = () => { writes++; o.onFiles?.(state.files); };
++  // compare_all (compareall.ts): every section of a page against its reference partner at once, measured, worst first; pictures of the worst pairs in one sheet
++  const compareAllRun = async (page: string, pictures: boolean): Promise<ToolResult> => {
++    if (!refBase || !refBp) return { text: "The reference's sections were not read, so sections cannot be compared." };
++    if (!state.files.some((f) => f.path === page)) return { text: `${page} is not written yet.` };
++    const partner = page === "index.html" ? null : refPages.get(page) ?? null;
++    if (page !== "index.html" && !partner) return { text: `${page} has no reference partner page: it follows the home page's design and the page plan.` };
++    const rbp = partner?.bp ?? refBp; const rurl = partner?.url ?? refBase.toString();
++    return withServedSite(state.files, async (base) => {
++      const mine = await cam.blueprint(`${base}/${page}`, "site"); if (!mine?.bp.sections.length) return { text: `${page} could not be read in the browser.` };
++      const r = compareAll(rbp.sections, mine.bp.sections, state.files.find((f) => f.path === page)?.content ?? "");
++      for (const i of r.covered) { if (partner) comparedInner.add(`${page}:${i}`); else compared.add(i); }
++      if (!pictures) return { text: `${page}: ${r.text}` };
++      // the worst pairs, each the top of its section at desktop width, reference left and yours right, in one picture (a quarter of the tokens of separate shots)
++      const worst = [...r.pairs].sort((x, y) => y.score - x.score).filter((p) => p.score >= 3).slice(0, 4);
++      const at = (s: BpSection) => (s.y <= 1 ? 0 : s.y);
++      const rows: Buffer[] = [];
++      for (const p of worst) {
++        const rs = rbp.sections.find((s) => s.i === p.ref)!, ms = mine.bp.sections.find((s) => s.i === p.site)!;
++        const [l, rr] = [await cam.look(rurl, 1440, at(rs), `Reference S${rs.i}`), await cam.look(`${base}/${page}`, 1440, at(ms), `Your S${ms.i}`)];
++        const li = l.images?.[0], ri = rr.images?.[0]; if (!li || !ri) continue;
++        const sharp = (await import("sharp")).default;
++        const half = async (b64: string) => sharp(Buffer.from(b64, "base64")).resize(640, 400, { fit: "cover", position: "top" }).toBuffer();
++        rows.push(await sharp({ create: { width: 1290, height: 400, channels: 3, background: "#ffffff" } }).composite([{ input: await half(li.b64), left: 0, top: 0 }, { input: await half(ri.b64), left: 650, top: 0 }]).jpeg({ quality: 72 }).toBuffer());
++      }
++      if (!rows.length) return { text: `${page}: ${r.text}` };
++      const sharp = (await import("sharp")).default;
++      const sheet = await sharp({ create: { width: 1290, height: rows.length * 410, channels: 3, background: "#dddddd" } }).composite(rows.map((input, k) => ({ input, left: 0, top: k * 410 }))).jpeg({ quality: 72 }).toBuffer();
++      const order = worst.slice(0, rows.length).map((p, k) => `row ${k + 1} = S${p.ref}`).join(", ");
++      return { text: `${page}: ${r.text}\nTHE PICTURE: reference on the LEFT, yours on the RIGHT, the top of each section at desktop width; ${order}.`, images: [{ type: "image/jpeg", b64: sheet.toString("base64") }] };
++    });
++  };
+   const put = (path: string, content: string, b64 = false) => { state.files = state.files.some((f) => f.path === path) ? state.files.map((f) => (f.path === path ? { path, content, ...(b64 ? { b64: true } : {}) } : f)) : [...state.files, { path, content, ...(b64 ? { b64: true } : {}) }]; };
+ 
+   const tools: Tool[] = [
+@@ -274,7 +316,7 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+     { name: "look_at_reference", description: "Open the REFERENCE website in a real browser and see it: a screenshot at a width and a scroll position, plus the headings in view and how many animations are running. scroll is pixels, or a fraction of the page from 0 to 1. page is a path on the reference site (default its home page).", parameters: { type: "object", properties: { page: { type: "string" }, width: { type: "number", description: "1440, 768 or 390" }, scroll: { type: "number" } } },
+       run: async (a) => {
+         if (!refBase) return { text: "This reference has no live website address, so it cannot be opened. Use the pictures and measured facts in the task." };
+-        let u: URL; try { u = new URL(String(a.page || refBase.pathname), refBase); } catch { return { text: "That is not a page address." }; }
++        let u: URL; try { u = new URL(!a.page || /^\/?index\.html?$/i.test(String(a.page)) ? refBase.pathname : String(a.page), refBase); } catch { return { text: "That is not a page address." }; }
+         if (u.host !== refBase.host) return { text: `Only pages of ${refBase.host} can be opened with this tool.` };
+         try { await assertPublicUrl(u, true); } catch (e) { return { text: (e as Error).message }; }
+         return cam.look(u.toString(), Number(a.width) || 1440, Number(a.scroll) || 0, `The reference ${u.pathname}`);
+@@ -295,7 +337,7 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+         }
+         if (!refBase) return { text: "This reference has no live website address." };
+         if (!a.page && refBpText) return { text: refBpText };
+-        let u: URL; try { u = new URL(String(a.page || refBase.pathname), refBase); } catch { return { text: "That is not a page address." }; }
++        let u: URL; try { u = new URL(!a.page || /^\/?index\.html?$/i.test(String(a.page)) ? refBase.pathname : String(a.page), refBase); } catch { return { text: "That is not a page address." }; }
+         if (u.host !== refBase.host) return { text: `Only pages of ${refBase.host} can be read with this tool.` };
+         const got = await cam.blueprint(u.toString(), "reference"); return { text: got?.text || "The reference page could not be read." };
+       } },
+@@ -320,6 +362,8 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+           return { text: `LEFT PICTURE = reference S${rs.i}, RIGHT PICTURE = your S${ms.i}.\nREFERENCE:\n${one(rbp, rs, "reference")}\n${r.text}\nYOURS:\n${one(mine.bp, ms, "site")}\n${m.text}${gaps ? `\nMISSING DECORATION: ${gaps}` : ""}\nName every difference in composition, components, spacing, type and motion, then fix the biggest ones.`, images: [...(r.images ?? []), ...(m.images ?? [])] };
+         });
+       } },
++    { name: "compare_all", description: "Compare EVERY section of one page with its reference partner at once: measured differences for each pair (layout, heading size, cards, pictures, background, height, missing decoration), worst first, with side-by-side pictures of the worst pairs. Use it instead of many compare_sections calls; compare_sections stays for a close look at one pair.", parameters: { type: "object", properties: { page: { type: "string", description: "index.html (default) or an inner page" }, pictures: { type: "boolean", description: "false for the measured report only (faster)" } } },
++      run: async (a) => compareAllRun(String(a.page || "index.html").replace(/^\/+/, ""), a.pictures !== false) },
+     { name: "read_client_page", description: "Read the words and links of a page of the CLIENT's own current website (their content and facts).", parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
+       run: async (a) => {
+         if (!clientBase) return { text: "No client website was given. Use the client facts in the task." };
+@@ -402,11 +446,31 @@ export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions
+ 
+   const system = `You are a senior web designer and front-end developer building a client's website with tools, the way a careful person works at a computer: study first, then build, then look at the result and fix it, again and again. You see through look_at_reference and look_at_site; you never claim to have seen what a tool did not show you.
+ 
+-${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACCESSIBILITY].join("\n\n"), brief.kind)}${kits.text ? `\n\n${kits.text}` : ""}\n\n${ICON_TEXT}\n\n${VECTOR_TEXT}\n\n${SAMPLE_TEXT}`;
+-  // the step and time budget grows with the pages: the home page plus a share for each further page (CLAUDE_MODE_STEPS and _MINUTES are the base)
+-  const budget = budgetFor(plan.pages.length, { steps: Number(process.env.CLAUDE_MODE_STEPS) || 60, minutes: Number(process.env.CLAUDE_MODE_MINUTES) || 40 });
++${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACCESSIBILITY].join("\n\n"), brief.kind)}${kits.text ? `\n\n${kits.text}` : ""}\n\n${ICON_TEXT}\n\n${VECTOR_TEXT}\n\n${SAMPLE_TEXT}${fast && skillSet.skills.length ? `\n\n${skillsRubric(skillSet.skills)}` : ""}`;
++  // the step and time budget grows with the pages: the home page plus a share for each further page (CLAUDE_MODE_STEPS and _MINUTES are the base).
++  // The fast flow (BUILD_FLOW=fast) has a hard limit of 20 steps: code does the checking and comparing, so the steps are spent on deciding and writing.
++  const budget = fast ? { steps: Math.min(20, Number(process.env.FAST_STEPS) || 20), minutes: Number(process.env.FAST_MINUTES) || 25, nudges: 5 }
++    : budgetFor(plan.pages.length, { steps: Number(process.env.CLAUDE_MODE_STEPS) || 60, minutes: Number(process.env.CLAUDE_MODE_MINUTES) || 40 });
+   const maxSteps = budget.steps; const minutes = budget.minutes;
+-  step("The AI is studying the reference and building your website (20 to 40 minutes)…"); prog("Building the website", 1, maxSteps);
++  step(fast ? "The AI is building your website (fast flow, about 10 to 15 minutes)…" : "The AI is studying the reference and building your website (20 to 40 minutes)…"); prog("Building the website", 1, maxSteps);
++  // THE FAST FLOW'S START PACK: the motion kit chosen from the reference's measured motion, and the reference's drawings as stickers, are in the site
++  // before the AI's first step, so step 1 can write every page with them
++  let pack = "";
++  if (fast && !resumed) {
++    const mods = [...new Set([...kitIdsFor(motionTheme.effects.map((e) => e.kind)), ...kitForReference(motionTheme.effects.map((e) => e.kind), (refBp?.sections ?? []).flatMap((x) => [...(x.moving ?? []), ...(x.edges?.length ? ["edges"] : []), ...(x.media ?? []), ...(x.controls ?? [])]))])];
++    const kit = await tools.find((t) => t.name === "add_motion_kit")!.run({ modules: mods }).catch(() => null);
++    const { subjects, colors } = stickerSubjects(refBp, [brief.color, ...companions.map((c) => c.mid)]);
++    const look = (refBp?.sections ?? []).some((x) => (x.stickers ?? []).some((t) => /line drawing/.test(t))) ? "line" : "sticker";
++    const st = subjects.length ? await tools.find((t) => t.name === "add_stickers")!.run({ subjects, look, colors }).catch(() => null) : null;
++    pack = `START PACK (already in the site, made by the system before your first step):\nMOTION KIT (chosen from the reference's measured motion: ${mods.join(", ")}):\n${kit?.text ?? "(not added)"}${st ? `\n\nSTICKERS (the reference's drawings, in the site's colours):\n${st.text}` : ""}`;
++    notes.push(`Fast flow start pack: motion kit ${mods.join(", ")}${subjects.length ? `; stickers ${subjects.join(", ")}` : ""}.`);
++  }
++  const FAST_WAY = `HOW THIS BUILD WORKS (fast flow: at most ${maxSteps} steps, so think hard and act in big steps):
++STEP 1: in your thinking, make the full design plan: the COMPONENT MAP, each section's layout, type sizes, colours, drawings and motion, page by page. Write the plan in short, then in the SAME reply call find_photos for every photo subject the plan needs and add_stickers for any drawing the start pack does not have. Nothing else in step 1.
++STEP 2: write css/style.css and EVERY page in ONE reply (several write_file calls). A site of 6 or more pages: the home page and css/style.css in this step, the other pages in the next.
++3. From then on, after every step that changes files, the SYSTEM runs every check and compares every section of every page with its reference partner (measured: layout, heading sizes, cards, pictures, backgrounds, decoration), and sends you the findings, worst first, with pictures of the worst pairs. Do not ask for checks; fix what the findings say, worst first, all of it in one step when you can.
++4. compare_sections and look_at_site are for a close look when a finding is unclear; do not walk through sections one by one.
++5. When the checks pass you will get an ENHANCE step and the notes of a fresh reviewer; then the report.`;
+   // what the AI used over the whole build (the main agent, the skill review and the last pass): shown in the build notes with an estimated cost
+   const usage = { input: 0, output: 0, cached: 0, calls: 0 };
+   const add = (u?: { input: number; output: number; cached: number; calls: number }) => { if (u) { usage.input += u.input; usage.output += u.output; usage.cached += u.cached; usage.calls += u.calls; } };
+@@ -415,7 +479,8 @@ ${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACC
+     // the build may not finish while reference sections were never compared with the site, or the checks did not run after the last change:
+     // an agent left alone stopped after comparing 3 of 10 sections, and the result looked nothing like the reference
+     const beforeFinish = async (finalText?: string): Promise<string | null> => {
+-      if (!state.files.some((f) => /\.html$/i.test(f.path))) return null;
++      // no page yet: a first step that only planned is not the end of the build (fast flow: step 1 can be a plan with no tool call)
++      if (!state.files.some((f) => /\.html$/i.test(f.path))) return fast ? "NOT FINISHED YET. No page is written yet. Write css/style.css and every page now, in one reply." : null;
+       if (o.wants?.trim() && finalText !== undefined && !/CLIENT REQUESTS/i.test(finalText)) return "NOT FINISHED YET. Your report must include the CLIENT REQUESTS list: every separate request in the client's own words, then MET or NOT MET and where in the site it is handled. Check each one on the site first (look_at_site), fix what is NOT MET if you can, then write the report.";
+       // a section the report names on a "Removed" line (no client content fits it) is not asked for again: comparing it would push the agent to rebuild it
+       const removed = new Set([...(finalText ?? "").matchAll(/^.*\bremov(?:ed|e|ing)\b.*$/gim)].flatMap((m) => [...m[0].matchAll(/\bS(\d{1,2})\b/g)].map((x) => Number(x[1]))));
+@@ -433,14 +498,62 @@ ${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACC
+         const unseen = plan.pages.filter((p) => p.file !== "index.html" && refPages.has(p.file) && state.files.some((f) => f.path === p.file) && ![...comparedInner].some((k) => k.startsWith(`${p.file}:`))).map((p) => `${p.file} (against the reference's ${p.refPath})`);
+         if (unseen.length) asks.push(`compare_sections with the page argument for each inner page that has a reference partner, its first screen and one more section at least: ${unseen.join(", ")}.`);
+       }
+-      if (checkedAt !== writes) asks.push("run_checks and test_behaviour again: files changed after the last check.");
++      // files changed after the last check: the checks are run here, by code, instead of spending an AI step asking for them; only
++      // what they found goes back to the agent (nothing when the site passes, so a clean site finishes at once)
++      if (checkedAt !== writes) {
++        const run = (n: string) => tools.find((t) => t.name === n)?.run({}).catch(() => null) ?? Promise.resolve(null);
++        const [rc, tb] = [await run("run_checks"), await run("test_behaviour")];
++        const rcBad = rc?.text && !/^All \d+ checks are ok\./.test(rc.text) ? rc.text : /PAGES: (?!all \d+ pages pass)/.test(rc?.text ?? "") ? rc!.text : "";
++        const tbBad = tb?.text && /\n- \[(fail|warn)\]/.test(tb.text) ? tb.text : "";
++        if (rcBad || tbBad) asks.push(`fix what the checks found after your last changes (run by the system just now):\n${[rcBad, tbBad].filter(Boolean).join("\n\n").slice(0, 4000)}`);
++      }
+       if (qaAt !== writes) { const q = await finalQA(state.files, { ref: refBp ?? undefined }).catch(() => null); qaAt = writes; qaFails = q ? q.checks.filter((c) => c.status === "fail").map((c) => `${c.label}: ${c.detail}`) : []; }
+       if (qaFails.length) asks.push(`fix what the final browser check failed (phone, tablet, desktop, motion): ${qaFails.join(" | ").slice(0, 2500)}`);
+-      return asks.length ? `NOT FINISHED YET. Before your report: ${asks.join(" Then ")}` : null;
++      if (asks.length) return `NOT FINISHED YET. Before your report: ${asks.join(" Then ")}`;
++      // the fast flow's ENHANCE step, once, when everything passes: the skill review and the last pass of the old flow, in the same session (nothing sent again),
++      // with the notes of a FRESH reviewer that sees only the finished site next to the reference (an honest second opinion, 1 call)
++      if (fast && !enhanced) {
++        enhanced = true; step("A fresh reviewer is scoring the site…");
++        const review = await freshReview().catch(() => "");
++        if (review) notes.push(`Fresh review: ${review.slice(0, 1200)}`);
++        return ENHANCE_STEP(review, !!o.wants?.trim());
++      }
++      return null;
++    };
++    // the fast flow: after every step that changed files, the checks and the comparison of every section run by code and go to the AI with that step's results
++    let autoAt = -1; const comparedSig = new Map<string, string>();
++    const hashText = (t: string) => createHash("sha1").update(t).digest("hex").slice(0, 12);
++    const afterStep = async (): Promise<ToolResult | null> => {
++      if (!fast || writes === autoAt || !state.files.some((f) => /\.html$/i.test(f.path))) return null;
++      autoAt = writes; step("Checking every page and comparing every section…");
++      const run = async (n: string) => (await tools.find((t) => t.name === n)?.run({}).catch(() => null))?.text ?? "";
++      // the behaviour test has its own browser, so it runs while the pages are compared in the build's browser
++      const tbRun = run("test_behaviour"); const rc = await run("run_checks");
++      const images: AIImage[] = []; const compares: string[] = []; const same: string[] = [];
++      const shared = state.files.filter((f) => !f.b64 && /^(css|js)\//.test(f.path)).map((f) => f.content).join("\n");
++      for (const p of plan.pages.map((x) => x.file).filter((f) => state.files.some((x) => x.path === f))) {
++        if (p !== "index.html" && !refPages.has(p)) continue;
++        // a page whose HTML, styles and scripts did not change since its last comparison is not compared (or sent) again: same result, fewer seconds and tokens
++        const sig = `${state.files.find((f) => f.path === p)?.content.length}:${hashText(`${state.files.find((f) => f.path === p)?.content}\n${shared}`)}`;
++        if (comparedSig.get(p) === sig) { same.push(p); continue; }
++        const c = await compareAllRun(p, p === "index.html").catch(() => null); if (!c) continue;
++        comparedSig.set(p, sig); compares.push(`COMPARISON ${c.text}`); images.push(...(c.images ?? []));
++      }
++      const tb = await tbRun;
++      const parts = [/^All \d+ checks are ok\./.test(rc) && !/PAGES: (?!all \d+ pages pass)/.test(rc) ? "CHECKS: all pass." : `CHECKS:\n${rc}`, /\n- \[(fail|warn)\]/.test(tb) ? `BEHAVIOUR:\n${tb}` : "",
++        ...compares, same.length ? `Not compared again (unchanged since the last comparison): ${same.join(", ")}.` : ""];
++      return { text: parts.filter(Boolean).join("\n\n").slice(0, 12_000), images: images.slice(0, 2) };
++    };
++    // a reviewer that has not seen the build: the finished home page (desktop top, phone top) next to the reference, scored against the design skills
++    const freshReview = async (): Promise<string> => {
++      const shots = await withServedSite(state.files, async (base) => [await cam.look(`${base}/index.html`, 1440, 0, "The site"), await cam.look(`${base}/index.html`, 1440, 0.45, "The site, middle"), await cam.look(`${base}/index.html`, 390, 0, "The site on a phone")]);
++      const imgs = [...picked.slice(0, 2).map((p) => p.s), ...shots.flatMap((s) => s.images ?? [])].slice(0, 5);
++      const r = await askAI({ system: REVIEWER_SYSTEM, messages: [{ role: "user", content: reviewerTask(brief.name, picked.length ? 2 : 0, o.wants ?? ""), images: imgs }], maxTokens: 2500, tier: "strong", think: true, timeoutMs: 5 * 60_000 });
++      return r.text.trim();
+     };
+-    res = await runAgent({ beforeFinish, maxNudges: budget.nudges, signal: o.signal, system, task, images: [...picked.map((p) => p.s), ...(o.screens ?? []).slice(0, 4)], tools, maxSteps, maxTokens: 32_000, deadlineMs: minutes * 60_000, requestTimeoutMs: 10 * 60_000, tier: "strong", think: true, onStep: (s) => { step(`${s.replace(/^Agent step/, "Step")} (of up to ${maxSteps})`); prog("Building the website", stepNo(s), maxSteps); } });
++    res = await runAgent({ afterStep, lightHistory: fast, beforeFinish, maxNudges: budget.nudges, signal: o.signal, system, task: fast ? `${task}\n\n${FAST_WAY}${pack ? `\n\n${pack}` : ""}` : task, images: [...picked.map((p) => p.s), ...(o.screens ?? []).slice(0, 4)], tools, maxSteps, maxTokens: 32_000, deadlineMs: minutes * 60_000, requestTimeoutMs: 10 * 60_000, tier: "strong", think: true, onStep: (s) => { step(`${s.replace(/^Agent step/, "Step")} (of up to ${maxSteps})`); prog("Building the website", stepNo(s), maxSteps); } });
+     add(res.usage);
+-    if (o.skills?.trim() && skillSet.skills.length && !res.error && state.files.some((f) => f.path === "index.html")) {
++    if (!fast && o.skills?.trim() && skillSet.skills.length && !res.error && state.files.some((f) => f.path === "index.html")) {
+       step("Reviewing the site against your skills…");
+       const review = await runAgent({ beforeFinish, maxNudges: 3, images: refImages(), signal: o.signal, tools, maxSteps: Math.min(20, maxSteps), maxTokens: 32_000, deadlineMs: Math.max(10, Math.round(minutes / 3)) * 60_000, requestTimeoutMs: 10 * 60_000, tier: "strong", think: true,
+         system: `${system}\n\n${skillsRubric(skillSet.skills)}`,
+@@ -452,7 +565,7 @@ ${forKind([TYPOGRAPHY, COLOUR, LAYOUT, MOTION, ANTI_SLOP, CRAFT, RESPONSIVE, ACC
+     }
+     // THE LAST PASS, always (CLAUDE_FINAL_PASS=0 turns it off): every skill in the system prompt, every sentence against the client's facts, and the
+     // motion against what was measured on the reference, the way a person reads a finished site once more before handing it over
+-    if (process.env.CLAUDE_FINAL_PASS !== "0" && !res.error && !o.signal?.aborted && state.files.some((f) => f.path === "index.html")) {
++    if (!fast && process.env.CLAUDE_FINAL_PASS !== "0" && !res.error && !o.signal?.aborted && state.files.some((f) => f.path === "index.html")) {
+       step("Last pass: skills, every text and the animation…");
+       const last = await runAgent({ beforeFinish, maxNudges: 2, images: refImages(), signal: o.signal, tools, maxSteps: Math.min(16, maxSteps), maxTokens: 32_000, deadlineMs: Math.max(8, Math.round(minutes / 4)) * 60_000, requestTimeoutMs: 10 * 60_000, tier: "strong", think: true, system: skillSet.skills.length ? `${system}\n\n${skillsRubric(skillSet.skills)}` : system,
+         task: `${context(task)}LAST PASS. The website is built (list_files). Go through it once more, in this order, and fix what you find with write_file. Keep the client's content, theme and the reference's composition.${refLook()}
+diff --git a/backend/src/lib/claudeprompt.ts b/backend/src/lib/claudeprompt.ts
+index dd66655..0873568 100644
+--- a/backend/src/lib/claudeprompt.ts
++++ b/backend/src/lib/claudeprompt.ts
+@@ -106,6 +106,8 @@ ${pages}
+ STEP 5 - PICTURES AND THE PRODUCT SCREEN
+ - ${images}
+ - ${i.hasLogo ? "The client's logo is images/logo.* : use it in the header and footer." : `There is no logo file: set "${b.name}" in type as the logo.`}
++- SPEED: every step costs about a minute, so put independent tool calls in ONE step: write several pages (and css/style.css) together, and look and compare several sections together. The checks run by themselves after you change files; their findings come back to you.
++- Added for you when you finish, in your own header and footer: blog.html (the article list), article.html, privacy.html and 404.html. Link to blog.html and privacy.html in the menu or footer as the client wants, but do not write those pages.
+ - ${i.ownImages?.length ? `The client's own photos are already in the site: ${i.ownImages.join(", ")}. Use them first.` : "The client gave no photos of their own."} find_photos can add free licensed photos for a subject; never show a stranger as the client's team, customer or building. When the reference floats cut-out objects over the page (pastries, cups, leaves, tools with no background), find_cutouts adds free transparent PNGs of such objects: use them the same way, for this business's own things.
+ - ${!service && (type.id === "saas" || /dashboard|app|platform|software|tool/i.test(`${b.kind} ${b.services} ${b.features.join(" ")}`)) ? `Build the client's PRODUCT SCREEN (dashboard) IN CODE with HTML and CSS, the way the reference shows its product: their real feature names (${(b.features.length ? b.features : list(b.services)).slice(0, 8).join(", ") || "from the facts"}), realistic layout (sidebar, list, timeline, chart drawn with CSS or SVG), and gentle animation (rows arriving, a bar filling, a status changing). Put class="ui-sample" on its outer box and a small visible label "Sample view": every number or name inside it is an example, never a claim.` : SERVICE_VISUALS}
+ ${i.screens ? `- ${i.screens} screenshot(s) of the client's own screens are attached to this task: follow their layout for the product screen.` : ""}
+diff --git a/backend/src/lib/compareall.ts b/backend/src/lib/compareall.ts
+new file mode 100644
+index 0000000..16d886e
+--- /dev/null
++++ b/backend/src/lib/compareall.ts
+@@ -0,0 +1,77 @@
++import type { BpSection } from "./refblueprint";
++import { decorGaps } from "./stickers";
++
++/* compare_all: every section of a page measured against its reference partner at once, by code. The fast flow's answer to
++   "one compare_sections step per section": the AI gets exact, measured differences for every section in one report, sorted
++   worst first, instead of guessing from one screenshot pair per step. Sections are paired in order (S1 with S1, ...); a site
++   with fewer or more sections is told so, and compare_sections stays for a close look at any one pair. */
++
++export type SectionDiff = { ref: number; site: number; heading: string; score: number; diffs: string[] };
++
++const pct = (a: number, b: number) => (b ? Math.abs(a - b) / b : 0);
++// "start" is left and "end" is right in a left-to-right page: the same alignment, never a difference
++const side = (a: string) => (a === "start" ? "left" : a === "end" ? "right" : a);
++const cardsOf = (s: BpSection) => s.groups.reduce((n, g) => Math.max(n, g.n), 0);
++
++/** What differs between a reference section and the site's section, measured; a higher score is further from the reference. */
++export function sectionDiff(rs: BpSection, ms: BpSection, pageHtml = "", near: { prevEdges?: string[]; nextEdges?: string[] } = {}): SectionDiff {
++  const d: string[] = []; let score = 0;
++  const add = (w: number, t: string) => { score += w; d.push(t); };
++  if (rs.layout !== ms.layout) add(3, `layout: the reference is "${rs.layout}", yours is "${ms.layout}"`);
++  const rh = rs.heading, mh = ms.heading;
++  if (rh && !mh) add(2, `the reference has a ${rh.tag} heading (${rh.size}px), yours has none`);
++  if (rh && mh) {
++    if (pct(mh.size, rh.size) > 0.2) add(2, `heading size: the reference's is ${rh.size}px, yours is ${mh.size}px`);
++    if (Math.abs(mh.weight - rh.weight) >= 200) add(1, `heading weight: the reference's is ${rh.weight}, yours is ${mh.weight}`);
++    if (side(rh.align) !== side(mh.align)) add(1, `heading alignment: the reference's is ${rh.align}, yours is ${mh.align}`);
++    if (rh.accents.length && !mh.accents.length) add(1, `the reference's heading has accent words (${rh.accents.slice(0, 2).join(", ")}): yours has none`);
++  }
++  if (rs.eyebrow && !ms.eyebrow) add(1, "the reference has a small label above the heading, yours has none");
++  const rc = cardsOf(rs), mc = cardsOf(ms);
++  if (rc !== mc && (rc >= 2 || mc >= 2)) add(2, `cards or items in a row: the reference has ${rc || "none"}, yours has ${mc || "none"}`);
++  const rhas = new Set(rs.groups.flatMap((g) => g.has)), mhas = new Set(ms.groups.flatMap((g) => g.has));
++  const lack = [...rhas].filter((x) => !mhas.has(x));
++  if (lack.length) add(Math.min(3, lack.length), `the reference's cards have ${lack.slice(0, 4).join(", ")}; yours do not`);
++  if (rs.media.length && !ms.media.length) add(2, `the reference shows ${rs.media.length} picture(s) or video(s) here, yours none`);
++  if (rs.dark !== ms.dark) add(2, `background: the reference's is ${rs.dark ? "dark" : "light"} (${rs.ground}), yours is ${ms.dark ? "dark" : "light"} (${ms.ground})`);
++  if (rs.gradient && !ms.gradient) add(1, "the reference's background is a gradient, yours is flat");
++  if (rs.h > 200 && pct(ms.h, rs.h) > 0.45) add(1, `height: the reference's is ${rs.h}px, yours is ${ms.h}px`);
++  const gaps = decorGaps(rs, ms, pageHtml, near);
++  if (gaps) add(2, `missing decoration: ${gaps}`);
++  return { ref: rs.i, site: ms.i, heading: (rh?.text || mh?.text || "").slice(0, 50), score, diffs: d };
++}
++
++/** Every pair of a page, worst first, as the report the AI reads; and which reference sections were covered. */
++/* Which of the site's sections is the partner of which reference section: the two lists lined up the way a person would (in order, each pair as alike
++   as possible, a section skipped where one side has nothing like it), so one missing section does not shift every later pair. */
++export function alignSections(ref: BpSection[], site: BpSection[], pageHtml = ""): [number, number][] {
++  const n = ref.length, m = site.length, SKIP = 7;
++  const words = (s: BpSection) => new Set((s.heading?.text ?? "").toLowerCase().match(/[a-z]{4,}/g) ?? []);
++  const cost = (i: number, j: number) => { const a = words(ref[i]), b = words(site[j]); const shared = [...a].filter((w) => b.has(w)).length;
++    return Math.max(0, sectionDiff(ref[i], site[j], pageHtml).score - 3 * shared); };
++  const dp = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
++  for (let i = 1; i <= n; i++) dp[i][0] = i * SKIP;
++  for (let j = 1; j <= m; j++) dp[0][j] = j * SKIP;
++  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) dp[i][j] = Math.min(dp[i - 1][j - 1] + cost(i - 1, j - 1), dp[i - 1][j] + SKIP, dp[i][j - 1] + SKIP);
++  const out: [number, number][] = []; let i = n, j = m;
++  while (i > 0 && j > 0) {
++    if (dp[i][j] === dp[i - 1][j - 1] + cost(i - 1, j - 1)) { out.push([i - 1, j - 1]); i--; j--; }
++    else if (dp[i][j] === dp[i - 1][j] + SKIP) i--; else j--;
++  }
++  return out.reverse();
++}
++
++export function compareAll(ref: BpSection[], site: BpSection[], pageHtml = ""): { text: string; pairs: SectionDiff[]; covered: number[] } {
++  const pairs: SectionDiff[] = alignSections(ref, site, pageHtml).map(([a, b]) => sectionDiff(ref[a], site[b], pageHtml, { prevEdges: site[b - 1]?.edges, nextEdges: site[b + 1]?.edges }));
++  const sorted = [...pairs].sort((a, b) => b.score - a.score);
++  const pair = (p: SectionDiff) => `reference S${p.ref} / your S${p.site}${p.heading ? ` ("${p.heading}")` : ""}`;
++  const lines = sorted.map((p) => p.score ? `- ${pair(p)}, distance ${p.score}: ${p.diffs.join("; ")}` : `- ${pair(p)}: matches`);
++  // the reference footer has its own measured footer checks: when the page has its own <footer> (the site reader may leave it out), it is covered
++  const footerDone = (r: BpSection) => r.tag === "footer" && /<footer\b/i.test(pageHtml) && !site.some((x) => x.tag === "footer");
++  const noRef = ref.filter((r) => !pairs.some((p) => p.ref === r.i) && !footerDone(r)).map((r) => `S${r.i}${r.heading ? ` ("${r.heading.text.slice(0, 40)}")` : ""}`);
++  const noSite = site.filter((x) => !pairs.some((p) => p.site === x.i)).map((x) => `S${x.i}${x.heading ? ` ("${x.heading.text.slice(0, 40)}")` : ""}`);
++  const extra = `${noRef.length ? `\nReference sections with no partner in yours: ${noRef.join(", ")}. Build them, or name them on a "Removed" line when no client content fits.` : ""}${noSite.length ? `\nYour sections with no partner in the reference: ${noSite.join(", ")}. Keep them only if the client asked for them.` : ""}`;
++  const worst = sorted.filter((p) => p.score >= 3).length;
++  const head = `Every section compared, worst first (each of your sections is paired with the reference section most like it, in order; if a pair is wrong, say which partner it should have). ${worst ? `${worst} section(s) are far from the reference: fix those first.` : "No section is far from the reference."}`;
++  return { text: `${head}\n${lines.join("\n")}${extra}`, pairs, covered: [...pairs.map((p) => p.ref), ...ref.filter(footerDone).map((r) => r.i)] };
++}
+diff --git a/backend/src/lib/fastflow.ts b/backend/src/lib/fastflow.ts
+new file mode 100644
+index 0000000..8a89270
+--- /dev/null
++++ b/backend/src/lib/fastflow.ts
+@@ -0,0 +1,55 @@
++import type { Blueprint } from "./refblueprint";
++import { stickerFor } from "./stickers";
++
++/* The fast flow (BUILD_FLOW=fast, plan: docs/plans/2026-12-11/FAST-FLOW-10-STEPS.md): code does the reading, checking and comparing; the AI spends
++   its steps on deciding and writing. This file holds its small pieces: the start pack's choices and the words of the enhance step and the fresh reviewer. */
++
++/** Motion kit modules for the reference: the basics every site gets, plus what the reference's measured motion and moving layers show. */
++export function kitForReference(effects: string[], layers: string[]): string[] {
++  const out = new Set(["reveal", "stagger", "header", "hover", "menu"]);
++  const all = `${effects.join(" ")} ${layers.join(" ")}`.toLowerCase();
++  const map: [RegExp, string][] = [[/counter/, "counters"], [/parallax/, "parallax"], [/marquee|ticker/, "marquee"], [/float|bob|drift|sticker|doodle/, "floaters"],
++    [/aurora|gradient blob|glow/, "aurora"], [/wave/, "waves"], [/draw|stroke|line/, "draw"], [/\bedges?\b|curve|scallop/, "edges"], [/video/, "videobg"],
++    [/faq|accordion/, "faq"], [/tab/, "tabs"], [/carousel|slider|swipe/, "carousel"], [/typing|typewriter/, "typing"], [/words|split|letters/, "words"],
++    [/tilt/, "tilt"], [/mask|clip/, "maskreveal"], [/canvas|particle/, "particles"], [/mesh/, "mesh"], [/progress/, "progress"]];
++  for (const [re, id] of map) if (re.test(all)) out.add(id);
++  return [...out].slice(0, 14);
++}
++
++/** The reference's free-placed drawings (blueprint "stickers" lines) as sticker subjects we can draw, most used first, each with the colour of the
++    site's palette nearest in hue to the reference drawing's own colour (a yellow sun stays the warmest colour we have, never a pale ground tint). */
++export function stickerSubjects(bp: Blueprint | null, palette: string[] = []): { subjects: string[]; colors: string[] } {
++  const seen = new Map<string, { n: number; colour?: string }>();
++  for (const s of bp?.sections ?? []) for (const t of s.stickers ?? []) for (const part of t.split(/;\s*/)) {
++    const name = (/^"([^"]{2,30})"/.exec(part)?.[1] ?? part.split(/[,(]/)[0]).replace(/\d+px/g, "").trim().toLowerCase();
++    if (!name || !stickerFor(name)) continue;
++    const e = seen.get(name) ?? { n: 0 }; e.n++; e.colour ??= /#[0-9a-f]{6}\b/i.exec(part)?.[0]; seen.set(name, e);
++  }
++  const list = [...seen].sort((a, b) => b[1].n - a[1].n).slice(0, 8);
++  return { subjects: list.map(([n]) => n), colors: list.map(([, e]) => nearestHue(e.colour, palette) ?? palette[0] ?? "") };
++}
++
++const hueOf = (hex: string) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
++  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return -1;
++  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
++/** The palette colour nearest in hue to a colour (grey palette colours only when nothing else is there). */
++export function nearestHue(colour: string | undefined, palette: string[]): string | undefined {
++  if (!colour || !palette.length) return undefined; const h = hueOf(colour); if (h < 0) return palette[0];
++  return [...palette].sort((a, b) => { const da = hueOf(a) < 0 ? 999 : Math.min(Math.abs(hueOf(a) - h), 360 - Math.abs(hueOf(a) - h)); const db = hueOf(b) < 0 ? 999 : Math.min(Math.abs(hueOf(b) - h), 360 - Math.abs(hueOf(b) - h)); return da - db; })[0];
++}
++
++export const ENHANCE_STEP = (review: string, wants: boolean) => `ENHANCE STEP. Every check passes. Now make the site better than "correct", in one or two steps, keeping the client's content, theme and the reference's composition. Each change must have a reason: the reference, the client's requests, a skill rule or the reviewer below; say which in the report.
++1. ANIMATION: every section's entrance, stagger, hover, sticky or pinned parts and loops as the reference does them (MEASURED and the motion theme in the task); moving backgrounds and floating drawings where the reference has them; nothing animates for no reason; prefers-reduced-motion is respected.
++2. DRAWINGS AND DETAILS: the stickers, shaped edges and windows the reference uses, placed where its partner sections have them; sections that look plain get the reference's kind of detail.
++3. SKILLS: the design skills in your instructions (typography, colour, layout, imagery, craft, responsive, accessibility).
++4. TEXT: every heading, sentence, button and alt text against the CLIENT FACTS: remove anything invented; missing facts stay a short [placeholder].
++${review ? `\nA FRESH REVIEWER (who has not seen your work before) looked at the finished site next to the reference and wrote:\n${review}\nFix its weakest points first.\n` : ""}Then finish with your report: what you changed under Animation, Drawings, Skills and Text${wants ? ", and the CLIENT REQUESTS list (MET / NOT MET, where)" : ""}.`;
++
++export const REVIEWER_SYSTEM = `You are a senior web design reviewer. You are shown a REFERENCE website and a NEW website built in its style for a client. You did not build it. Be honest, specific and short: no praise, only what would make the new site clearly better. Judge from the pictures only; never invent what you cannot see.`;
++export const reviewerTask = (client: string, refPics: number, wants: string) => `${refPics ? `The first ${refPics} picture(s) are the REFERENCE. The rest are the NEW site for "${client}" (desktop top, desktop middle, phone top).` : `The pictures are the NEW site for "${client}" (desktop top, desktop middle, phone top).`}
++${wants.trim() ? `The client asked for: ${wants.trim().slice(0, 600)}\n` : ""}Score the new site from 1 to 10 on each: layout and composition (against the reference), typography, colour, imagery and drawings, motion cues you can see, phone layout, polish. Then name the 3 WEAKEST points, each as one concrete fix ("the hero heading is half the reference's size: make it about 72px"). Format:
++SCORES: layout n, type n, colour n, imagery n, motion n, phone n, polish n
++WEAKEST:
++1. ...
++2. ...
++3. ...`;
+diff --git a/backend/src/lib/laterpages.ts b/backend/src/lib/laterpages.ts
+new file mode 100644
+index 0000000..9a73baf
+--- /dev/null
++++ b/backend/src/lib/laterpages.ts
+@@ -0,0 +1,18 @@
++import type { DraftFile } from "@/db/schema";
++
++/* Pages every website gets at the very end of a build (sitestandard.addStandardPages): the Blog, the article page, the Privacy
++   policy and "Page not found". The build's own checks run before they are added, so a link to one of them is not broken: it
++   would otherwise be reported as a missing page and the AI would spend its fix rounds on it. The rules here match
++   addStandardPages exactly: a blog of the site's own (news.html, a page with the blog list) means no blog.html is added. */
++export const BLOG_LIKE = /^(blog|news|articles?|journal|insights?|stories)\.html?$/i;
++export function laterPages(files: DraftFile[]): string[] {
++  const out: string[] = [];
++  const pages = files.filter((f) => !f.b64 && /\.html?$/i.test(f.path));
++  if (!pages.some((f) => BLOG_LIKE.test(f.path)) && !pages.some((f) => /id=["']blogList["']/.test(f.content))) out.push("blog.html");
++  for (const p of ["article.html", "privacy.html", "404.html"]) if (!files.some((f) => f.path.toLowerCase() === p)) out.push(p);
++  return out;
++}
++/** The site's file paths, with the pages it gets at the end counted as there. */
++export function pathsWithLater(files: DraftFile[]): Set<string> {
++  return new Set([...files.map((f) => f.path), ...laterPages(files)]);
++}
+diff --git a/backend/src/lib/pagechecks.ts b/backend/src/lib/pagechecks.ts
+index 7f03adf..3994944 100644
+--- a/backend/src/lib/pagechecks.ts
++++ b/backend/src/lib/pagechecks.ts
+@@ -1,3 +1,4 @@
++import { pathsWithLater } from "./laterpages";
+ import { parseDocument } from "htmlparser2";
+ import type { AnyNode, Element } from "domhandler";
+ import type { DraftFile } from "@/db/schema";
+@@ -94,7 +95,7 @@ const cleanPlanned = (f: string) => f.trim().replace(/^\.?\/+/, "");
+ export function pageChecks(files: DraftFile[], planned: { file: string; title: string }[] = []): PageResult[] {
+   const pagesByPath = new Map<string, DraftFile>();
+   for (const f of files) if (!f.b64 && isHtml(f.path) && !f.path.includes("/")) pagesByPath.set(f.path, f);
+-  const have = new Set(files.map((f) => f.path));
++  const have = pathsWithLater(files);   // the Blog, Privacy and 404 pages come at the end of the build
+   const plan = planned.map((p) => ({ file: cleanPlanned(p.file), title: p.title })).filter((p) => p.file);
+   const plannedTitle = new Map(plan.map((p) => [p.file, p.title]));
+ 
+diff --git a/backend/src/lib/pagechrome.ts b/backend/src/lib/pagechrome.ts
+index 60f0c91..e45bdd3 100644
+--- a/backend/src/lib/pagechrome.ts
++++ b/backend/src/lib/pagechrome.ts
+@@ -1,3 +1,4 @@
++import { laterPages } from "./laterpages";
+ import { parseDocument } from "htmlparser2";
+ import type { AnyNode, Element } from "domhandler";
+ import type { DraftFile } from "@/db/schema";
+@@ -227,10 +228,10 @@ function analyse(files: DraftFile[]): Analysis {
+ 
+   // pages the home menu points to that were planned but never written
+   // a one-page site has nothing to be missing from: its menu is anchors, or links the owner has not built yet
+-  const named = new Set<string>();
++  const named = new Set<string>(); const later = laterPages(files);   // added at the end of every build
+   for (const l of others.length ? canon.menu : []) {
+     const t = pathOf(l.key);
+-    if (t !== HOME && /\.html?$/i.test(t) && !files.some((f) => f.path === t) && !named.has(t)) {
++    if (t !== HOME && /\.html?$/i.test(t) && !files.some((f) => f.path === t) && !later.includes(t) && !named.has(t)) {
+       named.add(t); issues.push({ page: t, kind: "missing", message: `The menu on ${HOME} links to ${t}, but there is no such page` });
+     }
+   }
+diff --git a/backend/src/lib/refcache.ts b/backend/src/lib/refcache.ts
+new file mode 100644
+index 0000000..5007f5d
+--- /dev/null
++++ b/backend/src/lib/refcache.ts
+@@ -0,0 +1,32 @@
++/* What a build learns by reading a reference website in a browser (its screenshots and measured facts, its section blueprint, its menu),
++   kept on disk for 7 days. A second build from the same reference then starts in seconds instead of about a minute: the reference
++   does not change in a week, and the build reads exactly what it read before. Only the reference's own design facts are kept, never
++   anything of the client. The folder is the system temp folder unless REF_CACHE_DIR says otherwise, and can be deleted at any time.
++   REF_CACHE=0 turns it off. On a host without a writable disk every call quietly does nothing. */
++import { createHash } from "node:crypto";
++import { mkdir, readFile, writeFile, rename, stat } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++
++const DIR = process.env.REF_CACHE_DIR || join(tmpdir(), "cms-ref-cache");
++const DAYS = 7;
++const file = (kind: string, key: string) => join(DIR, `${kind}-${createHash("sha1").update(key).digest("hex")}.json`);
++const off = () => process.env.REF_CACHE === "0";
++
++export async function refCacheGet<T>(kind: string, key: string): Promise<T | null> {
++  if (off()) return null;
++  try {
++    const p = file(kind, key); const s = await stat(p);
++    if (Date.now() - s.mtimeMs > DAYS * 864e5) return null;
++    return JSON.parse(await readFile(p, "utf8")) as T;
++  } catch { return null; }
++}
++export async function refCachePut(kind: string, key: string, value: unknown): Promise<void> {
++  if (off() || value == null) return;
++  try { await mkdir(DIR, { recursive: true }); const p = file(kind, key); const tmp = `${p}.${process.pid}.tmp`; await writeFile(tmp, JSON.stringify(value)); await rename(tmp, p); } catch { /* no disk: nothing kept */ }
++}
++/** The cached value for this key, or the work done now and kept (only when it is worth keeping). */
++export async function refCached<T>(kind: string, key: string, work: () => Promise<T>, keep: (v: T) => boolean = (v) => v != null): Promise<T> {
++  const hit = await refCacheGet<T>(kind, key); if (hit != null) return hit;
++  const v = await work(); if (keep(v)) await refCachePut(kind, key, v); return v;
++}
+diff --git a/backend/src/lib/refmotion.ts b/backend/src/lib/refmotion.ts
+index ed9d5cc..cafbd29 100644
+--- a/backend/src/lib/refmotion.ts
++++ b/backend/src/lib/refmotion.ts
+@@ -506,6 +506,9 @@ export function motionThemePrompt(theme: MotionTheme): string {
+ 
+ export type MotionCheck = { id: string; label: string; status: "ok" | "warn" | "fail"; detail: string };
+ 
++/** The kit module each measured effect needs (the same table the effect checks point to), so a build that loads the kit can pass them. */
++export const kitIdsFor = (kinds: string[]): string[] => [...new Set(kinds.map((k) => KIT_FOR[k as MotionKind]?.id).filter((x): x is string => !!x))];
++
+ /** How the check finds each kind in the built files (html, own css, own js). */
+ const FIND: Record<MotionKind, (h: string, c: string, j: string) => boolean> = {
+   reveal: (h, c, j) => /data-reveal=|data-stagger/.test(h) || /gsap\.(from|to|fromTo)\([^)]*(opacity|autoAlpha|y\s*:)/.test(j) || (/@keyframes/.test(c) && /animation(-name)?\s*:/.test(c)) || /IntersectionObserver/.test(j),
+@@ -518,7 +521,7 @@ const FIND: Record<MotionKind, (h: string, c: string, j: string) => boolean> = {
+   pin: (h, c, j) => /data-stepper/.test(h) || /position\s*:\s*sticky/.test(c) || /pin\s*:\s*true/.test(j),
+   "split-text": (h, c, j) => /class="[^"]*\b(word|split|char)\b|data-split|data-splitting/.test(h) || /splitting|SplitType|SplitText/i.test(j) || /\.(word|char)\b[^{]*\{[^}]*animation/.test(c),
+   hover: (_h, c) => /:hover/.test(c) && /transition/.test(c),
+-  loop: (h, c, j) => /data-orbit|data-flow/.test(h) || /animation\s*:[^;]*infinite|animation-iteration-count\s*:\s*infinite/.test(c) || /repeat\s*:\s*-1/.test(j),
++  loop: (h, c, j) => /data-orbit|data-flow|data-float=/.test(h) || /animation\s*:[^;]*infinite|animation-iteration-count\s*:\s*infinite/.test(c) || /repeat\s*:\s*-1/.test(j),
+   edges: (h, c) => /data-edges/.test(h) || /mask-image\s*:[^;]*gradient/.test(c),
+   "hide-nav": (h, _c, j) => /data-hide-nav/.test(h) || /translateY\(\s*-100%/.test(j),
+   "video-bg": (h) => /data-video-bg/.test(h) || /<video[^>]*\bautoplay/.test(h),
+diff --git a/backend/src/lib/sitecheck.ts b/backend/src/lib/sitecheck.ts
+index 745e72d..e478963 100644
+--- a/backend/src/lib/sitecheck.ts
++++ b/backend/src/lib/sitecheck.ts
+@@ -1,3 +1,4 @@
++import { pathsWithLater } from "./laterpages";
+ import { parseDocument } from "htmlparser2";
+ import type { AnyNode, Element } from "domhandler";
+ import type { z } from "zod";
+@@ -26,7 +27,7 @@ const textOf = (n: AnyNode): string => (n.type === "text" ? (n as unknown as { d
+ const list = (a: string[], n = 4) => a.slice(0, n).join(", ") + (a.length > n ? ` and ${a.length - n} more` : "");
+ 
+ export function probeSite(files: DraftFile[], brief?: Partial<Pick<Brief, "color" | "phone" | "email" | "whatsapp" | "address" | "social" | "kind">>): Check[] {
+-  const out: Check[] = []; const pages = htmlPages(files); const have = new Set(files.map((f) => f.path));
++  const out: Check[] = []; const pages = htmlPages(files); const have = pathsWithLater(files);
+   const add = (id: string, group: Check["group"], status: Check["status"], label: string, detail: string) => out.push({ id, group, status, label, detail });
+   const docs = pages.map((f) => ({ f, doc: parseDocument(f.content) }));
+ 
+@@ -122,7 +123,7 @@ export function probeSite(files: DraftFile[], brief?: Partial<Pick<Brief, "color
+   if (brief?.kind && /saas|software|\bapp\b|platform|technology|\btech\b|startup|\bai\b/i.test(brief.kind)) {
+     const home = pages.find((f) => /^index\.html?$/i.test(f.path))?.content ?? ""; const every = pages.map((f) => f.content).join("\n");
+     const miss: string[] = [];
+-    if (!/(role="img"[^>]*aria-label="[^"]*(chart|dashboard|screen|product|app)|data-sample|<img\b[^>]*(screenshot|dashboard|product|interface|app-|ui-))/i.test(home)) miss.push("the home page does not show the product (add a Software & product section, or a real screenshot)");
++    if (!/(role="img"[^>]*aria-label="[^"]*(chart|dashboard|screen|product|app|view|board|timeline|inbox|mock-?up)|aria-label="[^"]*(chart|dashboard|screen|product|app|view|board|timeline|inbox|mock-?up)[^"]*"[^>]*role="img"|class="[^"]*\bui-(window|app|phone)\b|data-sample|<img\b[^>]*(screenshot|dashboard|product|interface|app-|ui-))/i.test(home)) miss.push("the home page does not show the product (add a Software & product section, or a real screenshot)");
+     if (!/pricing|\bplans?\b|per month|\/ ?mo\b/i.test(every)) miss.push("no pricing or plans anywhere");
+     if (!/(free trial|start free|get started|book a demo|request a demo|try it|sign up)/i.test(home)) miss.push("the home page has no way to try it (a demo or free-trial button)");
+     if (!/(trusted by|customers|integrat|works with|testimonial|case stud)/i.test(home)) miss.push("no proof on the home page (customers, integrations or results)");
+diff --git a/backend/src/lib/sitestandard.ts b/backend/src/lib/sitestandard.ts
+index fbb0720..aeb49bb 100644
+--- a/backend/src/lib/sitestandard.ts
++++ b/backend/src/lib/sitestandard.ts
+@@ -1,3 +1,4 @@
++import { BLOG_LIKE } from "./laterpages";
+ import type { DraftFile } from "@/db/schema";
+ import { BUSINESS_TYPES, readSeo, type SeoSettings } from "@/lib/siteseo";
+ 
+@@ -103,7 +104,7 @@ export function addStandardPages(files: DraftFile[], brief: Brief | undefined, s
+   const out = [...files]; const added: string[] = [];
+   const add = (path: string, content: string, label: string) => { out.push({ path, content }); added.push(label); };
+   // A blog already there (a page about news or articles) is the owner's; only the CMS article page is added next to it if missing.
+-  if (!has(files, /^(blog|news|articles?|journal|insights?|stories)\.html?$/i) && !files.some((f) => isPage(f) && /id=["']blogList["']/.test(f.content)))
++  if (!has(files, BLOG_LIKE) && !files.some((f) => isPage(f) && /id=["']blogList["']/.test(f.content)))
+     add("blog.html", pageFrom(home.content, `Blog | ${site}`, `News, stories and updates from ${site}.`, blogMain(site)), "a Blog page (articles from Content appear on it)");
+   if (!has(files, /^article\.html$/i)) add("article.html", pageFrom(home.content, `Article | ${site}`, `An article from ${site}.`, articleMain, { noindex: true }), "the article page design");
+   if (!has(files, /(^|\/)(privacy|privacy-policy)\.html?$/i)) add("privacy.html", pageFrom(home.content, `Privacy policy | ${site}`, `How ${site} looks after your information.`, privacyMain(b, site)), "a Privacy policy page, linked in the footer");
+diff --git a/backend/tests/compareall.test.ts b/backend/tests/compareall.test.ts
+new file mode 100644
+index 0000000..d062d0e
+--- /dev/null
++++ b/backend/tests/compareall.test.ts
+@@ -0,0 +1,39 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { compareAll, sectionDiff } from "../src/lib/compareall";
++import type { BpSection } from "../src/lib/refblueprint";
++
++const sec = (i: number, o: Partial<BpSection> = {}): BpSection => ({ i, y: i * 800, h: 700, tag: "section", cls: "", ground: "#ffffff", dark: false, gradient: false, layout: "two columns", groups: [], media: [], controls: [], ...o } as BpSection);
++
++test("compare_all measures each pair, sorts the worst first and names unpaired sections", () => {
++  const ref = [sec(1, { heading: { tag: "h1", text: "Learn and play", size: 72, weight: 800, accents: ["play"], align: "left" }, media: ["video"] }),
++    sec(2, { layout: "grid", groups: [{ n: 4, w: 280, h: 320, has: ["icon", "heading", "text"], sample: "" }] }), sec(3)];
++  const site = [sec(1, { heading: { tag: "h1", text: "Learn and play", size: 70, weight: 800, accents: ["play"], align: "left" }, media: ["picture"] }),
++    sec(2, { layout: "grid", groups: [{ n: 3, w: 300, h: 300, has: ["heading", "text"], sample: "" }], dark: true, ground: "#111111" })];
++  const r = compareAll(ref, site);
++  assert.equal(r.pairs[0].score, 0);
++  assert.ok(r.pairs[1].score >= 5);
++  assert.match(r.text.split("\n")[1], /^- reference S2 \/ your S2, distance \d+: cards or items in a row: the reference has 4, yours has 3; the reference's cards have icon; yours do not; background/);
++  assert.match(r.text, /Reference sections with no partner in yours: S3/);
++  assert.deepEqual(r.covered, [1, 2]);
++  assert.match(sectionDiff(ref[0], sec(1)).diffs.join(" "), /heading \(72px\), yours has none.*1 picture/);
++});
++
++test("start pack stickers: the reference's drawings with the nearest palette colour, never a pale tint", async () => {
++  const { stickerSubjects, kitForReference } = await import("../src/lib/fastflow");
++  const bp = { url: "", height: 0, libs: [], sections: [sec(1, { stickers: ["sun 112px (upper centre), line drawing in #fdc563; earth 103px (middle left), drawing with some fill in #45b3df"] }), sec(2, { stickers: ["sun 111px (middle left), line drawing in #fdc563"] })] };
++  const r = stickerSubjects(bp, ["#e8692a", "#de5482", "#54b0de"]);
++  assert.deepEqual(r.subjects, ["sun", "earth"]);
++  assert.deepEqual(r.colors, ["#e8692a", "#54b0de"]);
++  assert.deepEqual(kitForReference(["reveal", "counter"], ["floating sun", "video"]).slice(0, 5), ["reveal", "stagger", "header", "hover", "menu"]);
++  assert.ok(kitForReference(["counter"], ["video"]).includes("videobg"));
++});
++
++test("compare_all pairs each section with its most alike partner, so one missing section does not shift the rest", async () => {
++  const { alignSections, sectionDiff: diff } = await import("../src/lib/compareall");
++  const h = (t: string) => ({ tag: "h2", text: t, size: 48, weight: 700, accents: [], align: "start" });
++  const ref = [sec(1, { heading: h("Learn and grow") }), sec(2, { heading: h("Our programs"), layout: "3 columns" }), sec(3, { heading: h("Photo gallery"), layout: "grid" }), sec(4, { heading: h("What parents say"), layout: "6 columns" })];
++  const site = [sec(1, { heading: h("Learn and grow") }), sec(2, { heading: h("Our programs"), layout: "3 columns" }), sec(3, { heading: h("What parents say"), layout: "6 columns" })];
++  assert.deepEqual(alignSections(ref, site), [[0, 0], [1, 1], [3, 2]]);
++  assert.equal(diff(sec(1, { heading: h("A") }), sec(1, { heading: { ...h("A"), align: "left" } })).score, 0);   // start and left are the same
++});
+diff --git a/backend/tests/laterpages.test.ts b/backend/tests/laterpages.test.ts
+new file mode 100644
+index 0000000..5eb491c
+--- /dev/null
++++ b/backend/tests/laterpages.test.ts
+@@ -0,0 +1,20 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { laterPages } from "../src/lib/laterpages";
++import { pageChecks } from "../src/lib/pagechecks";
++import { addStandardPages } from "../src/lib/sitestandard";
++
++const page = (body: string) => `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>T</title></head><body><header><nav><a href="index.html">Home</a> <a href="blog.html">Blog</a> <a href="nope.html">Nope</a></nav></header><main><h1>Hi</h1>${body}</main><footer><a href="privacy.html">Privacy</a></footer></body></html>`;
++
++test("links to the Blog, Privacy and 404 pages are not broken: every build adds them at the end", () => {
++  const files = [{ path: "index.html", content: page("<p>words</p>") }];
++  assert.deepEqual(laterPages(files), ["blog.html", "article.html", "privacy.html", "404.html"]);
++  const broken = pageChecks(files).flatMap((r) => r.issues ?? []).map((i) => JSON.stringify(i)).join(" ");
++  assert.doesNotMatch(broken, /blog\.html|privacy\.html/);
++  assert.match(broken, /nope\.html/);   // a real missing page is still reported
++  // the same pages addStandardPages adds, so the check and the build agree
++  const added = addStandardPages(files, undefined, "Site").files.map((f) => f.path).filter((p) => p !== "index.html");
++  assert.deepEqual(added.sort(), laterPages(files).sort());
++  // a site with its own news page gets no blog.html, so a link to blog.html would really be broken
++  assert.deepEqual(laterPages([...files, { path: "news.html", content: page("") }]).includes("blog.html"), false);
++});
+diff --git a/backend/tests/refcache.test.ts b/backend/tests/refcache.test.ts
+new file mode 100644
+index 0000000..840da1a
+--- /dev/null
++++ b/backend/tests/refcache.test.ts
+@@ -0,0 +1,17 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { mkdtempSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++
++test("a reference read once is used again, and an empty read is not kept", async () => {
++  process.env.REF_CACHE_DIR = mkdtempSync(join(tmpdir(), "refcache-test-"));
++  const { refCached } = await import("../src/lib/refcache");
++  let reads = 0; const work = async () => { reads++; return { bp: { sections: [1, 2] } }; };
++  assert.deepEqual(await refCached("blueprint", "https://ref.example/", work), { bp: { sections: [1, 2] } });
++  assert.deepEqual(await refCached("blueprint", "https://ref.example/", work), { bp: { sections: [1, 2] } });
++  assert.equal(reads, 1);
++  let empty = 0; const none = async () => { empty++; return [] as string[]; };
++  await refCached("nav", "https://ref.example/", none, (v) => v.length > 0); await refCached("nav", "https://ref.example/", none, (v) => v.length > 0);
++  assert.equal(empty, 2);   // a failed read is tried again next time
++});

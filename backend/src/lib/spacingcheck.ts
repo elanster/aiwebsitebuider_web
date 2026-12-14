@@ -37,11 +37,14 @@ var grids=document.querySelectorAll('*');for(var g=0;g<grids.length&&g<8000&&res
   for(var lt=0;lt<kt;lt++){if(tracks[lt]<gr.width*.18)continue;var beside=false;
    for(var oq=0;oq<kids.length&&!beside;oq++){if(kids[oq]===hk)continue;var orr=kids[oq].getBoundingClientRect();var vov=Math.min(orr.bottom,hr.bottom)-Math.max(orr.top,hr.top);if(vov>Math.min(hr.height,orr.height)*.3&&hits(orr,lt))beside=true}
    if(!beside){res.alone.push([desc(ge),lt+1,tracks.length,Math.round(hr.top+sy)]);break}}}}
+/* squeezed text: a paragraph or heading of real length forced into a strip narrower than 200px at desktop width (a grid column left "auto" next to a wide picture,
+   a flex child with no basis): it reads one word per line. Only text the element holds itself, only when the screen is wide. */
+res.narrow=[];if(vw>=1000){var tx=document.querySelectorAll('p,h1,h2,h3,h4,li,blockquote,dd');for(var ni=0;ni<tx.length&&ni<4000&&res.narrow.length<6;ni++){var ne=tx[ni];var nt=(ne.textContent||'').replace(/\s+/g,' ').trim();if(nt.length<50||!shown(ne))continue;var nr=ne.getBoundingClientRect();if(nr.width<8||nr.width>=200||nr.height<40)continue;var inn=false;for(var np=ne.parentElement;np&&np!==document.body;np=np.parentElement){if(/^(TABLE|NAV|ASIDE|FOOTER)$/.test(np.tagName)){inn=true;break}}if(inn)continue;res.narrow.push([desc(ne),Math.round(nr.width),Math.round(nr.top+sy),nt.slice(0,40)])}}
 /* a big figure that shows a dash instead of a number (a stat with no real value) */
 res.dash=0;var lv=document.querySelectorAll('body *');for(var di=0;di<lv.length&&di<8000;di++){var de=lv[di];if(de.children.length||/^(TD|TH|SCRIPT|STYLE)$/.test(de.tagName))continue;if(/^[—–-]$/.test((de.textContent||'').trim())&&parseFloat(getComputedStyle(de).fontSize)>=24&&shown(de))res.dash++}
 }catch(err){}return res})()`;
 
-export type Spacing = { h: number; bands: [number, number, string, string][]; cols: [string, number, number, number][]; /** headings with nothing beside them in an earlier column: [grid, empty column, columns, y] */ alone?: [string, number, number, number][]; /** big figures showing a dash instead of a number */ dash?: number };
+export type Spacing = { h: number; bands: [number, number, string, string][]; cols: [string, number, number, number][]; /** headings with nothing beside them in an earlier column: [grid, empty column, columns, y] */ alone?: [string, number, number, number][]; /** big figures showing a dash instead of a number */ dash?: number; /** text squeezed into a strip under 200px at desktop width: [element, width, y, start of the text] */ narrow?: [string, number, number, string][] };
 
 /** fixed limits when there is no reference: an empty band taller than this at desktop width is a hole */
 export const BAND_LIMIT = 300;
@@ -56,6 +59,8 @@ export function spacingIssues(sp: Spacing | null | undefined, page = "the page")
     out.push(`${page}: column ${c[1]} of ${c[2]} in ${c[0]} is empty (${c[3]}% of its width): the content sits in the other column(s); put the label or a short note in it, or let the content span the whole width`);
   for (const a of (sp.alone ?? []).slice(0, 3))
     out.push(`${page}: the heading at ${a[3]}px down sits alone in a later column of ${a[0]}; column ${a[1]} beside it is empty in that row (the label meant for it is missing or fell to the next row): put the label in column ${a[1]} of the same row (grid-row:1), or let the heading span the full width`);
+  for (const t of (sp.narrow ?? []).slice(0, 3))
+    out.push(`${page}: the text "${t[3]}…" (${t[0]}, ${t[2]}px down) is squeezed into a strip ${t[1]}px wide, one or two words per line: give its column real room (grid-template-columns:minmax(0,1fr) minmax(0,1fr) instead of "1fr auto" beside a picture, or a min-width) so it reads as lines`);
   if (sp.dash) out.push(`${page}: ${sp.dash} big figure(s) show "—" instead of a number: a stat with no real value looks broken; remove that figure row, or show the real numbers (marked Sample if they are examples)`);
   return out;
 }
@@ -73,6 +78,8 @@ export function compareSpacing(ref: Spacing | null | undefined, mine: Spacing | 
   if (mine.cols.length > refCols) out.push({ id: "compare-space-column", severity: "medium", what: `${mine.cols.length - refCols} grid column(s) left empty that the reference fills`, ref: `${refCols} empty column(s)`, mine: mine.cols.slice(0, 3).map((c) => `column ${c[1]} of ${c[2]} in ${c[0]}`).join("; "), fix: "Fill the empty column with what the reference has there (the section label, a number, a short note) or make the content span the full width; never leave a grid column with nothing in it." });
   const refAlone = ref.alone?.length ?? 0, mineAlone = mine.alone ?? [];
   if (mineAlone.length > refAlone) out.push({ id: "compare-space-heading", severity: "high", what: `${mineAlone.length - refAlone} heading(s) sit alone in a later column with nothing beside them, which the reference never does`, ref: `${refAlone} such heading(s)`, mine: mineAlone.slice(0, 4).map((a) => `in ${a[0]} at ${a[3]}px (column ${a[1]} empty)`).join("; "), fix: "Put each heading's label in the empty column of the same row (grid-row:1 on both), as the reference lays them out, or let the heading span the full width." });
+  const narrow = (mine.narrow ?? []).length - (ref.narrow ?? []).length;
+  if (narrow > 0) out.push({ id: "compare-space-narrow", severity: "high", what: `${narrow} text block(s) squeezed into a strip under 200px wide, one or two words per line`, ref: "text in readable lines", mine: (mine.narrow ?? []).slice(0, 3).map((t) => `"${t[3]}…" ${t[1]}px wide at ${t[2]}px`).join("; "), fix: "Give the text's column real room: a two-column row is grid-template-columns:minmax(0,1fr) minmax(0,1fr) (never \"1fr auto\" beside a picture, which lets the picture take the width), and pictures get max-width:100%." });
   if ((mine.dash ?? 0) > (ref.dash ?? 0)) out.push({ id: "compare-space-dash", severity: "high", what: `${mine.dash} big figure(s) show "—" instead of a number`, ref: "real numbers", mine: `${mine.dash} dash(es)`, fix: "Remove the figure row, or show the real numbers (marked Sample if they are examples); never a dash as a stat." });
   return out;
 }

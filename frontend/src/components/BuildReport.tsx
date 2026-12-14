@@ -50,7 +50,7 @@ export function BuildReport({ source, draftId }: { source: Source | null | undef
         </ul>
         {unmet > 0 && <small className="mut">Ask for each one that is not met under &ldquo;Change something&rdquo;, or edit it by hand.</small>}</div>}
       {source?.wants && !requests.length && <p className="mut" style={{ margin: 0 }}>The AI did not report on your requests one by one: check them in the preview.</p>}
-      {missing.length > 0 && <div><b>Facts still missing</b> <span className="mut">(left out or shown as a [placeholder]; never invented)</span>
+      {missing.length > 0 && <div><b>Facts still missing</b> <span className="mut">(left out or written around; never invented)</span>
         <ul style={{ margin: "6px 0 0 18px" }}>{missing.slice(0, 20).map((m) => <li key={m}>{m}</li>)}</ul></div>}
       {notes.length > 0 && <div><b>Notes from the build</b>
         <ul style={{ margin: "6px 0 0 18px", display: "grid", gap: 4 }}>{notes.slice(0, 30).map((n, i) => <li key={i} style={{ whiteSpace: "pre-wrap" }}>{n.length > 900 ? `${n.slice(0, 900)}…` : n}</li>)}</ul></div>}

@@ -89,3 +89,12 @@ test("apply: an answer about a section the index does not have yet creates that 
   assert.match(missing, /4 How it works/, "a section nobody answered is still missing");
   assert.equal(parseProductIndex(text).index.times["opening hours"], "Mon to Sat, 9 to 6", "the index reader finds the hours as times");
 });
+
+test("research: a competitor is kept only when the search returned its website", async () => {
+  const withComps = JSON.stringify({ ...JSON.parse(reply), competitors: [
+    { name: "Example Cleaners", url: "https://www.example.org/", shows: "a clear checklist", missing: "no prices" },
+    { name: "Made Up Ltd", url: "https://made-up-cleaners.test/", shows: "x", missing: "y" }] });
+  const r = await withFakeAI([withComps], () => researchIndex(form));
+  assert.deepEqual(r.research.competitors.map((c) => c.name), ["Example Cleaners"]);
+  assert.ok(r.notes.some((n) => /1 competitor\(s\) were left out/.test(n)));
+});

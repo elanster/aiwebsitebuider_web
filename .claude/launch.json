@@ -4,26 +4,88 @@
     {
       "name": "cms-backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "backend", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "backend",
+        "run",
+        "dev"
+      ],
       "port": 3001
+    },
+    {
+      "name": "cms-backend-queue",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d backend && set AI_PROVIDER=queue&& set BUILD_FLOW=team&& set AI_QUEUE_DIR=.ai-queue-cms&& npx next dev -p 3001"
+      ],
+      "port": 3001
+    },
+    {
+      "name": "cms-frontend-queue",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set BACKEND_URL=http://localhost:3201&& npx --prefix frontend next dev frontend -p 3200"
+      ],
+      "port": 3200
     },
     {
       "name": "cms-frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev"
+      ],
       "port": 3000
     },
     {
       "name": "c-copy-backend",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "cd /d backend && npx next dev -p 3101"],
+      "runtimeArgs": [
+        "/c",
+        "cd /d backend && npx next dev -p 3101"
+      ],
       "port": 3101
     },
     {
       "name": "c-copy-frontend",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "set BACKEND_URL=http://localhost:3101&& npx --prefix frontend next dev frontend -p 3100"],
+      "runtimeArgs": [
+        "/c",
+        "set BACKEND_URL=http://localhost:3101&& npx --prefix frontend next dev frontend -p 3100"
+      ],
       "port": 3100
+    },
+    {
+      "name": "site-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "http-server",
+        "site-previews",
+        "-p",
+        "5180",
+        "-c-1",
+        "--silent"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "talkback-landing",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "http-server",
+        "D:/Website/landing-design/talk-back-v1.0.1",
+        "-p",
+        "5190",
+        "-c-1",
+        "--silent"
+      ],
+      "port": 5190
     }
   ]
 }

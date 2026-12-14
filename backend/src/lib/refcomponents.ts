@@ -3,7 +3,7 @@
    ticker, words that fill as you scroll, floating 3D shapes. The result becomes plain instructions for the build ("this reference has X: use the kit's data-Y"), so a
    site built from a reference gets the same component, not a fresh guess. Only structure is reported: never the reference's words, files or pictures. */
 
-export type SeenComponent = { id: "dust" | "lines" | "bigtitle" | "accordion" | "marquee" | "scrollwords" | "poly" | "layerstack" | "isocube" | "pixels"; why: string; mode?: string };
+export type SeenComponent = { id: "dust" | "lines" | "glow" | "bigtitle" | "accordion" | "marquee" | "scrollwords" | "poly" | "layerstack" | "isocube" | "pixels"; why: string; mode?: string };
 
 export const COMPONENT_PROBE = String.raw`(function(){var out=[];try{
 var vw=innerWidth,vh=innerHeight;
@@ -46,6 +46,7 @@ if(pxg)out.push({id:'pixels',why:pxg+' picture(s) that appear square by square (
 }catch(err){}return out})()`;
 
 const HOW: Record<SeenComponent["id"], (c: SeenComponent) => string> = {
+  glow: (c) => `use the kit's data-glow${c.mode === "follow" ? '="follow"' : ""} on the hero's framed box (a soft field of glowing colour in OUR palette${c.mode === "follow" ? " whose light moves toward the mouse" : " that drifts slowly"}; content above it), not data-dust or data-lines`,
   lines: () => `use the kit's data-lines on the hero (thin wavy lines flowing slowly behind the content), not data-dust`,
   dust: (c) => `use the kit's data-dust="${c.mode ?? "bokeh"}" on the ${c.mode === "wave" ? "full-screen statement section" : "hero"} (dark field, content above it)`,
   bigtitle: () => `put <p class="t-big" data-bigtitle aria-hidden="true">Section name</p> (huge, muted, about 9vw) above the real heading of each major section, with a small numbered row (001, 002) under it`,
@@ -68,7 +69,7 @@ export function componentLines(found: SeenComponent[] | null | undefined): strin
 
 /** What a large canvas draws, read from a picture of it (a WebGL canvas cannot be read back from the page): grey pixels, one byte each.
  *  The light is judged against the picture's own spread (lines are often faint). Thin flowing lines leave long level runs of light and short upright ones; particles and soft discs leave runs about as long as they are tall. Null when nothing is drawn. */
-export function canvasLook(px: Uint8Array | Buffer, w: number, h: number): "lines" | "dust" | null {
+export function canvasLook(px: Uint8Array | Buffer, w: number, h: number): "lines" | "dust" | "glow" | null {
   if (!w || !h || px.length < w * h) return null;
   const sorted = Array.from(px.subarray(0, w * h)).sort((a, b) => a - b); const bg = sorted[sorted.length >> 1];
   const spread = Math.max(sorted[Math.floor(sorted.length * 0.99)] - bg, bg - sorted[Math.floor(sorted.length * 0.01)]);
@@ -77,6 +78,19 @@ export function canvasLook(px: Uint8Array | Buffer, w: number, h: number): "line
   let on = 0, hr = 0, vr = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!lit(i)) continue; on++; if (x === 0 || !lit(i - 1)) hr++; if (y === 0 || !lit(i - w)) vr++; }
   if (on < w * h * 0.003) return null;
+  // a soft glowing colour field (a WebGL gradient like the Sola and Framer shader heroes): much of the picture is lit, and neighbouring pixels barely differ (no edges)
+  let step = 0, pairs = 0; for (let y = 0; y < h; y += 2) for (let x = 1; x < w; x++) { step += Math.abs(px[y * w + x] - px[y * w + x - 1]); pairs++; }
+  if (on > w * h * 0.25 && step / pairs < 1.5) return "glow";
+  // the same field with film grain on it (Sola's shader hero): grain keeps many pixels near the median, so few count as lit. Averaged over a
+  // coarse 24 x 18 grid the grain and any particles or thin lines vanish, but a colour field still spans a wide range of light; dust or lines
+  // on a flat ground average out to nearly flat.
+  { const gw = 24, gh = 18, cells: number[] = [];
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { let t = 0, c = 0; for (let y = Math.floor(gy * h / gh); y < Math.floor((gy + 1) * h / gh); y++) for (let x = Math.floor(gx * w / gw); x < Math.floor((gx + 1) * w / gw); x++) { t += px[y * w + x]; c++; } if (c) cells.push(t / c); }
+    const m = cells.reduce((a, b) => a + b, 0) / cells.length, sd = Math.sqrt(cells.reduce((a, b) => a + (b - m) ** 2, 0) / cells.length);
+    // and it bends gently at that scale: the change from cell to cell itself barely changes (second difference), where a photo has edges. Measured:
+    // Sola's shader 0.13 of the field's range; 14 stock photos 0.22 to 0.96 (skies and blurred backdrops are the lowest). The cut sits between.
+    let c2 = 0, n2 = 0; for (let gy = 0; gy < gh; gy++) for (let gx = 2; gx < gw; gx++) { c2 += Math.abs(cells[gy * gw + gx] - 2 * cells[gy * gw + gx - 1] + cells[gy * gw + gx - 2]); n2++; }
+    if (sd >= 20 && n2 && c2 / n2 < sd * 0.17) return "glow"; }
   const avgH = on / hr, avgV = on / vr;
   return avgH >= 4 && avgH >= avgV * 2.5 ? "lines" : "dust";
 }

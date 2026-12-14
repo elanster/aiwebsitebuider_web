@@ -35,7 +35,7 @@ const SAYS: [SlotKind, RegExp][] = [
 /** The kind of one reference section: its wording first, then its structure (what is repeated in it, whether it has pictures and buttons). */
 export function classifySection(s: BpSection, isLast: boolean): SlotKind {
   if (/footer/i.test(`${s.tag} ${s.cls}`) || (isLast && s.dark && !s.heading)) return "footer";
-  if (s.i === 1 && (s.heading?.tag === "h1" || !s.groups.length)) return "hero";
+  if (s.i === 1 && (/^h1$/i.test(s.heading?.tag ?? "") || !s.groups.length)) return "hero";   // the blueprint reports tag names in capitals ("H1")
   const said = `${s.heading?.text ?? ""} ${s.eyebrow ?? ""}`.trim();
   if (said) for (const [kind, re] of SAYS) if (re.test(said)) return kind;
   const g = s.groups[0];

@@ -1,5 +1,6 @@
 // Final compare: the built draft against its reference, measured the same way in a real browser. Lists what is missing or different, section by section.
 // Run: npx tsx --env-file=.env.local scripts/compare-draft.ts <draft id> <reference url>
+//  or: npx tsx scripts/compare-draft.ts --dir <built site folder> <reference url>   (a site on disk, e.g. from scripts/team-queue.ts; no database)
 import { eq } from "drizzle-orm";
 import { db, schema } from "../src/db";
 import { hydrateFiles } from "../src/lib/drafthistory";
@@ -8,16 +9,20 @@ import { compareScans } from "../src/lib/refcompare";
 import { compareFacts } from "../src/lib/refframe";
 import { compareBlocks } from "../src/lib/refblocks";
 import { measureMotion, compareMotion } from "../src/lib/motiondiff";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, basename } from "node:path";
 import { withServedSite } from "../src/lib/rendercheck";
 import type { VersionFile } from "../src/db/schema";
 
-const [id, refUrl] = process.argv.slice(2);
+const args = process.argv.slice(2); const dir = args[0] === "--dir" ? args[1] : ""; const [id, refUrl] = dir ? [basename(dir), args[2]] : args;
+const TEXT = /\.(html?|css|js|svg|json|txt|xml)$/i;
+const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? walk(f) : [f]; });
+const fromDir = (d: string): VersionFile[] => walk(d).filter((f) => !basename(f).startsWith("_")).map((f) => { const path = relative(d, f).replace(/\\/g, "/"); return (TEXT.test(f) ? { path, content: readFileSync(f, "utf8") } : { path, content: readFileSync(f).toString("base64"), b64: true }) as VersionFile; });
 const pick = (facts: string, re: RegExp) => facts.split("\n").filter((l) => re.test(l));
 (async () => {
-  const [d] = await db.select().from(schema.siteDrafts).where(eq(schema.siteDrafts.id, id));
-  if (!d) { console.error("no such draft"); process.exit(1); }
-  const files = (await hydrateFiles(d.id, d.files as VersionFile[])) as VersionFile[];
+  let files: VersionFile[];
+  if (dir) files = fromDir(dir);
+  else { const [d] = await db.select().from(schema.siteDrafts).where(eq(schema.siteDrafts.id, id)); if (!d) { console.error("no such draft"); process.exit(1); } files = (await hydrateFiles(d.id, d.files as VersionFile[])) as VersionFile[]; }
   const ref = await scanReference(refUrl, { maxShots: 16, stops: 10 });
   const mine = await withServedSite(files, (base, home) => scanReference(`${base}/${home}`, { allowLocal: true, maxShots: 16, stops: 10 }));
   if (!ref.scan || !mine.scan) { console.error("a scan failed", ref.error, mine.error); process.exit(1); }

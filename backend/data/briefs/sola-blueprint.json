@@ -1,0 +1,457 @@
+[
+ {
+  "i": 1,
+  "y": 50,
+  "h": 765,
+  "tag": "section",
+  "cls": "framer-17eqsdi",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "centred heading",
+  "heading": {
+   "tag": "H1",
+   "text": "Every outage, caught before your customers notice.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "center"
+  },
+  "groups": [
+   {
+    "n": 7,
+    "w": 123,
+    "h": 64,
+    "has": [],
+    "sample": "Every"
+   }
+  ],
+  "media": [
+   "WIDE drawn canvas 1336x765"
+  ],
+  "stickers": [],
+  "edges": [],
+  "moving": [
+   "a drawn canvas fills the background (moving shapes or a shader)"
+  ],
+  "controls": [],
+  "motion": [],
+  "buttons": [
+   "\"Start for free Start for free\" (pill, filled #33e9bb)",
+   "\"Play Demo Play Demo\" (pill, filled #fffefa)"
+  ]
+ },
+ {
+  "i": 2,
+  "y": 893,
+  "h": 791,
+  "tag": "section",
+  "cls": "framer-vzhhfd",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "centred heading, 3 columns",
+  "eyebrow": "HOW IT WORKS (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Get started in under 10 minutes.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "center"
+  },
+  "groups": [],
+  "media": [
+   "picture 445x267",
+   "picture 445x267",
+   "picture 445x267"
+  ],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 3,
+  "y": 1684,
+  "h": 567,
+  "tag": "section",
+  "cls": "framer-7jj8hd",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "centred heading",
+  "heading": {
+   "tag": "H2",
+   "text": "The infrastructure teams trust to keep them online. Sola monitors over 4 billion health checks a month across thousands of teams — from earl",
+   "size": 32,
+   "weight": 400,
+   "accents": [],
+   "align": "center"
+  },
+  "groups": [],
+  "media": [],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 4,
+  "y": 2251,
+  "h": 662,
+  "tag": "section",
+  "cls": "framer-1auel7o",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "left heading, 2 columns",
+  "eyebrow": "FEATURES (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Everything you need to stay online.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "left"
+  },
+  "groups": [],
+  "media": [
+   "picture 501x501",
+   "picture 501x446",
+   "picture 501x314",
+   "picture 501x501"
+  ],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 5,
+  "y": 2913,
+  "h": 695,
+  "tag": "section",
+  "cls": "framer-1nxodyg",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "centred heading",
+  "eyebrow": "INTEGRATIONS (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Fits the stack you already have.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "center"
+  },
+  "groups": [],
+  "media": [],
+  "stickers": [
+   "framer xu1zn 100px (top edge centre, by the heading)",
+   "framer wimfq 100px (middle centre)",
+   "framer 7vkmw 100px (top edge centre, by the heading)",
+   "framer ncpqy 100px (middle centre)",
+   "framer 7pzy3 100px (top edge centre, by the heading)",
+   "framer oysm3 100px (middle right)",
+   "framer mqxdu 100px (middle left, by the heading)",
+   "framer d1mq7 100px (upper right, by the heading)"
+  ],
+  "edges": [],
+  "moving": [
+   "a drawing (framer xu1zn) floats (moved by script, endless)"
+  ],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 6,
+  "y": 3608,
+  "h": 937,
+  "tag": "section",
+  "cls": "framer-1hf4p3g",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "centred heading, 3 columns",
+  "eyebrow": "PLATFORM (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Every layer of uptime, covered.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "center"
+  },
+  "groups": [],
+  "media": [
+   "picture 548x336 bleeding off the left edge",
+   "picture 548x336",
+   "picture 548x336 bleeding off the right edge"
+  ],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 7,
+  "y": 4544,
+  "h": 597,
+  "tag": "section",
+  "cls": "framer-use4v1",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "left heading, 4 columns",
+  "eyebrow": "CHANGELOG (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Every fix, every feature, every ship.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "left"
+  },
+  "groups": [],
+  "media": [],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 8,
+  "y": 5141,
+  "h": 498,
+  "tag": "section",
+  "cls": "framer-18oa9n3",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "centred heading",
+  "eyebrow": "ENTERPRISE-GRADE SECURITY (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Trusted by security-first teams.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "center"
+  },
+  "groups": [],
+  "media": [],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 9,
+  "y": 5639,
+  "h": 1311,
+  "tag": "section",
+  "cls": "framer-96adt0",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "centred heading, 2 columns",
+  "eyebrow": "PRICING (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Plans for teams that need reliability.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "center"
+  },
+  "groups": [],
+  "media": [],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [
+   "running: scripted"
+  ],
+  "buttons": [
+   "\"Contact sales Contact sales\" (pill, filled #021b42)",
+   "\"Compare plans Compare plans\" (pill, filled #fffefa)"
+  ]
+ },
+ {
+  "i": 10,
+  "y": 6950,
+  "h": 617,
+  "tag": "section",
+  "cls": "framer-1bv1qts",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "left heading",
+  "eyebrow": "CUSTOMER STORY (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Boltshift: 18 months of monitoring critical systems with zero missed alerts",
+   "size": 32,
+   "weight": 400,
+   "accents": [],
+   "align": "start"
+  },
+  "groups": [],
+  "media": [
+   "picture 652x601 \"Close-up of a healthcare worker wearing \""
+  ],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": [
+   "\"Read Story Read Story\" (pill, filled #021b42)"
+  ]
+ },
+ {
+  "i": 11,
+  "y": 7567,
+  "h": 656,
+  "tag": "section",
+  "cls": "framer-1u4y6vy",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "left heading, 2 columns",
+  "eyebrow": "TESTIMONIALS (label)",
+  "heading": {
+   "tag": "H2",
+   "text": "Loved by the teams who can't go down.",
+   "size": 48,
+   "weight": 400,
+   "accents": [],
+   "align": "left"
+  },
+  "groups": [
+   {
+    "n": 5,
+    "w": 350,
+    "h": 218,
+    "has": [
+     "picture",
+     "text"
+    ],
+    "sample": "we had a regional outage hit São Paulo and Sola caught it before a single user emailed us."
+   },
+   {
+    "n": 5,
+    "w": 350,
+    "h": 197,
+    "has": [
+     "picture",
+     "text"
+    ],
+    "sample": "customers used to tell us our site was down before we knew. that stopped the week we turne"
+   }
+  ],
+  "media": [],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [
+   "moving strip (marquee)",
+   "ticked list"
+  ],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 12,
+  "y": 8223,
+  "h": 577,
+  "tag": "div",
+  "cls": "framer-nhbhbh-container",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "left heading",
+  "heading": {
+   "tag": "H2",
+   "text": "Frequently asked questions.",
+   "size": 32,
+   "weight": 400,
+   "accents": [],
+   "align": "left"
+  },
+  "groups": [
+   {
+    "n": 5,
+    "w": 445,
+    "h": 54,
+    "has": [
+     "text"
+    ],
+    "sample": "General"
+   },
+   {
+    "n": 6,
+    "w": 875,
+    "h": 190,
+    "has": [
+     "icon",
+     "text"
+    ],
+    "sample": "What is Sola? Sola is an uptime monitoring platform that continuously checks the health of"
+   }
+  ],
+  "media": [],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ },
+ {
+  "i": 13,
+  "y": 8800,
+  "h": 820,
+  "tag": "div",
+  "cls": "framer-1on8ajr-container",
+  "ground": "#fffefa",
+  "dark": false,
+  "gradient": false,
+  "layout": "left heading, 2 columns",
+  "heading": {
+   "tag": "H2",
+   "text": "Read our posts",
+   "size": 32,
+   "weight": 400,
+   "accents": [],
+   "align": "start"
+  },
+  "groups": [],
+  "media": [
+   "picture 652x489 \"Abstract render of a small figure on wat\"",
+   "picture 652x489 \"Abstract render of a glowing monolith st\""
+  ],
+  "stickers": [],
+  "edges": [],
+  "moving": [],
+  "controls": [],
+  "motion": [],
+  "buttons": []
+ }
+]

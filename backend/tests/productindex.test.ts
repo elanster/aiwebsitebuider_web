@@ -75,3 +75,13 @@ test("the build prompt tells the agent how to use an index, and only when one is
   assert.doesNotMatch(plain, /PRODUCT INDEX/);
   assert.match(plain, /THE CLIENT'S EXISTING CONTENT/);
 });
+
+test("any business that is not software is a service business, so it is never asked for app screens", async () => {
+  const { indexFromForm } = await import("../src/lib/productindex");
+  for (const [kind, service] of [["Architecture studio", true], ["Accounting firm", true], ["SaaS app", false], ["Project management software", false]] as const) {
+    const text = indexFromForm(briefSchema.parse({ name: "Northline", kind, about: "We do our work well.", pages: ["Home"] }));
+    const { index, missing } = parseProductIndex(text);
+    assert.equal(index.service, service, kind);
+    assert.equal(missing.some((m) => /Screens|Roles or plans/.test(m)), !service, kind);
+  }
+});

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Download, Sparkles, Wand2 } from "lucide-react";
 import { api, useToast } from "@/components/ui";
+import { ColorField } from "@/components/ColorField";
 
 type Brief = { name: string; kind: string; about: string; audience: string; goals: string[]; tone: string; color: string; mode: string; inspiration: string; pages: string[];
   services: string; features: string[]; phone: string; email: string; address: string; whatsapp: string; social: string; language: string; notes: string };
@@ -70,7 +71,7 @@ export default function AiCreate() {
         <div className="field"><label>What should the website achieve? <span className="mut">(pick any)</span></label><Chips all={GOALS} on={b.goals} set={(v) => set("goals", v)} /></div></>}
       {step === 2 && <>
         <div className="field"><label>Tone</label><Chips all={TONES} on={[b.tone]} set={(v) => set("tone", v[0])} multi={false} /></div>
-        <div className="field"><label htmlFor="a-c">Main colour</label><input id="a-c" type="color" value={b.color} onChange={(e) => set("color", e.target.value)} style={{ width: 70, height: 40, padding: 2 }} /></div>
+        <div className="field"><label htmlFor="a-c">Main colour</label><ColorField id="a-c" label="Main colour" value={b.color} onChange={(h) => set("color", h)} /></div>
         <div className="field"><label>Light or dark?</label><Chips all={["Light", "Dark", "Auto"]} on={[b.mode]} set={(v) => set("mode", v[0])} multi={false} /></div>
         <div className="field"><label htmlFor="a-i">Websites or styles you like <span className="mut">(optional)</span></label><input id="a-i" type="text" value={b.inspiration} onChange={(e) => set("inspiration", e.target.value)} placeholder="Clean like Stripe, warm like Airbnb…" /><small>Used only as a style hint. The AI never copies another website.</small></div>
         {kits.length > 0 && <div className="field"><label>Design kits <span className="mut">(written rules from GitHub that keep the site from looking AI-made)</span></label>

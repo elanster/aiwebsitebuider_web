@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleHelp, Loader2, MessageCircleQuestion, Sparkles } from "lucide-react";
 import { BuildProgress, type Progress } from "@/components/BuildProgress";
+import { ColorField } from "@/components/ColorField";
 
 /** A browser notification when a long build ends (only if the person allowed them; asked when the build starts). */
 const notify = (title: string, body: string) => { try { if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(title, { body }); } catch { /* not available here */ } };
@@ -163,6 +164,9 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
   /** a "Build like Claude" draft whose build was cut off (a server restart): it can be continued from the files it saved */
   const [resumeDraft, setResumeDraft] = useState("");
   // what this build will take and cost, worked out from the pages, pictures and model before it starts (shown under the prompt)
+  // the server says which build runs: the team build is held to 10 minutes
+  const [teamFlow, setTeamFlow] = useState(false);
+  useEffect(() => { api<{ team?: boolean }>(`/api/v1/admin/inspiration/${slug}/claude?flow=1`).then((r) => setTeamFlow(!!r.team), () => {}); }, [slug]);
   const [estimate, setEstimate] = useState<{ steps: number; minutes: { low: number; high: number }; cost: { low: number; high: number; known: boolean }; basis: string } | null>(null);
   const loadedFrom = useRef<string | null>(null);
   useEffect(() => { api(`/api/v1/admin/inspiration/${slug}`).then((r: Ref) => { setRef(r); }).catch((e) => toast(e.message, true)); }, [slug]); // eslint-disable-line
@@ -285,7 +289,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
     {restored && <div className="card" role="status" style={{ margin: "0 0 18px", maxWidth: 680, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <span>Picked up where you left off — your answers were saved on this device. <small className="mut">(Any logo or photos you&apos;d picked need adding again.)</small></span>
       <button type="button" className="btn sm" onClick={startOver}>Start over instead</button></div>}
-    {busy && <div className="card" role="status" style={{ margin: "14px 0", maxWidth: 680 }}><b>{how === "claude" ? "The AI is studying the reference and building your website. This usually takes 15 to 35 minutes, depending on the number of pages. You can keep working: the draft fills in as it goes." : "The AI is designing your website. This takes 1 to 3 minutes. Please keep this page open."}</b>
+    {busy && <div className="card" role="status" style={{ margin: "14px 0", maxWidth: 680 }}><b>{how === "claude" ? `The AI is studying the reference and building your website. ${teamFlow ? "It takes about 10 minutes at most." : "This usually takes 15 to 35 minutes, depending on the number of pages."} You can keep working: the draft fills in as it goes.` : "The AI is designing your website. This takes 1 to 3 minutes. Please keep this page open."}</b>
       {liveDraft && <p style={{ margin: "8px 0 0" }}><a className="btn sm" href={`/drafts/${liveDraft}`} target="_blank" rel="noopener noreferrer">Watch the preview</a> <small className="mut">Opens the draft in a new tab; reload it to see the latest.</small></p>}
       {how === "claude" && jobId && <p style={{ margin: "8px 0 0" }}><button type="button" className="btn sm" onClick={stop}>Stop the build</button> <small className="mut">The AI stops after its current step and the draft keeps what it made. You can close this page: coming back picks the build up again.</small></p>}
       <div className="skel" aria-busy="true" style={{ marginTop: 10 }}><div /><div /></div></div>}
@@ -383,8 +387,8 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
             {!f.pages.length && <small className="err-text" style={{ display: "block", marginTop: 6 }}>Pick at least one page.</small>}</div>
           <div className="field"><label>Brand colours</label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}><input id="r-c" type="color" value={f.color} onChange={(e) => set("color", e.target.value)} style={{ width: 54, height: 40, padding: 2 }} /><label htmlFor="r-c" className="mut" style={{ fontWeight: 400, fontSize: 13 }}>Main</label></div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}><input id="r-c2" type="color" value={f.color2 || "#111111"} onChange={(e) => set("color2", e.target.value)} style={{ width: 54, height: 40, padding: 2 }} /><label htmlFor="r-c2" className="mut" style={{ fontWeight: 400, fontSize: 13 }}>Second <span className="mut">(optional)</span></label></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}><ColorField id="r-c" label="Main colour" value={f.color} onChange={(h) => set("color", h)} /><label htmlFor="r-c" className="mut" style={{ fontWeight: 400, fontSize: 13 }}>Main</label></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}><ColorField id="r-c2" label="Second colour" value={f.color2 || "#111111"} onChange={(h) => set("color2", h)} /><label htmlFor="r-c2" className="mut" style={{ fontWeight: 400, fontSize: 13 }}>Second <span className="mut">(optional)</span></label></div>
             </div></div>
           <details className="more-box"><summary>More options: style, features, screenshots (optional)</summary><div className="more-in">
           <div className="field"><label>How close to the reference?</label><div className="mk-chips" style={{ marginTop: 0 }}>{[["close", "Look like it"], ["inspired", "Same layout, my colours"], ["loose", "Just the mood"]].map(([k, l]) => <button type="button" key={k} className={"mk-chip" + ((f.fidelity || "close") === k ? " on" : "")} aria-pressed={(f.fidelity || "close") === k} onClick={() => set("fidelity", k)}>{l}</button>)}</div>
@@ -404,7 +408,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
 
         {/* One way only: the reference build. The person asked for no "fresh" or "copy" choice, so there is nothing to decide here. */}
         {last && <p className="card" style={{ margin: "18px 0 0", padding: 14, fontSize: 14, boxShadow: "none" }}>
-          <b>The AI builds your website in this design.</b> It studies the design you picked page by page, writes every page with your words, photos, colours and logo, then checks its own work and fixes it. About 20 to 40 minutes; you can leave this page while it works.</p>}
+          <b>The AI builds your website in this design.</b> It studies the design you picked page by page, writes every page with your words, photos, colours and logo, then checks its own work and fixes it. {teamFlow ? "About 10 minutes at most" : "About 20 to 40 minutes"}; you can leave this page while it works.</p>}
         {/* No kit picker: every build follows all design kits, always (backend/src/lib/designkits.ts defaultKitIds). */}
         {/* No skills box and no prompt box: the build always uses the good design skills and writes its own prompt (backend claudeprompt.ts, defaultskills.ts). Owners only answer about their business. */}
         {busy && (stepText || progress) && <div style={{ margin: "12px 0 0" }}><BuildProgress progress={progress} startedAt={startedAt} step={stepText} /></div>}

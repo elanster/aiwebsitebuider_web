@@ -1,0 +1,536 @@
+{
+ "lessons": [
+  {
+   "id": "L001",
+   "kind": "saas",
+   "slot": "banner",
+   "rule": "a dark SaaS hero is a framed rounded panel inset from the page edges, with a quiet logo row on the light ground right under it",
+   "seen": 3,
+   "helped": 8,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-11",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L002",
+   "kind": "saas",
+   "slot": "steps",
+   "rule": "how-it-works steps on a light page use light grey panels holding white product cards, not dark gradient panels",
+   "seen": 3,
+   "helped": 8,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-11",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L003",
+   "kind": "saas",
+   "slot": "card-grid",
+   "rule": "a features block can be a left list that switches one large product picture on the right, instead of a card grid",
+   "seen": 3,
+   "helped": 8,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-11",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L004",
+   "kind": "saas",
+   "slot": "logos",
+   "rule": "an integrations section is the logos as round badges on an arc around a centred heading, with a short benefits row underneath",
+   "seen": 2,
+   "helped": 8,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-12",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L005",
+   "kind": "saas",
+   "slot": "card-grid",
+   "rule": "a platform row can be a carousel with a wide centre card and the neighbours cut off at the panel edges",
+   "seen": 2,
+   "helped": 7,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-12",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L006",
+   "kind": "saas",
+   "slot": "phone",
+   "rule": "on a phone a SaaS header keeps a small main button next to the menu button",
+   "seen": 2,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-12",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L007",
+   "kind": "saas",
+   "slot": "trust",
+   "rule": "a SaaS trust section is a dark panel with the heading centred and points in hairline-divided columns",
+   "seen": 2,
+   "helped": 2,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-12",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L008",
+   "kind": "saas",
+   "slot": "quotes",
+   "rule": "a testimonial wall keeps its heading inside the dark panel",
+   "seen": 2,
+   "helped": 3,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-12",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L009",
+   "kind": "saas",
+   "slot": "faq",
+   "rule": "a FAQ opens its first answer by default",
+   "seen": 2,
+   "helped": 3,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-12",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L010",
+   "kind": "saas",
+   "slot": "page",
+   "rule": "a SaaS pricing page shows its plans in the first screen, right under one heading",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "sola.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L011",
+   "kind": "Architecture studio",
+   "slot": "banner",
+   "rule": "an architecture hero is a two-line light-weight headline, two pill buttons and a round scroll button, then a full-width photo of a modern building",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L012",
+   "kind": "Architecture studio",
+   "slot": "card-grid",
+   "rule": "carousel arrows on a dark band are light outlined circles beside the section heading",
+   "seen": 1,
+   "helped": 0,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L013",
+   "kind": "Architecture studio",
+   "slot": "section",
+   "rule": "an about section is a large photo on the left with the heading, text and one button on the right",
+   "seen": 1,
+   "helped": 0,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L014",
+   "kind": "Architecture studio",
+   "slot": "card-grid",
+   "rule": "a featured project is a wide photo with a solid text panel overlapping one side",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L015",
+   "kind": "Architecture studio",
+   "slot": "quotes",
+   "rule": "a testimonial is a photo with a white quote card overlapping its edge, not a plain box",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L016",
+   "kind": "Architecture studio",
+   "slot": "page",
+   "rule": "inner pages of this reference open with a centred heading and lede on the light ground",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L017",
+   "kind": "Architecture studio",
+   "slot": "page",
+   "rule": "a contact page is a centred head and a white form card overlapping a dark band",
+   "seen": 1,
+   "helped": 3,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L018",
+   "kind": "Architecture studio",
+   "slot": "card-grid",
+   "rule": "a studio's service row is three tall picture cards of equal width with the caption under each picture",
+   "seen": 1,
+   "helped": 2,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L019",
+   "kind": "Architecture studio",
+   "slot": "card-grid",
+   "rule": "a portfolio list alternates large pictures with a short place-and-date line and a title beside them",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L020",
+   "kind": "Architecture studio",
+   "slot": "page",
+   "rule": "an inner services page repeats the home page's service cards under one short heading",
+   "seen": 1,
+   "helped": 3,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L021",
+   "kind": "Architecture studio",
+   "slot": "footer",
+   "rule": "page-wide side lines are thin 1px lines only; never a filled band over the content column",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L022",
+   "kind": "Architecture studio",
+   "slot": "footer",
+   "rule": "a studio footer is logo, links and copyright only; the call to action sits in the page above it",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L023",
+   "kind": "Architecture studio",
+   "slot": "section",
+   "rule": "an about section shows the people or the work, not a random room",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L024",
+   "kind": "Architecture studio",
+   "slot": "card-grid",
+   "rule": "a portfolio row leads with a finished building photographed outside",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L025",
+   "kind": "Architecture studio",
+   "slot": "card-grid",
+   "rule": "the lede and the cards agree",
+   "seen": 1,
+   "helped": 0,
+   "approved": false,
+   "refs": [
+    "architecturetemplates.webflow.io"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L026",
+   "kind": "Business consulting firm",
+   "slot": "banner",
+   "rule": "a pinned opening scene keeps its statement to two centred lines and its sliding words running in from both page edges",
+   "seen": 1,
+   "helped": 0,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L027",
+   "kind": "Business consulting firm",
+   "slot": "card-grid",
+   "rule": "stacked service cards fill the whole column, each text panel ending in a full-width pill button",
+   "seen": 1,
+   "helped": 0,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L028",
+   "kind": "Business consulting firm",
+   "slot": "steps",
+   "rule": "a statement heading has a dark first half and a grey second half, kept to three lines",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L029",
+   "kind": "Business consulting firm",
+   "slot": "section",
+   "rule": "a team section can be one accent-coloured rounded panel with a two-column list of people rows",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L030",
+   "kind": "Business consulting firm",
+   "slot": "quotes",
+   "rule": "a testimonial section can open with one big rounded photo carrying the heading and a frosted quote card",
+   "seen": 1,
+   "helped": 3,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L031",
+   "kind": "Business consulting firm",
+   "slot": "section",
+   "rule": "a case study pairs a fact table card with a tall photo and a full-width button",
+   "seen": 1,
+   "helped": 3,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L032",
+   "kind": "Business consulting firm",
+   "slot": "pricing",
+   "rule": "pricing can be a dark rounded panel with a plan picker on the left and the chosen plan's details on the right",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L033",
+   "kind": "Business consulting firm",
+   "slot": "footer",
+   "rule": "a light consulting footer can be one rounded cream panel inset from the page edges",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L034",
+   "kind": "Business consulting firm",
+   "slot": "page",
+   "rule": "inner pages repeat the home page's rounded photo-panel opening",
+   "seen": 1,
+   "helped": 2,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L035",
+   "kind": "Business consulting firm",
+   "slot": "phone",
+   "rule": "phone hero headings stay under about 42px",
+   "seen": 1,
+   "helped": 0,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L036",
+   "kind": "Business consulting firm",
+   "slot": "phone",
+   "rule": "step cards on a phone shrink to their content",
+   "seen": 1,
+   "helped": 2,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L037",
+   "kind": "Business consulting firm",
+   "slot": "page",
+   "rule": "a contact page can place the form on a frosted card over a rounded photo panel",
+   "seen": 1,
+   "helped": 2,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L038",
+   "kind": "Business consulting firm",
+   "slot": "section",
+   "rule": "two-tone headings on an accent panel use the panel's ink at lower opacity",
+   "seen": 1,
+   "helped": 0,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  }
+ ]
+}

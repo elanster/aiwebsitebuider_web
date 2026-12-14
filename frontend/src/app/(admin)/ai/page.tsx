@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Camera, Check, Layers, LayoutDashboard, PenTool, Shapes, Sparkles, Box, Wand2, ExternalLink } from "lucide-react";
 import { api, useToast } from "@/components/ui";
+import { ColorField } from "@/components/ColorField";
 
 /* DESIGN TASTE DISCOVERY. The customer answers simple visual questions (small mood tiles drawn here: colours, shapes, type samples, never screenshots of websites),
    then gives the business details, and the CMS ranks the REAL references of its library (backend lib/tastematch.ts, documented points, no AI), picks the best one and builds
@@ -152,7 +153,7 @@ export default function TasteDiscovery() {
   };
   const build = async (slug: string) => { if (!slug) return; setPick(slug); setErr(""); setPhase("build"); setBusy("Starting…");
     try {
-      const d = await api(`/api/v1/admin/inspiration/${slug}/fresh`, { method: "POST", body: { name: b.name.trim(), brief: brief(), existing: b.existing, colors: b.color2 ? [b.color2] : [], recolor: true } });
+      const d = await api(`/api/v1/admin/inspiration/${slug}/fresh`, { method: "POST", body: { name: b.name.trim(), brief: brief(), existing: b.existing, oldSite: (b.site ?? "").trim(), colors: b.color2 ? [b.color2] : [], recolor: true } });
       for (let waited = 0; ; waited += 3) { await new Promise((r) => setTimeout(r, 3000));
         const j = await api(`/api/v1/admin/inspiration/${slug}/fresh?job=${d.job}`); setBusy(j.step || "Building…");
         if (j.state === "error" || j.state === "failed") throw new Error(j.error || "The build failed.");
@@ -205,8 +206,8 @@ export default function TasteDiscovery() {
         {reading && <small role="status" className="mut" style={{ display: "block", marginTop: 6 }}>{reading}</small>}</div>
       <div className="field"><label htmlFor="b-e">Anything else you have <span className="mut">(paste text: prices, plans, FAQs, stories; up to 40,000 characters)</span></label><textarea id="b-e" rows={5} value={b.existing} onChange={(e) => setBiz("existing", e.target.value.slice(0, 40000))} /></div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <div className="field"><label htmlFor="b-c">Main brand colour</label><input id="b-c" type="color" value={b.color} onChange={(e) => setBiz("color", e.target.value)} style={{ width: 70, height: 40, padding: 2 }} /></div>
-        <div className="field"><label htmlFor="b-c2">Second colour <span className="mut">(optional)</span></label><input id="b-c2" type="color" value={b.color2 || "#111111"} onChange={(e) => setBiz("color2", e.target.value)} style={{ width: 70, height: 40, padding: 2 }} /></div></div>
+        <div className="field"><label htmlFor="b-c">Main brand colour</label><ColorField id="b-c" label="Main brand colour" value={b.color} onChange={(h) => setBiz("color", h)} /></div>
+        <div className="field"><label htmlFor="b-c2">Second colour <span className="mut">(optional)</span></label><ColorField id="b-c2" label="Second colour" value={b.color2 || "#111111"} onChange={(h) => setBiz("color2", h)} /></div></div>
       <button type="button" className="btn sm" onClick={() => setMore(!more)} aria-expanded={more}>{more ? "Hide contact details" : "Add contact details"}</button>
       {more && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 12 }}>
         <div className="field"><label htmlFor="b-p">Phone</label><input id="b-p" type="text" value={b.phone} onChange={(e) => setBiz("phone", e.target.value)} maxLength={60} /></div>

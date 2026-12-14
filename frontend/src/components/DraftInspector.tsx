@@ -7,8 +7,8 @@ import { api } from "@/components/ui";
 import { assetPathFor, dataUrl, type DFile, type SelAttrs, type Selection } from "@/components/DraftPreview";
 import type { DraftFields } from "@/components/DraftTextEditor";
 import type { PageSection } from "@/components/useSections";
-import { parseHex } from "@/components/colour";
 import { AddFieldForm, ChoiceStylePicker, FieldLayoutPicker, FormStylePicker, GradientPicker, ShapePicker } from "@/components/StylePickers";
+import { ColorField } from "./ColorField";
 import { ask as askSure } from "@/components/Confirm";
 
 type Applied = (files: DFile[], textFields: DraftFields) => void;
@@ -82,28 +82,10 @@ const SPACING = ["0px", "4px", "8px", "12px", "16px", "24px", "32px", "48px", "6
 const SHADOWS = ["none", "0 2px 8px rgba(0,0,0,.10)", "0 6px 18px rgba(0,0,0,.14)", "0 12px 32px rgba(0,0,0,.18)", "0 2px 4px rgba(0,0,0,.08), 0 12px 24px rgba(0,0,0,.10)"];
 const EMPTY_ATTRS: SelAttrs = { alt: "", target: "", rel: "", ariaLabel: "", title: "" };
 const KIND: Record<string, string> = { text: "Text", image: "Picture", svg: "Icon or drawing", video: "Video or player", block: "Block" };
-const hex6 = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? "#" + c.slice(1).split("").map((x) => x + x).join("") : "#000000");
 
 function Row({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (<div style={{ display: "grid", gridTemplateColumns: "88px minmax(0,1fr)", gap: 8, alignItems: "center", margin: "8px 0" }}>
     <span style={{ fontSize: 13, color: "var(--muted)" }}>{label}</span><div style={{ minWidth: 0 }}>{children}{hint && <small className="mut" style={{ display: "block", marginTop: 3 }}>{hint}</small>}</div></div>);
-}
-/** A colour: the swatch picker plus a box to type the hex code (#e8692a, e8692a or #e62). Typing applies on Enter or when you click away; the swatch applies after a short pause. */
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string, typed: boolean) => void }) {
-  const [draft, setDraft] = useState<string | null>(null); const [bad, setBad] = useState(false);
-  const shown = draft ?? hex6(value);
-  const commit = () => {
-    if (draft === null) return; const h = parseHex(draft);
-    if (!h) { setBad(true); return; }
-    setBad(false); setDraft(null); if (h !== hex6(value)) onChange(h, true);
-  };
-  return (<span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-    <input type="color" aria-label={`${label}, colour picker`} value={hex6(value)} onChange={(e) => { setDraft(null); setBad(false); onChange(e.target.value, false); }} style={{ width: 44, height: 34, padding: 2, flex: "none" }} />
-    <input type="text" aria-label={`${label}, hex code`} aria-invalid={bad} value={shown} onChange={(e) => { setDraft(e.target.value); setBad(false); }} onBlur={commit}
-      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") { setDraft(null); setBad(false); } }}
-      maxLength={7} spellCheck={false} autoComplete="off" placeholder="#e8692a" style={{ width: 92, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 13, borderColor: bad ? "#c0392b" : undefined }} />
-    {bad && <small role="alert" style={{ color: "#c0392b" }}>Use a hex code like #e8692a</small>}
-  </span>);
 }
 const Head = ({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) => <h3 style={{ margin: "16px 0 4px", fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>{icon}{children}</h3>;
 

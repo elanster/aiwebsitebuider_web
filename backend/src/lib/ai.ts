@@ -8,11 +8,18 @@
 import { createHash, randomUUID } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { jobCall, jobSignal, jobStage, StoppedError, untilStopped } from "./aijob";
 
 export type AIImage = { type: "image/png" | "image/jpeg" | "image/webp"; b64: string };
 /** `images` (user messages only) lets the model SEE pictures, such as a reference website's cover picture. */
-export type AIMessage = { role: "user" | "assistant"; content: string; images?: AIImage[] };
+export type AIMessage = { role: "user" | "assistant"; content: string; images?: AIImage[]; /** a long block several requests share word for word (the team build's brief, plan, tokens and kit): Anthropic caches it, so the second and later agents read it at a tenth of the price; other providers get it joined into content */ prefix?: string };
+/** content with its shared prefix joined in, the first "AGENT: …" line kept first (the queue answers by agent) */
+export const joinPrefix = (m: AIMessage): AIMessage => {
+  if (!m.prefix) return m;
+  const agentLine = /^AGENT: [^\n]*\n/.exec(m.content)?.[0] ?? "";
+  return { role: m.role, content: `${agentLine}${m.prefix}\n\n${m.content.slice(agentLine.length)}`, ...(m.images ? { images: m.images } : {}) };
+};
 /** `usage` is what the provider reported: input and output tokens, and how many input tokens were read from its prompt cache (0 when it reports none). */
 export type AIUsage = { input: number; output: number; cached: number };
 /** `sources` are the web pages the model read when web search was on (empty when it did not search or the provider cannot). */
@@ -93,7 +100,7 @@ async function askGemini(system: string, messages: AIMessage[], maxTokens: numbe
 type AnthropicBlock = { type: string; text?: string; content?: unknown };
 async function askAnthropic(system: string, messages: AIMessage[], maxTokens: number, timeoutMs: number, key: string, modelName?: string, think = false, search = false): Promise<AIResult> {
   // With web search on, Anthropic runs the searches on its side; a long search turn can pause (stop_reason "pause_turn") and is continued by sending its content back.
-  const wire: { role: string; content: unknown }[] = messages.map((m) => (m.images?.length ? { role: m.role, content: [...m.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.b64 } })), { type: "text", text: m.content }] } : { role: m.role, content: m.content }));
+  const wire: { role: string; content: unknown }[] = messages.map((m) => (m.prefix ? { role: m.role, content: [{ type: "text", text: m.prefix, cache_control: { type: "ephemeral" } }, ...(m.images ?? []).map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.b64 } })), { type: "text", text: m.content }] } : m.images?.length ? { role: m.role, content: [...m.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.b64 } })), { type: "text", text: m.content }] } : { role: m.role, content: m.content }));
   const blocks: AnthropicBlock[] = []; const usage: AIUsage = { input: 0, output: 0, cached: 0 }; let stop = "";
   for (let turn = 0; turn < (search ? 4 : 1); turn++) {
     let res: Response;
@@ -140,7 +147,7 @@ async function askCompat(system: string, messages: AIMessage[], maxTokens: numbe
 const callSignal = (ms: number): AbortSignal => { const s = jobSignal(); return s ? AbortSignal.any([AbortSignal.timeout(ms), s]) : AbortSignal.timeout(ms); };
 export const queueDir = () => process.env.AI_QUEUE_DIR || join(process.cwd(), ".ai-queue");
 const stageOf = (system: string, text: string) => text.includes("Write the SHARED foundation") ? "foundation" : text.includes("Write ONE page of the website") ? `page ${/THIS PAGE: ([\w.-]+\.html)/.exec(text)?.[1] ?? "?"}` : text.includes("The site below was checked") ? "fix pass" : system.includes("design director of a small studio") ? "plan" : "other";
-async function askQueue(system: string, messages: AIMessage[], maxTokens: number, tier: AITier, think: boolean): Promise<AIResult> {
+async function askQueue(system: string, messages: AIMessage[], maxTokens: number, tier: AITier, think: boolean, webSearch = false): Promise<AIResult> {
   const dir = queueDir(); await mkdir(dir, { recursive: true });
   const id = `${Date.now()}-${randomUUID().slice(0, 6)}`;
   const sysHash = createHash("sha1").update(system).digest("hex").slice(0, 10); const sysFile = `system-${sysHash}.txt`;
@@ -152,16 +159,20 @@ async function askQueue(system: string, messages: AIMessage[], maxTokens: number
     out.push({ role: m.role, content: m.content, images });
   }
   const last = out[out.length - 1]?.content ?? "";
-  const req = { id, createdAt: new Date().toISOString(), stage: stageOf(system, last), tier, think, maxTokens, systemFile: sysFile, messages: out };
+  const req = { id, createdAt: new Date().toISOString(), stage: stageOf(system, last), tier, think, maxTokens, systemFile: sysFile, ...(webSearch ? { webSearch: true, sourcesHelp: "This request may search the web. End the answer with a line \"=== SOURCES ===\" and then one \"url | title\" line for every page really read; only those count as sources." } : {}), messages: out };
   await writeFile(join(dir, `${id}.request.tmp`), JSON.stringify(req, null, 1)); await rename(join(dir, `${id}.request.tmp`), join(dir, `${id}.request.json`));   // appears all at once
   const answer = join(dir, `${id}.response.txt`); const until = Date.now() + (Number(process.env.AI_QUEUE_TIMEOUT_MIN) || 45) * 60_000;
   while (Date.now() < until) {
     if (jobSignal()?.aborted) { for (const name of [`${id}.request.json`, ...out.flatMap((m) => m.images)]) await rm(join(dir, name), { force: true }); throw new StoppedError(); }   // the person stopped the request: it is withdrawn from the queue
     if (await stat(answer).then(() => true, () => false)) {
       await new Promise((r) => setTimeout(r, 150));   // let the writer finish
-      const text = await readFile(answer, "utf8");
+      const got = await readFile(answer, "utf8");
       for (const name of [`${id}.request.json`, `${id}.response.txt`, ...out.flatMap((m) => m.images)]) await rm(join(dir, name), { force: true });
-      return { text, truncated: false, usage: { input: 0, output: 0, cached: 0 } };
+      // a search request may end with the pages the answerer really read (12 Dec: research in queue mode had no sources, so every competitor was dropped)
+      const cut = got.indexOf("=== SOURCES ===");
+      if (!webSearch || cut < 0) return { text: got, truncated: false, usage: { input: 0, output: 0, cached: 0 } };
+      const sources = got.slice(cut + 15).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter(([u]) => /^https?:\/\/[^\s]+$/.test(u ?? "")).slice(0, 40).map(([url, title]) => ({ url, title: title || url }));
+      return { text: got.slice(0, cut).trimEnd(), truncated: false, usage: { input: 0, output: 0, cached: 0 }, sources, searched: sources.length > 0 };
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -191,17 +202,49 @@ const BACKOFF_MS = [4000, 10000]; // two retries: wait 4s, then 10s, before givi
 /** `think` asks the model to reason before it answers (Claude adaptive thinking). Use it for the stages that plan and design; it is off for small jobs, and AI_THINKING=0 turns it off everywhere. Gemini models reason on their own. */
 /** `webSearch` lets the model search the web while it answers (Anthropic web search, Gemini Google Search). The OpenAI-compatible and queue providers cannot:
     their result has `searched: false`, so a caller can say the research was done from the model's own knowledge only. */
-export const canSearch = () => chain().some((p) => p === "anthropic" || p === "gemini");
+// queue mode counts: whoever answers the queue can search, and only the pages they list as sources count
+export const canSearch = () => chain().some((p) => p === "anthropic" || p === "gemini" || p === "queue");
+/* Every AI call a build makes is counted, so the build's report gives its real price, not only the planning calls.
+   startUsageTally() starts a count for the async work that follows it (one build), and every askAI inside it adds to that count, whatever file makes the call. */
+export type AgentUsage = { calls: number; input: number; output: number; cached: number; dollars: number };
+/** `agents` splits the same count by the team-build agent that made each call (withAgent); calls outside any agent are not listed there. */
+export type UsageTally = { calls: number; input: number; output: number; cached: number; dollars: number; priced: boolean; models: Record<string, number>; agents?: Record<string, AgentUsage> };
+const tallies = new AsyncLocalStorage<UsageTally>();
+const agentLabel = new AsyncLocalStorage<string>();
+/** Runs `fn` as the named agent: every AI call inside it, at any depth, is also counted under that agent, so the report gives the cost per agent. */
+export const withAgent = <T>(agent: string, fn: () => Promise<T>): Promise<T> => agentLabel.run(agent, fn);
+export const currentAgent = () => agentLabel.getStore();
+/** Price per million tokens: [input, output, cache read]. Cache reads are already inside "input", so they are taken out and charged at their own rate. */
+const PRICES: [RegExp, [number, number, number]][] = [[/opus-5-5/, [8, 40, 0.4]], [/sonnet-5-5/, [2, 10, 0.1]], [/haiku-5-5/, [1, 5, 0.05]]];
+export function priceOf(model: string, u: AIUsage): number | undefined {
+  const p = PRICES.find(([re]) => re.test(model))?.[1]; if (!p) return undefined;
+  return ((u.input - u.cached) * p[0] + u.output * p[1] + u.cached * p[2]) / 1e6;
+}
+export function startUsageTally(): UsageTally { const had = tallies.getStore(); if (had) return had;   // the research step before the build already started it
+  const t: UsageTally = { calls: 0, input: 0, output: 0, cached: 0, dollars: 0, priced: true, models: {} }; tallies.enterWith(t); return t; }
+function addUsage(model: string, u: AIUsage | undefined) {
+  const t = tallies.getStore(); if (!t || !u) return;
+  t.calls++; t.input += u.input; t.output += u.output; t.cached += u.cached; t.models[model] = (t.models[model] ?? 0) + 1;
+  const d = priceOf(model, u); if (d === undefined) t.priced = false; else t.dollars += d;
+  const who = agentLabel.getStore();
+  if (who) { const a = ((t.agents ??= {})[who] ??= { calls: 0, input: 0, output: 0, cached: 0, dollars: 0 }); a.calls++; a.input += u.input; a.output += u.output; a.cached += u.cached; a.dollars += d ?? 0; }
+}
+/** One line per agent, most expensive first ("banner: 2 calls, 41k in (30k cached), 6k out, about 0.14"). */
+export const agentUsageText = (t: UsageTally): string => Object.entries(t.agents ?? {}).sort((a, b) => b[1].dollars - a[1].dollars || b[1].input - a[1].input)
+  .map(([n, a]) => `${n}: ${a.calls} call${a.calls === 1 ? "" : "s"}, ${Math.round(a.input / 1000)}k in (${Math.round(a.cached / 1000)}k cached), ${Math.round(a.output / 1000)}k out${t.priced ? `, about ${a.dollars.toFixed(2)}` : ""}`).join("; ");
+export const usageText = (t: UsageTally) => `${t.calls} AI calls, ${t.input} input tokens (${t.cached} read from the cache), ${t.output} output tokens${t.priced ? `, about ${t.dollars.toFixed(2)}` : " (no price known for one of the models)"}. Models: ${Object.entries(t.models).map(([m, n]) => `${m} ${n}`).join(", ")}.`;
+
 export async function askAI(opts: { system: string; messages: AIMessage[]; maxTokens: number; timeoutMs?: number; tier?: AITier; think?: boolean; webSearch?: boolean }): Promise<AIResult> {
   const order = chain();
   const timeoutMs = opts.timeoutMs ?? 120_000;
   const tier: AITier = opts.tier ?? "main";
   if (!order.length) throw new Error("The AI is not connected yet. Add GEMINI_API_KEY (free), OPENAI_COMPAT_* (OpenRouter, Groq, Cerebras: free) or ANTHROPIC_API_KEY to the backend settings.");
   const search = !!opts.webSearch;
+  const joined = opts.messages.map(joinPrefix);   // only Anthropic gets the prefix as its own cached block
   const call = (which: Prov) => which === "gemini"
-    ? askGemini(opts.system, opts.messages, opts.maxTokens, timeoutMs, process.env.GEMINI_API_KEY!, geminiModel(tier), search)
-    : which === "queue" ? askQueue(opts.system, opts.messages, opts.maxTokens, tier, !!opts.think).then((r) => (search ? { ...r, sources: [], searched: false } : r))
-    : which === "compat" ? askCompat(opts.system, opts.messages, opts.maxTokens, timeoutMs, tier).then((r) => (search ? { ...r, sources: [], searched: false } : r))
+    ? askGemini(opts.system, joined, opts.maxTokens, timeoutMs, process.env.GEMINI_API_KEY!, geminiModel(tier), search)
+    : which === "queue" ? askQueue(opts.system, joined, opts.maxTokens, tier, !!opts.think, search).then((r) => (search ? { ...r, sources: r.sources ?? [], searched: !!r.searched } : r))
+    : which === "compat" ? askCompat(opts.system, joined, opts.maxTokens, timeoutMs, tier).then((r) => (search ? { ...r, sources: [], searched: false } : r))
     : askAnthropic(opts.system, opts.messages, opts.maxTokens, timeoutMs, process.env.ANTHROPIC_API_KEY!, anthropicModel(tier), !!opts.think && process.env.AI_THINKING !== "0", search);
   // A reply must hold text before it goes to the next stage; an empty one is treated like a temporary failure.
   const caller = LOG() ? callerOf() : "";
@@ -210,6 +253,7 @@ export async function askAI(opts: { system: string; messages: AIMessage[]; maxTo
     try {
       const r = await untilStopped(call(p));
       void logCall({ ...base, ms: Date.now() - t0, ok: !!r.text.trim(), truncated: r.truncated, usage: r.usage, answerChars: r.text.length });
+      addUsage(base.model, r.usage);
       if (!r.text.trim()) throw new BusyError("The AI service returned an empty answer. Try again."); return r;
     } catch (e) { if (!(e instanceof BusyError && /empty answer/.test((e as Error).message))) void logCall({ ...base, ms: Date.now() - t0, ok: false, error: (e as Error).name + ": " + String((e as Error).message).slice(0, 300) }); throw e; }
   };

@@ -1,0 +1,264 @@
+{
+  "page": {
+    "heightPx": 11170,
+    "sections": 14,
+    "darkSections": 0,
+    "panels": 2,
+    "stickyHeader": true
+  },
+  "fonts": {
+    "heading": {
+      "family": "Hedvig Letters Serif",
+      "sizePx": 48,
+      "weight": "400",
+      "tracking": "-0.96px"
+    },
+    "body": {
+      "family": "Inter",
+      "sizePx": 14
+    },
+    "label": {
+      "family": "Roboto Mono",
+      "sizePx": 12,
+      "uppercase": true
+    },
+    "cardHeadingPx": 32
+  },
+  "sections": [
+    {
+      "index": 0,
+      "kind": "banner",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 765,
+      "cols": 1,
+      "images": 0,
+      "videos": 0,
+      "canvases": 1,
+      "svgs": 3,
+      "sticky": false
+    },
+    {
+      "index": 1,
+      "kind": "gallery",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 791,
+      "cols": 3,
+      "images": 3,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 15,
+      "sticky": false
+    },
+    {
+      "index": 2,
+      "kind": "showcase",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 567,
+      "cols": 4,
+      "images": 0,
+      "videos": 0,
+      "canvases": 1,
+      "svgs": 0,
+      "sticky": false
+    },
+    {
+      "index": 3,
+      "kind": "showcase",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 662,
+      "cols": 2,
+      "images": 4,
+      "videos": 0,
+      "canvases": 1,
+      "svgs": 8,
+      "sticky": false
+    },
+    {
+      "index": 4,
+      "kind": "gallery",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 695,
+      "cols": 4,
+      "images": 16,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 5,
+      "sticky": false
+    },
+    {
+      "index": 5,
+      "kind": "showcase",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 937,
+      "cols": 3,
+      "images": 3,
+      "videos": 0,
+      "canvases": 3,
+      "svgs": 0,
+      "sticky": false
+    },
+    {
+      "index": 6,
+      "kind": "statement",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 597,
+      "cols": 1,
+      "images": 0,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 1,
+      "sticky": false
+    },
+    {
+      "index": 7,
+      "kind": "card-grid",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 498,
+      "cols": 4,
+      "images": 0,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 4,
+      "sticky": false
+    },
+    {
+      "index": 8,
+      "kind": "card-grid",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 1311,
+      "cols": 3,
+      "images": 0,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 28,
+      "sticky": false
+    },
+    {
+      "index": 9,
+      "kind": "split",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 617,
+      "cols": 2,
+      "images": 1,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 0,
+      "sticky": false
+    },
+    {
+      "index": 10,
+      "kind": "gallery",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 656,
+      "cols": 2,
+      "images": 13,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 0,
+      "sticky": false
+    },
+    {
+      "index": 11,
+      "kind": "gallery",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 577,
+      "cols": 2,
+      "images": 3,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 6,
+      "sticky": false
+    },
+    {
+      "index": 12,
+      "kind": "split",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 820,
+      "cols": 2,
+      "images": 2,
+      "videos": 0,
+      "canvases": 0,
+      "svgs": 1,
+      "sticky": false
+    },
+    {
+      "index": 13,
+      "kind": "footer",
+      "ground": "light",
+      "bg": "#fffefa",
+      "heightPx": 1550,
+      "cols": 1,
+      "images": 1,
+      "videos": 0,
+      "canvases": 1,
+      "svgs": 1,
+      "sticky": false
+    }
+  ],
+  "banner": {
+    "type": "glow",
+    "ground": "light",
+    "heightPx": 765,
+    "why": "a soft glow field that follows the mouse was seen"
+  },
+  "frame": {
+    "hairlines": true,
+    "ticks": false,
+    "diamonds": false
+  },
+  "cards": {
+    "count": 13,
+    "groups": 5,
+    "radius": 16,
+    "border": "none",
+    "shadow": "none",
+    "padding": 0,
+    "ground": "same",
+    "picture": true,
+    "widthPx": 652,
+    "titlePx": 32,
+    "hover": "no change"
+  },
+  "vectors": {
+    "icons": 75,
+    "iconStyle": "line",
+    "iconStrokePx": 2,
+    "iconSizePx": 16,
+    "iconColours": 1,
+    "art": 0,
+    "artStyle": "none",
+    "artColours": 0,
+    "gradients": false,
+    "animated": 0,
+    "decor": 0,
+    "svgImages": 0
+  },
+  "components": [
+    "glow"
+  ],
+  "motion": {
+    "amount": "rich",
+    "entranceMs": 2199,
+    "distancePx": 44,
+    "kinds": [
+      "fade",
+      "right",
+      "left"
+    ],
+    "preloader": false
+  },
+  "notObserved": []
+}

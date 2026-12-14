@@ -82,17 +82,32 @@ export async function photoCandidates(query: string): Promise<Cand[]> {
   return mixed;
 }
 
+/* OLD PHOTOS (14 Dec): "modern house exterior" returned a 1930s car factory, an opera house in Cairo and a cathedral, from photo archives. A business site shows
+   today, so archive photos (Wikimedia, Flickr) come after modern stock photos, and historic subjects are skipped unless the site is about heritage itself. */
+const HISTORIC = /\b(1[5-9]\d\d|old|former|historic|heritage|cathedral|palace|castle|abbey|ruins?|museum|antique|vintage|medieval|victorian|colonial|opera house|monument|memorial|temple plan|floor plan of|painting|oil on canvas|fresco|saint|st\.? (paul|peter|mary|john)|the conversion of|madonna|veronese|workshop of|temple|church|parish|chapel|mosque|mrs|britannic|nypl|\(loc\)|library of congress|carr[eè]re|hopi|\d{4}-\d{2}-\d{2}[_ ]\d|img_\d|dsc_?\d|vitruvius|elevations|high street)\b/i;
+const HERITAGE_KIND = /church|chapel|heritage|history|museum|tour|travel|wedding venue|castle/i;
+const ARCHIVE = /(wikimedia\.org|flickr\.com)/i;
+const MODERN = /(pixabay\.com|pexels\.com|unsplash\.com)/i;
+const CLICHE = /\b(headsets?|call cent(er|re)|telemarket\w*|customer support agents?|helpdesk|operators? smiling|market stalls?|bazaar|handshake over)\b/i;
+
 export async function findStockPhotos(query: string, count: number, kind?: string): Promise<StockPhoto[]> {
   const out: StockPhoto[] = [];
   try {
     const art = ART_KIND.test(kind ?? query);
     // the search engines rank loosely: try the results whose title and tags name the most query words first
-    const words = query.toLowerCase().split(/[^p{L}p{N}]+/u).filter((w) => w.length > 2);
+    const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !/^(the|and|for|with|small|new|our|your)$/.test(w));   // the backslashes were lost once and no tag ever matched (a frog for "workplaces", 14 Dec)
     const hits = (c: Cand) => { const t = `${c.title ?? ""} ${(c.tags ?? []).map((x) => x.name ?? "").join(" ")}`.toLowerCase(); return words.filter((w) => t.includes(w)).length; };
-    const ranked = (await photoCandidates(query)).map((c, i) => ({ c, i, h: hits(c) })).sort((a, b) => b.h - a.h || a.i - b.i).map((x) => x.c);
+    const oldOk = HERITAGE_KIND.test(`${kind ?? ""} ${query}`);
+    const ranked = (await photoCandidates(query)).filter((c) => oldOk || !HISTORIC.test(`${c.title ?? ""} ${(c.tags ?? []).map((x) => x.name ?? "").join(" ")}`))
+      // 14 Dec (Kora build): a consulting firm got headset call-centre shots and a market stall from the open archives. Modern stock (Pixabay, Pexels, Unsplash)
+      // now ranks before the open archives at an equal match, and stock clichés that read as the wrong trade are dropped unless the query asks for them
+      .filter((c) => { const t = `${c.title ?? ""} ${(c.tags ?? []).map((x) => x.name ?? "").join(" ")}`; return !(CLICHE.test(t) && !CLICHE.test(query)); })
+      .map((c, i) => ({ c, i, h: hits(c) - (ARCHIVE.test(`${c.foreign_landing_url ?? ""} ${c.url}`) ? 2 : 0) - (MODERN.test(`${c.foreign_landing_url ?? ""} ${c.url}`) ? 0 : 0.5) })).sort((a, b) => b.h - a.h || a.i - b.i).map((x) => x.c);
     for (const item of ranked) {
       if (out.length >= count) break;
       if (!item.url || !photoOkFor(query, item, kind)) continue;
+      // a photo whose title and tags share no word with the search is off-subject (a guinea pig for "studios architecture", 14 Dec)
+      if (words.length && hits(item) === 0 && (item.title || item.tags?.length)) continue;
       // "photograph" results still include AI pictures and drawings (a cartoon café slipped into a build): a site needs real photos
       if (!art && (DRAWN.test(item.title ?? "") || (item.tags ?? []).some((t) => DRAWN.test(t.name ?? "")))) continue;
       // nor things that are never a business's own photo: a museum exhibit, a screenshot of a virtual world, a map, a poster (a "Private events"

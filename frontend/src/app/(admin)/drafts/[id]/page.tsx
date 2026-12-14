@@ -24,6 +24,7 @@ import { AnimationPanel } from "@/components/AnimationPanel";
 import { BuildReport } from "@/components/BuildReport";
 import { BlankPicturesBanner, DraftCheck, RepairBanner } from "@/components/DraftCheck";
 import { ask } from "@/components/Confirm";
+import { ColorField } from "@/components/ColorField";
 
 /** One click: the AI audits the page against the anti-AI-look rules (labels over headings, icon-circle grids, stat strips, invented logos, filler words, brackets) and fixes them. */
 const LESS_AI = "Review the whole website as a strict human editor and remove everything that makes it look or read as AI-made: labels or pills above headings, identical icon-in-circle feature grids, strips of big numbers or words over small labels, invented logos, emoji or typed glyphs used as icons, gradient text, nested cards, fade-in on every section, filler words (welcome to, journey, elevate, seamless, vibrant, passionate), invented facts, quotes or statistics, square brackets or placeholder text, and links to #. Keep the real content and the layout; vary the rhythm between sections; make every heading name a real thing and every button a verb plus what the visitor gets.";
@@ -190,7 +191,7 @@ background:conic-gradient(from 210deg,#f26f2c,#ff9a5a,#e8501a,#f26f2c);box-shado
           <div className="field"><label htmlFor="dn">Website name</label><input id="dn" type="text" value={name} onChange={(e) => change({ name: e.target.value })} /></div>
           {qs.map((q) => (<div className="field" key={q.key}><label htmlFor={"q-" + q.key}>{q.label}{q.required && " *"}</label>
             {q.type === "textarea" || q.type === "list" ? <textarea id={"q-" + q.key} rows={q.type === "list" ? 4 : 3} value={ans[q.key] ?? q.default} onChange={(e) => change({ answers: { ...ans, [q.key]: e.target.value } })} />
-              : q.type === "color" ? <input id={"q-" + q.key} type="color" value={/^#[0-9a-f]{6}$/i.test(ans[q.key] ?? q.default) ? (ans[q.key] ?? q.default) : "#2563eb"} onChange={(e) => change({ answers: { ...ans, [q.key]: e.target.value } })} style={{ width: 70, height: 40, padding: 2 }} />
+              : q.type === "color" ? <ColorField id={"q-" + q.key} label={q.label ?? "Colour"} value={/^#[0-9a-f]{6}$/i.test(ans[q.key] ?? q.default) ? (ans[q.key] ?? q.default) : "#2563eb"} onChange={(h) => change({ answers: { ...ans, [q.key]: h } })} />
               : <input id={"q-" + q.key} type="text" value={ans[q.key] ?? q.default} onChange={(e) => change({ answers: { ...ans, [q.key]: e.target.value } })} />}
             {q.type === "list" && <small>One item per line.</small>}</div>))}
           {!qs.length && <p className="mut">This design has no questions. Change the text after publishing, in the page editor.</p>}</div>

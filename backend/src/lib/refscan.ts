@@ -10,6 +10,8 @@ import { FOOTER_PROBE, footerLines, type Footer } from "./reffooter";
 import { COMPONENT_PROBE, canvasLook, componentLines, type SeenComponent } from "./refcomponents";
 import sharp from "sharp";
 import { SPACING_PROBE, type Spacing } from "./spacingcheck";
+import { CARD_PROBE, CARD_READ, cardHover, cardLines, type CardProbe } from "./refcards";
+import { VECTOR_PROBE, vectorLines, type VectorStyle } from "./refvectors";
 import { BOT_WALL_PROBE, WALL_NOTE } from "./botwall";
 
 /* Reads a LIVE reference the way a designer does: in a real browser that runs the page, not from its raw HTML (which for a builder site such as Framer looks nearly empty: a
@@ -50,7 +52,7 @@ for(var n=0;n<chosen.length&&n<24;n++){var b=chosen[n],el2=b.el,bg=bgOf(el2),st=
  for(var a=0;a<rs.length;a++){var row=1;for(var c2=0;c2<rs.length;c2++){if(c2!==a&&rs[c2].top<rs[a].bottom-20&&rs[c2].bottom>rs[a].top+20&&(rs[c2].left>=rs[a].right-4||rs[c2].right<=rs[a].left+4))row++;}if(row>cols)cols=row;}
  /* the cards often sit one or two levels down (a wrapper holding the heading and then the grid): the widest row found in any wide container of the section counts (page builders nest the cards five or more levels down), cards only (80px tall or more, so a row of buttons is not a column layout) */
  var sub=[].slice.call(el2.querySelectorAll('*'),0,1500).filter(function(k){return k.children.length>=2&&k.getBoundingClientRect().width>=innerWidth*0.5});for(var s2=0;s2<sub.length&&s2<300;s2++){var inner=kidsOf(sub[s2]).filter(function(k){var p=cs(k).position;return p!=='absolute'&&p!=='fixed'}).map(function(k){return k.getBoundingClientRect();}).filter(function(q){return q.width>60&&q.height>80&&q.left>-4&&q.right<innerWidth+4;});for(var a2=0;a2<inner.length;a2++){var row2=1;for(var c3=0;c3<inner.length;c3++){if(c3!==a2&&inner[c3].top<inner[a2].bottom-20&&inner[c3].bottom>inner[a2].top+20&&(inner[c3].left>=inner[a2].right-4||inner[c3].right<=inner[a2].left+4))row2++;}if(row2>cols)cols=row2;}}
- out.blocks.push({y:Math.round(b.top),h:Math.round(b.h),bg:hex(bg),dark:lum(bg)<0.35,headings:el2.querySelectorAll('h1,h2,h3').length,buttons:el2.querySelectorAll('button,a[role=button],[class*=button],[class*=btn]').length,images:el2.querySelectorAll('img,picture').length,svgs:el2.querySelectorAll('svg').length,canvases:el2.querySelectorAll('canvas').length,videos:el2.querySelectorAll('video').length,cols:cols,sticky:st});}
+ out.blocks.push({y:Math.round(b.top),h:Math.round(b.h),bg:hex(bg),dark:lum(bg)<0.35,headings:el2.querySelectorAll('h1,h2,h3').length,buttons:el2.querySelectorAll('button,a[role=button],[class*=button],[class*=btn]').length,images:el2.querySelectorAll('img,picture,.ui-window,.ui-phone,[data-mockscreen]').length,svgs:el2.querySelectorAll('svg').length,canvases:el2.querySelectorAll('canvas').length,videos:el2.querySelectorAll('video').length,cols:cols,sticky:st});}
 out.styled+=document.querySelectorAll('[data-reveal],[data-aos],[data-animate],[data-framer-appear-id],[class*="reveal"],[data-from],[data-stagger]>*,[data-words],[data-scrollwords],[data-parallax],[data-drift],[data-tilt],[data-mask]').length;var cv=document.querySelectorAll('canvas');for(var v=0;v<cv.length&&v<24;v++){var cr=cv[v].getBoundingClientRect();if(cr.width>60&&cr.height>60)out.canvases.push({y:Math.round(cr.top+scrollY),w:Math.round(cr.width),h:Math.round(cr.height)});}
 var pn=0;for(var p1=0;p1<all.length&&p1<6000;p1++){var pe=all[p1],pr=pe.getBoundingClientRect();if(pr.width>=innerWidth*0.4&&pr.width<innerWidth*0.97&&pr.height>=240&&pr.height<=1400){var ps=cs(pe),br=parseFloat(ps.borderTopLeftRadius)||0,bi=ps.backgroundImage&&ps.backgroundImage!=='none',bcol=ps.backgroundColor,dk=bcol&&bcol!=='rgba(0, 0, 0, 0)'&&lum(bcol)<0.35;if(br>=8&&(bi||dk))pn++;}}
 out.panels=pn;var hh=document.querySelectorAll('h3'),h3s=[];for(var h4=0;h4<hh.length&&h4<200;h4++){var hr=hh[h4].getBoundingClientRect();if(hr.width>2&&hr.height>2)h3s.push(parseFloat(cs(hh[h4]).fontSize)||0);}h3s.sort(function(a,b){return a-b;});out.h3=h3s.length?h3s[Math.floor(h3s.length/2)]:0;
@@ -107,7 +109,7 @@ var r=best.getBoundingClientRect();return {x:Math.max(0,r.left),y:Math.max(0,r.t
 const CANVAS_BACK = `(function(){var s=document.getElementById('__cv-alone');if(s)s.remove();scrollTo(0,window.__cvY||0)})()`;
 
 /** What the page's largest canvas draws ("lines" or "dust"), from a screenshot of the canvas with everything else hidden. Null when there is no large canvas or nothing drawn. */
-async function canvasLookOf(send: (m: string, p: Record<string, unknown>) => Promise<unknown>, evalv: <T>(e: string) => Promise<T | undefined>, wait: (ms: number) => Promise<void>): Promise<"lines" | "dust" | null> {
+async function canvasLookOf(send: (m: string, p: Record<string, unknown>) => Promise<unknown>, evalv: <T>(e: string) => Promise<T | undefined>, wait: (ms: number) => Promise<void>): Promise<"lines" | "dust" | "glow" | "glow-follow" | null> {
   const y0 = (await evalv<number>("scrollY")) ?? 0; await evalv("scrollTo(0,0)"); await wait(1200);   // a page may only keep its canvas while it is on screen
   const box = await evalv<{ x: number; y: number; w: number; h: number } | null>(CANVAS_ALONE.replace("window.__cvY=scrollY", `window.__cvY=${Math.round(y0)}`));
   if (!box || box.w < 100 || box.h < 100) { await evalv(CANVAS_BACK); return null; }
@@ -117,7 +119,16 @@ async function canvasLookOf(send: (m: string, p: Record<string, unknown>) => Pro
     if (!s.data) return null;
     const { data, info } = await sharp(Buffer.from(s.data, "base64")).extract({ left: Math.round(box.x), top: Math.round(box.y), width: Math.floor(box.w), height: Math.floor(box.h) })
       .resize({ width: 720 }).greyscale().raw().toBuffer({ resolveWithObject: true });
-    return canvasLook(data, info.width, info.height);
+    const look = canvasLook(data, info.width, info.height);
+    if (look !== "glow") return look;
+    // does the glow follow the mouse? Two pictures with the mouse still give the idle drift; then the mouse moves across, and a much larger change means it follows
+    const grab = async () => { const sh = (await send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false })) as { data?: string }; return sh.data ? sharp(Buffer.from(sh.data, "base64")).extract({ left: Math.round(box.x), top: Math.round(box.y), width: Math.floor(box.w), height: Math.floor(box.h) }).resize({ width: 160 }).greyscale().raw().toBuffer() : null; };
+    const diff = (a: Buffer | null, b: Buffer | null) => { if (!a || !b || a.length !== b.length) return 0; let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
+    const move = (x: number, y: number) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x: Math.round(x), y: Math.round(y) });
+    await move(box.x + box.w * 0.2, box.y + box.h * 0.3); await wait(700); const a = await grab(); await wait(700); const b = await grab();
+    for (let i = 1; i <= 6; i++) { await move(box.x + box.w * (0.2 + 0.1 * i), box.y + box.h * (0.3 + 0.07 * i)); await wait(60); }
+    await wait(600); const c = await grab();
+    return diff(b, c) > diff(a, b) * 2 + 1.5 ? "glow-follow" : "glow";
   } finally { await evalv(CANVAS_BACK); }
 }
 
@@ -194,13 +205,18 @@ export async function scanReference(url: string, o: { allowLocal?: boolean; maxS
     if (dustAt >= 0) {
       const look = await canvasLookOf((m, p) => cdp.send(m, p, sessionId), evalv, wait).catch(() => null);
       if (look === "lines") compSeen[dustAt] = { id: "lines", why: "a large canvas that draws thin flowing lines behind the content" };
+      if (look === "glow" || look === "glow-follow") compSeen[dustAt] = { id: "glow", why: `a large canvas with a soft field of glowing colour that drifts on its own${look === "glow-follow" ? " and leans toward the mouse" : ""}`, ...(look === "glow-follow" ? { mode: "follow" } : {}) };
     }
     const compLines = componentLines(compSeen);
     const frameSeen = await evalv<Frame>(FRAME_PROBE).catch(() => undefined); const frameText = frameLines(frameSeen);
     const footSeen = await evalv<Footer | null>(FOOTER_PROBE).catch(() => null); const footText = footerLines(footSeen);   // the closing band, for the shared _footer.html
+    // the card look (radius, border, shadow, padding, ground) and what a card does under the pointer, for the components agent
+    const vectorText = vectorLines(await evalv<VectorStyle | null>(VECTOR_PROBE).catch(() => null));   // icons and drawings: their style, inspected only
+    let cardText: string[] = [];
+    try { const cp = await evalv<CardProbe | null>(CARD_PROBE); if (cp) { await wait(300); await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cp.x, y: cp.y }, sessionId); await wait(600); const after = await evalv<Parameters<typeof cardHover>[1]>(CARD_READ).catch(() => null); await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 }, sessionId); cardText = cardLines({ ...cp, hover: cardHover(cp.before, after) }); } } catch { /* cards could not be measured */ }
     const spacing = await evalv<Spacing>(SPACING_PROBE).catch(() => undefined);   // empty bands and empty grid columns at desktop width, to judge the build against
     await open(390, 844); await shot("phone, top of the page", true);
-    return { available: true, shots, preloader: !!preload, facts: scan ? [scanFacts(scan, hovers, motion), preload, heroLines.join("\n"), compLines.join("\n"), frameText.join("\n"), footText.join("\n")].filter(Boolean).join("\n") : "", ...(heroLines.length ? { heroTimeline: heroLines } : {}), ...(compSeen?.length ? { components: compSeen } : {}), scan, motionRows, ...(captured ? { motionCapture: captured } : {}), ...(spacing ? { spacing } : {}) };
+    return { available: true, shots, preloader: !!preload, facts: scan ? [scanFacts(scan, hovers, motion), preload, heroLines.join("\n"), compLines.join("\n"), frameText.join("\n"), cardText.join("\n"), vectorText.join("\n"), footText.join("\n")].filter(Boolean).join("\n") : "", ...(heroLines.length ? { heroTimeline: heroLines } : {}), ...(compSeen?.length ? { components: compSeen } : {}), scan, motionRows, ...(captured ? { motionCapture: captured } : {}), ...(spacing ? { spacing } : {}) };
   } catch (e) { return { available: true, shots, facts: "", error: (e as Error).message }; }
   finally { await b.close(); await rm(dir, { recursive: true, force: true }).catch(() => {}); }
 }

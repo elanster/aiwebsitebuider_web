@@ -43,6 +43,7 @@ import { forKind } from "./universal";
 import { kitRubric } from "./kituse";
 import { ICON_TEXT, VECTOR_TEXT, SAMPLE_TEXT } from "./iconset";
 import { ACCESSIBILITY, ANTI_SLOP, COLOUR, CRAFT, LAYOUT, MOTION, RESPONSIVE, TYPOGRAPHY } from "./skills";
+import { realHomeUrl } from "./botwall";
 
 /* "Build like Claude": one long agent builds the whole website from ONE big prompt (claudeprompt.ts), the way Claude works when a person pastes a good brief: it opens
    the reference in a real browser and scrolls through it, reads the client's own website, writes every file, opens its own result at the same scroll positions,
@@ -179,6 +180,7 @@ async function readPage(url: string): Promise<string> {
 }
 
 export async function claudeBuild(ref: Ref, brief: Brief, o: ClaudeBuildOptions = {}): Promise<ClaudeBuildResult> {
+  { const live = await realHomeUrl(ref.preview ?? ref.url); if (live !== (ref.preview ?? ref.url)) ref = { ...ref, preview: live }; }   // a template sales page is swapped for its real home page (botwall.ts)
   const notes: string[] = []; const step = o.onStep ?? (() => {});
   // the parts the person sees as "Part 2 of 5", so they know how far it is and when it will stop
   const PARTS = ["Reading the reference", "Building the website", ...(o.skills?.trim() ? ["Checking against your skills"] : []), ...(process.env.CLAUDE_FINAL_PASS !== "0" ? ["Last pass over every page"] : []), "Final checks"];
