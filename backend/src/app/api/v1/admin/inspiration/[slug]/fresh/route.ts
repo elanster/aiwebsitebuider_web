@@ -59,7 +59,7 @@ export const POST = admin<Ctx>(async (req, c, user) => {
     // falls back to the fresh build (this can spend on both, so it is off unless set).
     const fresh = () => freshBuild(ref, d.brief, { existing, logo: d.logo, images: d.images, screens: d.screens, colors: d.colors, matchPages: d.matchPages, kits: d.kits.length ? d.kits : undefined, onStep: step });
     let r: Awaited<ReturnType<typeof freshBuild>>;
-    if (process.env.BUILD_FLOW === "team") {
+    if (process.env.BUILD_FLOW === "team" || process.env.BUILD_FLOW === "blocks") {
       try { r = await teamBuild(ref, d.brief, { existing, logo: d.logo, images: d.images, screens: d.screens, colors: d.colors, onStep: step }); early.push("Built by the team build (specialist agents working at the same time)."); }
       catch (e) { if (process.env.TEAM_FALLBACK !== "1" || /Stopped/.test((e as Error).name)) throw e; early.push(`The team build failed (${(e as Error).message.slice(0, 160)}); the fresh build was used instead.`); r = await fresh(); }
     } else r = await fresh();

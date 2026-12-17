@@ -1,0 +1,4 @@
+import fs from "fs"; import path from "path"; import { lookCheck } from "../src/lib/measured/lookcheck";
+const root = "C:/Users/hemal/AppData/Local/Temp/claude/s/314560149488/scratchpad/out-nl2"; const files: Array<{ path: string; content?: string; b64?: string }> = [];
+const walk = (d: string) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else { const rel = path.relative(root, p).replace(/\\/g, "/"); files.push(/\.(html|css|js|svg|json|txt)$/.test(f) ? { path: rel, content: fs.readFileSync(p, "utf8") } : { path: rel, b64: fs.readFileSync(p).toString("base64") }); } } }; walk(root);
+(async () => { const notes = await lookCheck(files, "https://agenciex.framer.website/", console.log); console.log(notes.join("\n")); const css = files.find((f) => f.path === "css/style.css")!; fs.writeFileSync("C:/Users/hemal/AppData/Local/Temp/claude/s/314560149488/scratchpad/look-style.css", css.content!); })();

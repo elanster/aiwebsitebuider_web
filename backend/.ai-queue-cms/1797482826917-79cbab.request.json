@@ -1,0 +1,16 @@
+{
+ "id": "1797482826917-79cbab",
+ "createdAt": "2026-12-17T04:47:06.919Z",
+ "stage": "other",
+ "tier": "main",
+ "think": false,
+ "maxTokens": 3000,
+ "systemFile": "system-01244e2d39.txt",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<business name=\"Ledgerly\" kind=\"saas\">Ledgerly helps freelancers and small agencies send invoices, get paid online and chase late payments automatically. Invoices go out in two clicks, clients pay by card or bank transfer, and polite reminders are sent until the money arrives.\nServices / product: Invoices and quotes\nOnline card and bank payments\nAutomatic payment reminders\nRecurring invoices\nExpense tracking\nReports for your accountant\nFeatures: Testimonials, FAQ section\nAddress: south thamarikulam, kaniyakumari\nPhone: 09500404051</business>\nWrite these keys (length in brackets):\nabout.title (3-5 words, first line of the About heading) | about.title2 (3-6 words, second line in grey) | about.sub (1 sentence, 25 words)\nabout.p1, about.p2, about.p3 (the story: what the business does, who it is for, how it works and what it stands for; 40-60 words each)\nfeatures.title | features.title2 | features.sub (as above, for the Features page)\ncontact.title | contact.title2 | contact.sub (as above, for the Contact page: talk to the team, book a demo)\ncontact.name, contact.email, contact.company, contact.message (form field labels, 1-3 words) | contact.send (button, 1-3 words) | contact.reply (1 sentence: when they will hear back; no invented hours unless given)\nterms.title | privacy.title (page names)\nabout.seo, features.seo, contact.seo (meta descriptions, 140-155 letters, with the main search phrase of the business)",
+   "images": []
+  }
+ ]
+}

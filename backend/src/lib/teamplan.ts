@@ -19,7 +19,7 @@ export type PagePlan = { file: string; stem: string; name: string; sections: Sec
 const KINDS: [RegExp, SlotKind][] = [
   [/\b(pric(e|es|ing)|plans?|packages?|tiers?)\b/i, "pricing"],
   [/\b(faq|questions?|q ?& ?a)\b/i, "faq"],
-  [/\b(testimonials?|reviews?|quotes?|what (people|clients|customers) say)\b/i, "quotes"],
+  [/\b(testimonials?|reviews?|quotes?|what (people|clients|customers) say|feedback|success stories)\b/i, "quotes"],
   [/\b(logos?|trusted by|clients|partners|as seen|brands)\b/i, "logos"],
   [/\b(stats?|statistics|numbers|figures|metrics|by the numbers|counters?)\b/i, "stats"],
   [/\b(dashboard|product screens?|app screens?|mock-?ups?|interface|ui preview|screenshots?)\b/i, "dashboard"],
@@ -29,7 +29,9 @@ const KINDS: [RegExp, SlotKind][] = [
 export function slotKindOf(text: string): SlotKind | undefined {
   const role = text.split(":")[0];   // plan sections read "role: layout idea: content"; the role decides first, the whole text second
   for (const [re, k] of KINDS) if (re.test(role)) return k;
-  for (const [re, k] of KINDS) if (re.test(text)) return k;
+  if (/^\s*(statement|manifesto|big statement)\b/i.test(role)) return "statement";
+  // 14 Dec (gym build): "a plan for every member" and "three steps (assessment, personal plan…)" became pricing: in the whole text a bare "plan" is not a price
+  for (const [re, k] of KINDS) if ((k === "pricing" ? /\b(pric(e|es|ing)|packages?|tiers?|membership plans|price plans)\b/i : re).test(text)) return k;
   return undefined;
 }
 export const stemOf = (file: string) => file.replace(/\.html?$/i, "").replace(/[^\w-]/g, "-") || "page";
@@ -111,14 +113,21 @@ export function mirrorKind(x: BpSection, first: boolean, screens = true): { kind
   if (pics === 1) return screens ? { kind: "dashboard", role: "Product screen" } : { kind: "section", role: "Picture beside text" };   // only software sites show product screens
   return { kind: "section", role: "Section" };
 }
+/** The reference's own footer read as its last section (15 Dec, Progym: a plain div whose picture is named "Footer" and holds a one-field newsletter form, no heading): the shell builds ours, so no block or slot is made for it. */
+export function isFooterSection(x: Pick<BpSection, "tag" | "cls" | "media" | "controls" | "heading">, i: number, n: number): boolean {
+  if (i !== n - 1 || n < 3) return false;
+  if (/footer/i.test(`${x.tag} ${x.cls}`) || x.media.some((m) => /"footer\b/i.test(m))) return true;
+  return !x.heading?.text && (x.controls ?? []).some((c) => /^form with 1 field/.test(c));
+}
+
 export function mirrorSections(bp: Pick<Blueprint, "sections">, o: { hasPricing?: boolean; screens?: boolean } = {}): MirrorSection[] {
-  const body = bp.sections.filter((x, i) => !(i === bp.sections.length - 1 && /footer/i.test(`${x.tag} ${x.cls}`)));
+  const body = bp.sections.filter((x, i) => !isFooterSection(x, i, bp.sections.length));
   return body.map((x, i) => {
     const { kind, role } = mirrorKind(x, i === 0, o.screens ?? true);
     const sample = !(BRIEF_KINDS.has(kind) || (kind === "pricing" && o.hasPricing));
     // 14 Dec (Kora): "sample content" came out as "[Consultant name]" and "[Fee placeholder]", which reads as a broken site. A section the brief has no facts for keeps the
     // reference's layout but says only what is true: roles without names, how the work runs, fees "agreed after the first call"; never brackets, invented names, numbers or quotes
-    const say = sample ? "the client gave no facts for this: keep the reference's layout and fill it with TRUE, general content from the brief (roles without names, how an engagement runs, what a client gets, \"fees agreed after the first call\"); never square-bracket placeholders, invented names, numbers, logos or quotes" : "from the client's own facts; where the brief is silent, write true general content around the gap, never square-bracket placeholders or invented names, numbers or quotes";
+    const say = sample ? "the client gave no facts for this: keep the reference's layout and fill it with TRUE, general content from the brief (roles without names, how working with the business runs step by step, what a customer gets, \"prices on request\" instead of a price); never square-bracket placeholders, invented names, numbers, logos or quotes" : "from the client's own facts; where the brief is silent, write true general content around the gap, never square-bracket placeholders or invented names, numbers or quotes";
     return { kind, sample, blueprint: blueprintLine(x), text: `${role}: mirrors reference section ${i + 1} of ${body.length}: ${say}` };
   });
 }
@@ -161,16 +170,19 @@ export function designTokens(b: DesignBrief, brandColour: string, extra: string[
   const fontsHref = fonts.length ? `https://fonts.googleapis.com/css2?${fonts.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, "+")}${VARIABLE.test(f) ? ":wght@300..700" : ""}`).join("&")}&display=swap` : "";
   // the reference's light ground (its most common light band), never darker than an off-white; the dark ground is the brand colour, deepened
   const lights = b.sections.filter((s) => s.ground === "light").map((s) => hex(s.bg)).filter((h) => h && luma(h) > 0.85);
-  const ground = lights.sort((x, y) => lights.filter((v) => v === y).length - lights.filter((v) => v === x).length)[0] || "#ffffff";
+  // 14 Dec (Progym): a reference that is dark nearly everywhere gets a dark page ground and light text; before, every page ground was light, so a black gym site came out white
+  const darkPage = b.page.sections >= 3 && b.page.darkSections / b.page.sections >= 0.6;
+  const darks = b.sections.filter((s) => s.ground === "dark").map((s) => hex(s.bg)).filter((h) => h && luma(h) < 0.2);
+  const ground = darkPage ? (darks[0] ? mix(darks[0], "#000000", 0) : "#0a0a0a") : lights.sort((x, y) => lights.filter((v) => v === y).length - lights.filter((v) => v === x).length)[0] || "#ffffff";
   const second = hex(extra[0] ?? "");
-  const dark = mix(accent, "#000000", 0.78), ink = mix(accent, "#0b0b0f", 0.88);
+  const dark = darkPage ? mix(ground, "#ffffff", 0.06) : mix(accent, "#000000", 0.78), ink = darkPage ? "#f5f5f2" : mix(accent, "#0b0b0f", 0.88);
   const h1 = Math.min(96, Math.max(36, b.fonts.heading?.sizePx || 56)), bodyPx = Math.min(18, Math.max(15, b.fonts.body?.sizePx || 16));
   const radius = Math.min(32, b.cards?.radius ?? 12);
   const motionMs = Math.min(2400, Math.max(400, b.motion.entranceMs ?? 700));   // the reference's own speed: slow Framer fades are 1.5 to 2.5 s
   const shadow = b.cards?.shadow === "strong" ? "0 24px 60px -20px rgb(0 0 0 / .28)" : b.cards?.shadow === "soft" ? "0 8px 24px -12px rgb(0 0 0 / .18)" : "none";
   const css = `:root{
---accent:${accent};--accent-ink:${luma(accent) > 0.55 ? "#0b0b0f" : "#ffffff"};--accent-soft:${mix(accent, "#ffffff", 0.88)};${second ? `--second:${second};` : ""}
---ground:${ground};--surface:${mix(ground, "#000000", 0.03)};--line:${mix(ground, "#000000", 0.1)};--ink:${ink};--muted:${mix(ink, ground, 0.42)};
+--accent:${accent};--accent-text:${accentText(accent, ground)};--accent-ink:${luma(accent) > 0.55 ? "#0b0b0f" : "#ffffff"};--accent-soft:${mix(accent, "#ffffff", 0.88)};${second ? `--second:${second};` : ""}
+--ground:${ground};--surface:${mix(ground, darkPage ? "#ffffff" : "#000000", darkPage ? 0.05 : 0.03)};--line:${mix(ground, darkPage ? "#ffffff" : "#000000", darkPage ? 0.16 : 0.1)};--ink:${ink};--muted:${mix(ink, ground, 0.42)};
 --dark:${dark};--dark-surface:${mix(dark, "#ffffff", 0.06)};--dark-line:${mix(dark, "#ffffff", 0.14)};--dark-ink:#f5f5f2;--dark-muted:${mix("#f5f5f2", dark, 0.38)};
 --font-head:${stack(heading)};--font-body:${stack(body)};--font-label:${stack(label)};
 --h1:clamp(${Math.round(h1 * 0.62)}px,${(h1 / 14.4).toFixed(2)}vw,${h1}px);--h2:clamp(${Math.round(h1 * 0.5)}px,${(h1 / 22).toFixed(2)}vw,${Math.round(h1 * 0.72)}px);--h3:${b.fonts.cardHeadingPx ? Math.min(40, Math.max(18, b.fonts.cardHeadingPx)) : 22}px;
@@ -188,6 +200,7 @@ export function designTokens(b: DesignBrief, brandColour: string, extra: string[
 /** The shared class names (the contract between the shell agent, which styles them, and every agent writing markup). */
 export const CLASS_CONTRACT = `CLASS CONTRACT (shared by every agent; css/tokens.css already defines the custom properties):
 - page: .wrap (centred, max-width var(--wrap), side padding var(--gutter)); every section is <section class="sec"> or <section class="sec sec--dark"> (dark ground) or "sec sec--tint" (surface ground); a reference section drawn as a rounded inset panel is <section class="sec sec--panel"> (add sec--dark for a dark panel, sec--accent for a panel in the accent colour): the panel is the section, so never wrap it in a second box or add your own panel colours; .sec-head (eyebrow, heading, lede block)
+- colour: write accent-coloured TEXT (highlighted words, eyebrows, links, numbers) with var(--accent-text), which always reads on the page ground; fills and buttons use var(--accent)
 - type: .eyebrow (label font, var(--label), var(--label-case), tracked), h1/.h1, h2/.h2, h3/.h3 use var(--font-head); .lede (larger body), .muted
 - actions: .actions (row of buttons), .btn, .btn--primary (accent ground), .btn--ghost (outline), .link-arrow
 - layout: .grid-2, .grid-3, .grid-4 (responsive grids that stack on phones), .split (text beside a media block; .split--flip swaps sides), .stack (vertical rhythm)
@@ -255,6 +268,41 @@ export function drawIcons(html: string): { html: string; drawn: number; unknown:
 
 /* PANEL SECTIONS (12 Dec: the security section was a dark box inside a padded section, so it floated in empty space, and its agent painted it in the
    reference's own charcoal and teal). The panel look is one rule, made by code in the client's theme; sec--panel-dark, invented by agents, means the same. */
+/* 14 Dec (gym build): the shared classes had no styles unless the shell agent wrote them, so one missed rule turned a dark site white. These are the
+   contract's defaults at zero specificity (:where), so any agent rule wins over them. */
+// accent-coloured TEXT must read on the page ground (14 Dec gym build: blue #2563eb on black was 3.9:1); buttons keep the true accent
+function accentText(accent: string, ground: string): string {
+  const L = (h: string) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const ratio = (a: string, b: string) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const toward = L(ground) < 0.2 ? "#ffffff" : "#000000";
+  for (let t = 0; t <= 0.9; t += 0.05) { const c = mix(accent, toward, t); if (ratio(c, ground) >= 4.5) return c; }
+  return toward;
+}
+export const CONTRACT_CSS = `/* contract defaults (code) */
+:where(body){margin:0;background:var(--ground);color:var(--ink);font-family:var(--font-body);font-size:var(--body);line-height:1.55}
+:where(h1,h2,h3,.h1,.h2,.h3){font-family:var(--font-head);font-weight:var(--head-weight);letter-spacing:var(--head-tracking);line-height:1.05;margin:0 0 .4em}
+:where(h1,.h1){font-size:var(--h1)}:where(h2,.h2){font-size:var(--h2)}:where(h3,.h3){font-size:var(--h3)}
+:where(img){max-width:100%;height:auto;display:block}
+:where(.wrap){max-width:var(--wrap);margin:0 auto;padding:0 var(--gutter)}
+:where(.sec){padding:var(--space-section) 0;background:var(--ground);color:var(--ink)}
+:where(.sec--tint){background:var(--surface)}
+:where(.sec--dark){background:var(--dark);color:var(--dark-ink)}
+:where(.sec-head){margin-bottom:var(--space-block);max-width:760px}
+:where(.eyebrow){color:var(--accent-text);font-family:var(--font-label);font-size:var(--label);text-transform:var(--label-case);letter-spacing:.12em;margin:0 0 .6em}
+:where(.lede){font-size:calc(var(--body) * 1.15)}:where(.muted){color:var(--muted)}:where(.sec--dark .muted){color:var(--dark-muted)}
+:where(.actions){display:flex;flex-wrap:wrap;gap:12px}
+:where(.btn){display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:var(--radius-sm);text-decoration:none;font-weight:600;border:1px solid transparent}
+:where(.btn--primary){background:var(--accent);color:var(--accent-ink)}:where(.btn--ghost){border-color:currentColor;color:inherit}
+:where(.link-arrow){color:inherit;font-weight:600}
+:where(.grid-2,.grid-3,.grid-4){display:grid;gap:var(--space-block)}:where(.grid-2){grid-template-columns:repeat(2,1fr)}:where(.grid-3){grid-template-columns:repeat(3,1fr)}:where(.grid-4){grid-template-columns:repeat(4,1fr)}
+:where(.split){display:grid;grid-template-columns:1fr 1fr;gap:var(--space-block);align-items:center}
+:where(.stack)>*+*{margin-top:1em}
+:where(.media){border-radius:var(--radius);overflow:hidden;margin:0}:where(.media>img){width:100%;height:100%;object-fit:cover}
+:where(.ratio-16x9){aspect-ratio:16/9}:where(.ratio-4x3){aspect-ratio:4/3}:where(.ratio-1x1){aspect-ratio:1}
+:where(.card){border-radius:var(--radius);border:var(--card-border);box-shadow:var(--card-shadow);padding:var(--card-pad);background:var(--surface)}
+:where(.sec--dark .card){background:var(--dark-surface)}
+@media (max-width:860px){:where(.grid-2,.grid-3,.grid-4,.split){grid-template-columns:1fr}}
+`;
 export const PANEL_CSS = `/* panel sections (code, in the client's theme) */
 .skip-link:not(:focus):not(:focus-visible){position:absolute!important;left:-9999px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
 .sec--panel,.sec--panel-dark{padding:clamp(8px,1vw,16px) 0;border-top:0;background:none}
@@ -301,10 +349,10 @@ export function apply3d(files: DraftFile[], got: Map<string, DraftFile | null>):
 /* LIFE BY CODE (14 Dec, Kora: "it feels lifeless"). The life check measured the reference reacting to the mouse on 9 of 16 things and ours on 2, 188 parts
    moving with the scroll against our 33, and 6 headings revealed word by word against none. What code can add safely, it adds, only where the reference
    does the same: word-by-word section headings, a slow drift of photos inside their frames, and hover states on buttons, cards and pictures. */
-export type LifeTraits = { split?: boolean; hover?: boolean; scroll?: boolean };
-export function lifeTraits(l: { hoverProbed: number; hoverReacted: number; scrollLinked: number; splitHeadings: number } | null | undefined): LifeTraits {
+export type LifeTraits = { split?: boolean; hover?: boolean; scroll?: boolean; scrollHeavy?: boolean; pointer?: boolean };
+export function lifeTraits(l: { hoverProbed: number; hoverReacted: number; scrollLinked: number; splitHeadings: number; pointerFollow?: number } | null | undefined): LifeTraits {
   if (!l) return {};
-  return { split: l.splitHeadings >= 2, hover: l.hoverProbed >= 4 && l.hoverReacted / l.hoverProbed >= 0.4, scroll: l.scrollLinked >= 20 };
+  return { split: l.splitHeadings >= 2, hover: l.hoverProbed >= 4 && l.hoverReacted / l.hoverProbed >= 0.4, scroll: l.scrollLinked >= 20, scrollHeavy: l.scrollLinked >= 60, pointer: (l.pointerFollow ?? 0) >= 6 };
 }
 export function lifeByCode(html: string, t: LifeTraits): string {
   let out = html;
@@ -313,7 +361,42 @@ export function lifeByCode(html: string, t: LifeTraits): string {
   if (t.split) out = out.replace(/<h2(\s[^>]*)?>/gi, (tag, a = "") => (/\sdata-(words|letters|scramble|typing)\b/.test(a) ? tag : `<h2 data-words${a.replace(/\sdata-(from|dist|reveal|delay)="[^"]*"/g, "")}>`));
   // a photo drifts slowly inside its own frame while the page scrolls (the frame never moves, so nothing leaves its box)
   if (t.scroll) out = out.replace(/(<(?:figure|div)\s[^>]*class="[^"]*\bmedia\b[^"]*"[^>]*>\s*)<img(?![^>]*data-parallax)/gi, '$1<img data-parallax="0.08"');
+  if (t.scroll || t.pointer) out = cardLife(out, t);
   return out;
+}
+/* 14 Dec (Kora build 5): Kora moves 188 parts with the scroll and 20 follow the mouse; ours moved 17 and 0. When the reference does it, cards and picture
+   frames grow into place as they scroll in (scale and opacity only, so the hover lift on translate still works) and the first cards lean toward the mouse.
+   Never inside a pinned scene, a carousel, a marquee or tabs, never on an element an agent already animated, never in the hero, at most 30 a page. */
+const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
+const OWNED = /\sdata-(stack|scene|hscroll|carousel|marquee|pin|tabs|accordion|faq|logo-swap|layerstack|scrub|from|reveal|stagger|parallax|tilt|words|mask|letters|float|drift)\b/;
+const isCard = (cls: string) => cls.split(/\s+/).some((c) => /(^|[-_])card(--[\w-]+)?$/.test(c));
+const scrubOf = (attrs: string): string => {
+  const from = (/\sdata-from="([a-z]+)"/.exec(attrs) ?? [])[1], rev = (/\sdata-reveal="([a-z-]+)"/.exec(attrs) ?? [])[1];
+  const d = Math.max(24, Math.min(80, (Number((/\sdata-dist="(\d+)"/.exec(attrs) ?? [])[1]) || 15) * 3));
+  const move = from === "left" ? `x -${d} 0` : from === "right" ? `x ${d} 0` : from === "up" ? `y -${d} 0` : from === "down" ? `y ${d} 0` : rev === "scale" ? "scale .9 1" : rev === "fade" ? "" : `y ${d} 0`;
+  return [move, "opacity .15 1"].filter(Boolean).join("; ");
+};
+export function cardLife(html: string, t: LifeTraits): string {
+  const stack: boolean[] = []; let n = 0, tilted = 0;
+  return html.replace(/<(\/?)([a-z][a-z0-9-]*)\b([^>]*)>/gi, (tag, close: string, name: string, attrs: string) => {
+    if (close) { stack.pop(); return tag; }
+    const blocked = stack.length > 0 && stack[stack.length - 1];
+    const cls = (/\sclass="([^"]*)"/.exec(attrs) ?? [])[1] ?? "";
+    let out = tag, mine = false;
+    // a reference whose page moves WITH the scroll (Kora: 188 parts): an agent's one-off entrance outside the hero and pinned scenes becomes the same move tied to the scroll
+    const ent = !blocked && t.scrollHeavy && n < 30 && /\sdata-(from|reveal|stagger)="/.test(attrs) && !/\sdata-(scrub|parallax|stack|scene|hscroll|carousel|marquee|tabs|words|letters|mask)\b/.test(attrs) ? scrubOf(attrs) : "";
+    if (ent) { out = '<' + name + attrs.replace(/\sdata-(from|dist|reveal|delay|stagger|stagger-step)="[^"]*"/g, "").replace(/\s*\/?$/, "") + ' data-scrub="' + ent + '"' + (/\/\s*$/.test(attrs) ? " /" : "") + ">"; n++; mine = true; }
+    const card = /^article$/i.test(name) || isCard(cls), frame = /^(figure|div)$/i.test(name) && /(^|\s)media(\s|$)/.test(cls);
+    const head = /^(div|header)$/i.test(name) && /(^|\s)sec-head(\s|$)/.test(cls), item = t.scrollHeavy && /^li$/i.test(name) && cls.trim() !== "";
+    if (!mine && !blocked && !OWNED.test(attrs) && (card || frame || head || item) && n < 30) {
+      const add = [t.scroll ? (head || item ? ' data-scrub="y 36 0; opacity .3 1"' : ' data-scrub="scale .94 1; opacity .55 1"') : "", t.pointer && (card || frame) && tilted < 3 ? ' data-tilt data-tilt-max="5"' : ""].join("");
+      if (add) { out = tag.replace(/^<([a-z][a-z0-9-]*)/i, '<$1' + add); n++; mine = true; if (add.includes("data-tilt")) tilted++; }
+    }
+    const selfClose = VOID.test(name) || /\/\s*$/.test(attrs);
+    // the hero, the header, the menu and the footer keep their own entrance
+    if (!selfClose) stack.push(blocked || mine || OWNED.test(attrs) || /\b(sec--banner|[\w-]*-hero|hdr|site-header)\b/.test(cls) || /^(nav|header|footer)$/i.test(name));
+    return out;
+  });
 }
 export const LIFE_CSS = `/* life by code: hover states and photo drift (14 Dec) */
 .media:has(>img[data-parallax]){overflow:hidden}.media>img[data-parallax]{scale:1.12}
@@ -321,10 +404,10 @@ export const LIFE_CSS = `/* life by code: hover states and photo drift (14 Dec) 
 .btn,a.btn,button.btn,[class*=__btn]{transition:background-color .3s ease,color .3s ease,box-shadow .3s ease,translate .3s ease}
 .btn:hover,a.btn:hover,[class*=__btn]:hover{translate:0 -2px;box-shadow:0 8px 20px -10px rgba(0,0,0,.35)}
 .btn .arrow,.btn svg:last-child,[class*=__btn] svg:last-child{transition:translate .3s ease}.btn:hover .arrow,.btn:hover svg:last-child,[class*=__btn]:hover svg:last-child{translate:3px 0}
-article,[class*=card],[class*=Card]{transition:translate .35s ease,box-shadow .35s ease}
-article:hover,[class*=card]:not([class*=card-grid]):hover{translate:0 -4px;box-shadow:0 18px 40px -24px rgba(0,0,0,.35)}
+article,[class*=card]:not([class*=card__]):not([class*=card-]),[class*=Card]{transition:translate .35s ease,box-shadow .35s ease}
+article:hover,[class*=card]:not([class*=card__]):not([class*=card-]):hover{translate:0 -4px;box-shadow:0 18px 40px -24px rgba(0,0,0,.35)}
 article .media img,[class*=card] .media img,a .media img{transition:scale .6s cubic-bezier(.2,.7,.2,1)}
 article:hover .media img,[class*=card]:hover .media img,a:hover .media img{scale:1.05}
 article:hover .media img[data-parallax],[class*=card]:hover .media img[data-parallax]{scale:1.16}
-.site-nav a,nav a{transition:color .25s ease,opacity .25s ease}nav a:hover{opacity:.7}
+.site-nav a,nav a{transition:color .25s ease,opacity .25s ease,translate .25s ease}nav a:hover{opacity:.7;translate:0 -1px}
 }`;

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Clean flow report, 15 Dec 2026</title>
+<style>
+body{font:15px/1.55 system-ui,Segoe UI,Arial,sans-serif;color:#1d2420;max-width:1080px;margin:32px auto;padding:0 24px;background:#fbfaf8}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 12px;border-bottom:1px solid #e3e0da;padding-bottom:6px}
+.sub{color:#66706a}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.step{background:#fff;border:1px solid #e3e0da;border-radius:10px;padding:12px 14px}
+.step b{display:block;margin-bottom:4px}.step .ai{font-size:12px;color:#8a5a3a;margin-top:6px}
+.par{background:#eef4ef;border-color:#b9d3bf}
+table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #e3e0da;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f3f1ec}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.shots figure{margin:0}.shots img{width:100%;border:1px solid #e3e0da;border-radius:8px}
+figcaption{font-size:13px;color:#4d5650;margin-top:6px}
+.ok{color:#2c7a43}.bad{color:#b3402a}
+</style></head><body>
+<h1>Clean build flow: daily report</h1>
+<div class="sub">15 Dec 2026 · branch dev_hensalin · test template: Spabes (Webflow, beauty) · client: Aura Beauty Spa (test brief)</div>
+
+<h2>1. How the flow works</h2>
+<p>You pick a template in the CMS and fill in the client brief, then click Build. Green steps run at the same time.</p>
+<div class="flow">
+  <div class="step par"><b>1 · Capture</b>Hidden browser opens the template's real home page and saves the HTML, the CSS it uses, the fonts and the animations (Framer and Webflow).<div class="ai">0 AI</div></div>
+  <div class="step par"><b>2 · Research</b>Web search for the client's field: competitors, search words, customer questions.<div class="ai">1 AI request + web search</div></div>
+  <div class="step par"><b>3 · Other pages' words</b>About, Services, Contact, Terms, Privacy.<div class="ai">1 AI request</div></div>
+  <div class="step"><b>4 · Clean</b>Removes the template's sales parts and outside links. Template pictures keep their colours; people photos are swapped.<div class="ai">0 AI</div></div>
+  <div class="step"><b>5 · Words + SEO</b>Every text on the page for the client; title, description, structured data.<div class="ai">2 AI requests (run together)</div></div>
+  <div class="step"><b>6 · Photos</b>Stock photo searches (Pixabay, Pexels, Unsplash), no people, saved as WebP.<div class="ai">1 AI request (all searches together)</div></div>
+  <div class="step"><b>7 · Theme, menu, pages</b>Client colour; menu becomes plain links (no dropdowns); other pages built from the home page's parts.<div class="ai">0 AI</div></div>
+  <div class="step"><b>8 · Click test + reference check</b>Clicks every button at desktop, tablet and phone and compares with the template.<div class="ai">0 AI · 6 checks at once</div></div>
+  <div class="step"><b>9 · Save</b>Adds blog, article, privacy and 404, then saves the draft in the CMS.<div class="ai">0 AI</div></div>
+</div>
+<p><b>Time per site:</b> about 3 minutes (20+ minutes this morning).</p>
+
+<h2>2. AI cost per site</h2>
+<table><tr><th>Request</th><th>Tokens in / out (estimate)</th></tr>
+<tr><td>Research + web search</td><td>~12,000 / ~1,200</td></tr>
+<tr><td>Other pages</td><td>~3,000 / ~600</td></tr>
+<tr><td>Words + SEO (2 parts)</td><td>~4,500 / ~1,100</td></tr>
+<tr><td>Photo searches</td><td>~1,000 / ~200</td></tr>
+<tr><th>Total: 5 AI requests + 1 web search</th><th>~20,000 / ~3,000 ≈ $0.07–0.10 per site</th></tr></table>
+<p class="sub">Model: Sonnet 5.5 at $2 in / $10 out per million tokens (price table in backend/src/lib/ai.ts). Token counts are estimated from today's request and answer sizes. Today's real cost: $0, because all 5 test builds were answered through the test queue.</p>
+
+<h2>3. What I did today</h2>
+<ul>
+<li>The new flow is the only build way (template page and Create with AI). The form has no options.</li>
+<li>Parallel work: 20+ minutes became about 3 minutes.</li>
+<li>Fixed: Stop button, sales page skipped, Webflow CSS, logo, footer icons, hidden text in the CMS editor.</li>
+<li class="ok">Checked in a build: fonts (Playfair and Jost, before Arial), template pictures keep their colours, people photos swapped for stock, menu dropdowns replaced by plain links on 6 pages.</li>
+<li>Webflow animations converted from the template's own data: scroll entrances, hover and click looks, the logo marquee.</li>
+</ul>
+
+<h2>4. Screenshots</h2>
+<div class="shots">
+<figure><img src="img-2026-12-15/1-reference.jpg" alt="Spabes template home page"><figcaption>1 · Reference: the Spabes template.</figcaption></figure>
+<figure><img src="img-2026-12-15/2-copy-hero.jpg" alt="Aura Beauty Spa copy"><figcaption>2 · Our copy: same layout, the client's words, name and colour (build 3).</figcaption></figure>
+<figure><img src="img-2026-12-15/3-copy-latest-panel-bug.jpg" alt="Latest build with side panel open"><figcaption class="bad">3 · Latest build: right fonts and a stock photo instead of the people photo, but the side panel is stuck open (new bug).</figcaption></figure>
+</div>
+
+<h2>5. Still pending</h2>
+<ul>
+<li class="bad">Side panel stuck open: a new bug from the animation change. Next fix.</li>
+<li>The template name "Spabes" still shows in the side panel.</li>
+<li>The menu says "Features"; the client's chosen pages (Services, Pricing) aren't read yet.</li>
+<li>Most buttons are # links. The click test says 3 of 37 respond.</li>
+<li>24 photos have no alt text; the counter numbers are still the template's.</li>
+<li>ThemeForest: only 2 of 1,000 templates have a demo address saved.</li>
+<li>Nothing committed yet.</li>
+</ul>
+</body></html>

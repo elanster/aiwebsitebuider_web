@@ -153,12 +153,18 @@ export default function TasteDiscovery() {
   };
   const build = async (slug: string) => { if (!slug) return; setPick(slug); setErr(""); setPhase("build"); setBusy("Starting…");
     try {
-      const d = await api(`/api/v1/admin/inspiration/${slug}/fresh`, { method: "POST", body: { name: b.name.trim(), brief: brief(), existing: b.existing, oldSite: (b.site ?? "").trim(), colors: b.color2 ? [b.color2] : [], recolor: true } });
-      for (let waited = 0; ; waited += 3) { await new Promise((r) => setTimeout(r, 3000));
-        const j = await api(`/api/v1/admin/inspiration/${slug}/fresh?job=${d.job}`); setBusy(j.step || "Building…");
+      // every template build is the clean flow (15 Dec): same layout and animations, the client's words, colours and photos; templates are bought, so their shapes stay
+      const d = await api(`/api/v1/admin/inspiration/${slug}/flow`, { method: "POST", body: { name: b.name.trim(), brief: brief(), licensed: true } });
+      // 16 Dec (Ledgerly): one check that the busy backend answered with a timeout or error page ended the wait with "Something went wrong", while
+      // the build went on and saved the draft. A failed check is tried again; only a real build error, a lost build (404) or ten failures in a row stop
+      for (let waited = 0, miss = 0; ; waited += 3) { await new Promise((r) => setTimeout(r, 3000));
+        let j: { state?: string; step?: string; error?: string; draftId?: string };
+        try { j = await api(`/api/v1/admin/inspiration/${slug}/flow?job=${d.job}`); miss = 0; }
+        catch (e) { const st = (e as { status?: number }).status; if (st === 404 || st === 401 || ++miss >= 10) throw new Error(st === 404 ? `${(e as Error).message} Check Drafts: it may have saved.` : (e as Error).message); setBusy("Building… (waiting for the server)"); continue; }
+        setBusy(j.step || "Building…");
         if (j.state === "error" || j.state === "failed") throw new Error(j.error || "The build failed.");
         if (j.state === "done" && j.draftId) { try { localStorage.removeItem(SAVE); } catch { /* ok */ } toast("Draft created"); router.push(`/drafts/${j.draftId}`); return; }
-        if (waited > 1800) throw new Error("This is taking much longer than expected. Check the Drafts list in a few minutes."); }
+        if (waited > 3 * 3600) throw new Error("This is taking much longer than expected. Check the Drafts list in a few minutes."); }
     } catch (e) { setErr((e as Error).message); setBusy(""); setPhase("match"); } };
 
   const steps = ["Your taste", "Your business", "AI picks a reference and builds"]; const si = Math.min(2, ["taste", "business", "match", "build"].indexOf(phase));
@@ -224,7 +230,7 @@ export default function TasteDiscovery() {
 
   if ((phase === "match" || phase === "build") && res) { const chosenM = res.matches.find((m) => m.slug === pick);
     return (<>{css}{head}{status}
-    {phase === "build" && chosenM && <div className="card tm-panel" style={{ maxWidth: 760, marginBottom: 14 }}><h2 style={{ marginTop: 0 }}>Building in the style of {chosenM.name}</h2><p style={{ marginTop: 0 }}>The AI picked the closest real reference for your answers{chosenM.measured ? ", checked against its design measured on the live page" : ""}:</p>{chosenM.tags?.length ? <p className="mut" style={{ margin: "0 0 8px" }}>Its design: {chosenM.tags.join(" · ")}</p> : null}<ul style={{ margin: "0 0 8px 18px", padding: 0 }}>{chosenM.reasons.map((r) => <li key={r}>{r}</li>)}</ul>{chosenM.preview && <a className="btn sm" href={chosenM.preview} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Look at it</a>}</div>}
+    {phase === "build" && chosenM && <div className="card tm-panel" style={{ maxWidth: 760, marginBottom: 14 }}><h2 style={{ marginTop: 0 }}>Building your website in the style you chose</h2><p style={{ marginTop: 0 }}>Your own website is being made in that look, with your words, your colour and your photos.</p>{chosenM.tags?.length ? <p className="mut" style={{ margin: "0 0 8px" }}>The style: {chosenM.tags.join(" · ")}</p> : null}</div>}
     <div className="tm-panel" style={{ maxWidth: 900, display: phase === "build" ? "none" : undefined }}>
       <div className="card" style={{ marginBottom: 14 }}>
         <h2 style={{ marginTop: 0 }}>{err ? "The build stopped: choose another reference or try again" : res.noGoodMatch ? "No close match in our library" : `We picked ${res.matches[0]?.name} for you`}</h2>

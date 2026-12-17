@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Website builder flow, explained</title>
+<style>
+@page { size: A4; margin: 16mm 14mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #1f2933; font-size: 10.5pt; line-height: 1.45; }
+h1 { font-size: 22pt; margin: 0 0 4px; color: #0f766e; }
+h2 { font-size: 14pt; color: #0f766e; border-bottom: 2px solid #99f6e4; padding-bottom: 3px; margin: 22px 0 8px; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 14px 0 4px; page-break-after: avoid; }
+.sub { color: #52606d; margin: 0 0 14px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; page-break-inside: auto; }
+tr { page-break-inside: avoid; }
+th, td { border: 1px solid #cbd2d9; padding: 5px 7px; text-align: left; vertical-align: top; }
+th { background: #f0fdfa; }
+code { font-family: Consolas, monospace; font-size: 9pt; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+pre { font-family: Consolas, monospace; font-size: 8.8pt; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; white-space: pre-wrap; page-break-inside: avoid; }
+.box { border: 1px solid #99f6e4; background: #f0fdfa; padding: 8px 10px; border-radius: 6px; margin: 8px 0; page-break-inside: avoid; }
+.warn { border-color: #fcd34d; background: #fffbeb; }
+.flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
+.step { border: 2px solid #0f766e; border-radius: 8px; padding: 6px 8px; font-size: 9pt; width: 118px; text-align: center; background: #fff; }
+.step b { display: block; color: #0f766e; }
+.ai { border-color: #7c3aed; } .ai b { color: #7c3aed; }
+.arrow { color: #94a3b8; font-size: 14pt; }
+.legend span { display: inline-block; margin-right: 14px; font-size: 9pt; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.small { font-size: 9pt; color: #52606d; }
+</style></head><body>
+
+<h1>Website builder flow, explained</h1>
+<p class="sub">How a reference template (Framer or Webflow) plus a client's brief becomes a finished website. Written in plain words, with the code file for each part. Status on 16 Dec 2026, branch <code>dev_hensalin</code>.</p>
+
+<div class="box"><b>In one sentence:</b> the builder opens the reference website in a real browser, copies its design and motion, takes out the template's own words and photos, lets AI helpers write the client's words and choose stock photos, puts the client's colour and SEO in, then opens the finished site and checks it before handing it over.</div>
+
+<h2>A. The one-minute explanation (for a manager)</h2>
+<p>Think of the builder as a small design office with one robot and a few specialists:</p>
+<table>
+<tr><th style="width:26%">In the office</th><th>In the builder</th></tr>
+<tr><td>1. Look at a sample design the client likes</td><td>Open the reference template (Framer or Webflow) in a real Chrome browser</td></tr>
+<tr><td>2. Trace it exactly, including how it moves</td><td>Copy its layout, styles, fonts and scroll animations into our own files</td></tr>
+<tr><td>3. Rub out the sample's words and photos</td><td>Remove the template's text, people photos, sale buttons and outside links</td></tr>
+<tr><td>4. A researcher studies the client's trade</td><td><b>AI helper 1</b>: customers, search words, common questions</td></tr>
+<tr><td>5. A copywriter writes every line</td><td><b>AI helpers 2–3</b>: the words for every text place, in the client's voice</td></tr>
+<tr><td>6. A photo editor picks and checks photos</td><td><b>AI helpers 4–5</b>: photo searches, then a check that throws out bad photos</td></tr>
+<tr><td>7. Paint it in the client's colour, add the sign on the door</td><td>Brand colour, logo, Google title and description</td></tr>
+<tr><td>8. An inspector walks through the finished shop</td><td>The quality gate opens the site at desktop and phone size and lists problems</td></tr>
+</table>
+<div class="box"><b>Key point:</b> the AI only <i>writes words and judges photos</i>. Everything else (copying the design, motion, files, checks) is our own code, so the result looks like the reference and costs little.</div>
+
+<h2>D1. Flow diagram</h2>
+<svg style="page-break-inside:avoid" viewBox="0 0 680 700" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs>
+<style>.c{fill:#fff;stroke:#0f766e;stroke-width:2}.a{fill:#faf5ff;stroke:#7c3aed;stroke-width:2}.o{fill:#f0fdfa;stroke:#0f766e;stroke-width:2}.t{font-weight:700;fill:#0f766e}.ta{font-weight:700;fill:#7c3aed}.s{fill:#475569;font-size:10.5px}.l{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#ar)}.d{stroke:#64748b;stroke-width:1.4;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}</style>
+<rect class="o" x="230" y="10" width="220" height="46" rx="8"/><text x="340" y="30" text-anchor="middle" class="t">Client brief (CMS form)</text><text x="340" y="47" text-anchor="middle" class="s">name, trade, facts, colour, pages, reference URL</text>
+<path class="l" d="M300,56 L110,92"/><path class="l" d="M340,56 L340,92"/><path class="l" d="M380,56 L570,92"/>
+<text x="15" y="76" class="s">these 3 run at the same time</text>
+<rect class="a" x="15" y="94" width="190" height="62" rx="8"/><text x="110" y="114" text-anchor="middle" class="ta">Research (AI)</text><text x="110" y="131" text-anchor="middle" class="s">trade, customers, search words,</text><text x="110" y="145" text-anchor="middle" class="s">questions · 1 call</text>
+<rect class="c" x="230" y="94" width="220" height="62" rx="8"/><text x="340" y="114" text-anchor="middle" class="t">Capture (Chrome robot)</text><text x="340" y="131" text-anchor="middle" class="s">HTML + used CSS + fonts + photos,</text><text x="340" y="145" text-anchor="middle" class="s">FAQ clicks, 3 widths, motion film</text>
+<rect class="a" x="475" y="94" width="190" height="62" rx="8"/><text x="570" y="114" text-anchor="middle" class="ta">Other pages' words (AI)</text><text x="570" y="131" text-anchor="middle" class="s">About, Services, Contact</text><text x="570" y="145" text-anchor="middle" class="s">1 call</text>
+<path class="l" d="M340,156 L340,184"/>
+<rect class="c" x="230" y="186" width="220" height="50" rx="8"/><text x="340" y="206" text-anchor="middle" class="t">Clean</text><text x="340" y="223" text-anchor="middle" class="s">remove template text, sale box, links</text>
+<path class="l" d="M340,236 L340,264"/><path class="d" d="M110,156 L110,290 L228,290"/>
+<rect class="a" x="230" y="266" width="220" height="50" rx="8"/><text x="340" y="286" text-anchor="middle" class="ta">Home page words (AI)</text><text x="340" y="303" text-anchor="middle" class="s">fill every {{tN}} slot · 2–4 calls</text>
+<path class="l" d="M340,316 L340,344"/>
+<rect class="a" x="230" y="346" width="220" height="62" rx="8"/><text x="340" y="366" text-anchor="middle" class="ta">Photos (AI + stock sites)</text><text x="340" y="383" text-anchor="middle" class="s">search words → stock photo →</text><text x="340" y="397" text-anchor="middle" class="s">AI photo check · 2–4 calls</text>
+<path class="d" d="M450,366 C520,366 520,400 452,400"/><text x="522" y="388" class="s">bad photo? new search (max 3)</text>
+<path class="l" d="M340,408 L340,436"/>
+<rect class="c" x="230" y="438" width="220" height="50" rx="8"/><text x="340" y="458" text-anchor="middle" class="t">Theme + SEO</text><text x="340" y="475" text-anchor="middle" class="s">client colour, logo, title, meta, JSON-LD</text>
+<path class="l" d="M340,488 L340,516"/><path class="d" d="M570,156 L570,543 L452,543"/>
+<rect class="c" x="230" y="518" width="220" height="50" rx="8"/><text x="340" y="538" text-anchor="middle" class="t">Files</text><text x="340" y="555" text-anchor="middle" class="s">pages, CSS, own JS, fonts, media</text>
+<path class="l" d="M340,568 L340,596"/>
+<rect class="c" x="230" y="598" width="220" height="50" rx="8"/><text x="340" y="618" text-anchor="middle" class="t">Quality gate</text><text x="340" y="635" text-anchor="middle" class="s">open site at 1440 + 390, list problems</text>
+<path class="d" d="M230,612 C160,612 160,640 228,640"/><text x="60" y="630" class="s">fix safe ones, look again</text>
+<path class="l" d="M340,648 L340,668"/>
+<rect class="o" x="250" y="670" width="180" height="26" rx="8"/><text x="340" y="688" text-anchor="middle" class="t">Draft in the CMS + notes</text>
+</svg>
+<p class="legend"><span><i class="dot" style="background:#0f766e"></i>our code</span><span><i class="dot" style="background:#7c3aed"></i>AI call</span><span>dashed line = data passed along or a repeat loop</span></p>
+
+<h2>D2. Architecture diagram</h2>
+<svg style="page-break-inside:avoid" viewBox="0 0 680 520" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs>
+<style>.b{fill:#fff;stroke:#0f766e;stroke-width:1.6}.g{fill:#f0fdfa;stroke:#0f766e;stroke-width:1.6}.x{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.6;stroke-dasharray:4 3}.p{fill:#faf5ff;stroke:#7c3aed;stroke-width:1.6}.h{font-weight:700;fill:#0f766e}.hp{font-weight:700;fill:#7c3aed}.hx{font-weight:700;fill:#334155}.s{fill:#475569;font-size:10.5px}.k{stroke:#64748b;stroke-width:1.5;fill:none;marker-end:url(#ar2)}</style>
+<rect class="x" x="20" y="10" width="180" height="44" rx="6"/><text x="110" y="29" text-anchor="middle" class="hx">Admin user</text><text x="110" y="45" text-anchor="middle" class="s">browser</text>
+<path class="k" d="M200,32 L238,32"/>
+<rect class="g" x="240" y="10" width="420" height="44" rx="6"/><text x="450" y="29" text-anchor="middle" class="h">Frontend: Next.js admin (CMS)</text><text x="450" y="45" text-anchor="middle" class="s">inspiration / redesign page: brief form, progress, draft preview</text>
+<path class="k" d="M450,54 L450,78"/>
+<rect class="g" x="240" y="80" width="420" height="44" rx="6"/><text x="450" y="99" text-anchor="middle" class="h">Backend API: POST …/inspiration/[slug]/flow</text><text x="450" y="115" text-anchor="middle" class="s">zod check · rate limit · background job (lib/jobs) · progress log</text>
+<path class="k" d="M450,124 L450,148"/>
+<rect class="g" x="20" y="150" width="640" height="190" rx="8"/><text x="36" y="170" class="h">Flow engine · backend/src/lib/measured</text>
+<rect class="b" x="36" y="180" width="190" height="46" rx="5"/><text x="131" y="199" text-anchor="middle" class="h">cleanflow.ts</text><text x="131" y="215" text-anchor="middle" class="s">conductor: runs every step</text>
+<rect class="b" x="244" y="180" width="190" height="46" rx="5"/><text x="339" y="199" text-anchor="middle" class="h">cssclone.ts</text><text x="339" y="215" text-anchor="middle" class="s">capture: HTML, CSS, fonts, FAQ</text>
+<rect class="b" x="452" y="180" width="190" height="46" rx="5"/><text x="547" y="199" text-anchor="middle" class="h">liverec.ts</text><text x="547" y="215" text-anchor="middle" class="s">film + replay the motion</text>
+<rect class="b" x="36" y="238" width="190" height="46" rx="5"/><text x="131" y="257" text-anchor="middle" class="h">cleanclient.ts</text><text x="131" y="273" text-anchor="middle" class="s">words, photos, theme, SEO</text>
+<rect class="b" x="244" y="238" width="190" height="46" rx="5"/><text x="339" y="257" text-anchor="middle" class="h">navmenu.ts</text><text x="339" y="273" text-anchor="middle" class="s">own JS: menu, FAQ, sliders</text>
+<rect class="b" x="452" y="238" width="190" height="46" rx="5"/><text x="547" y="257" text-anchor="middle" class="h">qualitygate.ts</text><text x="547" y="273" text-anchor="middle" class="s">open site, check, repair</text>
+<rect class="p" x="36" y="294" width="190" height="38" rx="5"/><text x="131" y="311" text-anchor="middle" class="hp">lib/ai.ts</text><text x="131" y="325" text-anchor="middle" class="s">askAI(): one door to every AI</text>
+<rect class="b" x="244" y="294" width="190" height="38" rx="5"/><text x="339" y="311" text-anchor="middle" class="h">lib/stockphotos.ts</text><text x="339" y="325" text-anchor="middle" class="s">search + filter stock photos</text>
+<rect class="b" x="452" y="294" width="190" height="38" rx="5"/><text x="547" y="311" text-anchor="middle" class="h">rendercheck.ts</text><text x="547" y="325" text-anchor="middle" class="s">openBrowser(): Chrome via CDP</text>
+<path class="k" d="M131,332 L131,376"/><path class="k" d="M339,332 L339,376"/><path class="k" d="M547,332 L547,376"/>
+<text x="20" y="366" class="hx">Outside services</text>
+<rect class="p" x="20" y="378" width="222" height="70" rx="6"/><text x="131" y="397" text-anchor="middle" class="hp">AI "brain"</text><text x="131" y="413" text-anchor="middle" class="s">1. Anthropic Claude Sonnet 5.5</text><text x="131" y="427" text-anchor="middle" class="s">2. Google Gemini 3.5 Flash (backup)</text><text x="131" y="441" text-anchor="middle" class="s">or Queue folder (testing, free)</text>
+<rect class="x" x="252" y="378" width="174" height="70" rx="6"/><text x="339" y="397" text-anchor="middle" class="hx">Stock photo sites</text><text x="339" y="413" text-anchor="middle" class="s">Pexels, Pixabay, Unsplash,</text><text x="339" y="427" text-anchor="middle" class="s">Wikimedia, Openverse</text>
+<rect class="x" x="436" y="378" width="224" height="70" rx="6"/><text x="548" y="397" text-anchor="middle" class="hx">Headless Chrome</text><text x="548" y="413" text-anchor="middle" class="s">opens the reference site</text><text x="548" y="427" text-anchor="middle" class="s">(Framer / Webflow) and the</text><text x="548" y="441" text-anchor="middle" class="s">finished site for the gate</text>
+<rect class="g" x="20" y="464" width="310" height="46" rx="6"/><text x="175" y="483" text-anchor="middle" class="h">Output files</text><text x="175" y="499" text-anchor="middle" class="s">index.html + pages, css/style.css, js/script.js, assets/</text>
+<rect class="g" x="350" y="464" width="310" height="46" rx="6"/><text x="505" y="483" text-anchor="middle" class="h">Database (Supabase)</text><text x="505" y="499" text-anchor="middle" class="s">drafts and their history, shown in the CMS</text>
+</svg>
+
+<h2>A2. What is the "brain", and how does the clone work?</h2>
+<h3>The brain = an AI model, but only for words and judging photos</h3>
+<p>The "brain" is a large language model: <b>Claude Sonnet 5.5</b> from Anthropic by default, or Google Gemini as a backup. It is used like a <b>hired writer and photo editor</b>: our code sends it a clear job (a table of text places to fill, or a sheet of photos to judge), and it sends back a short JSON answer. It does <b>not</b> see or change our code, and it does not design the page. If the brain is slow or busy, the code moves to the backup brain.</p>
+
+<h3>The clone = our own code, no AI</h3>
+<p>Copying the design is done by our own code driving a real Chrome browser. It works like a photocopier with a measuring tape:</p>
+<table>
+<tr><th style="width:5%">#</th><th style="width:28%">What the robot does</th><th>Why</th></tr>
+<tr><td>1</td><td>Opens the reference page in Chrome at desktop size and scrolls to the bottom</td><td>Framer and Webflow draw some parts only when you scroll to them</td></tr>
+<tr><td>2</td><td>Reads the page's HTML (its skeleton) and every CSS rule (its paint) that is really used</td><td>So the copy has the same layout, spacing, fonts and colours, but none of the unused weight</td></tr>
+<tr><td>3</td><td>Opens the page again at tablet and phone size and measures sizes there</td><td>So the copy changes for phones like the reference does</td></tr>
+<tr><td>4</td><td>Clicks each FAQ question and copies the answer; copies slider and slideshow pictures</td><td>Some content appears only after a click</td></tr>
+<tr><td>5</td><td>Two more browsers scroll slowly and film how each part fades, slides or blurs</td><td>The template's motion is made by its script; we write down the motion and replay it with our own small script</td></tr>
+<tr><td>6</td><td>Swaps every text for a numbered blank (<code>{{t81}}</code>) and every photo for a numbered place (<code>i3</code>)</td><td>The brain fills the blanks with the client's words; stock photos fill the places</td></tr>
+<tr><td>7</td><td>Removes Framer/Webflow scripts, sale buttons and outside links; downloads fonts and media</td><td>The finished site stands on its own: plain HTML, CSS and JS that any host can serve</td></tr>
+</table>
+<div class="box"><b>So:</b> <b>the clone copies the look and the motion</b> (code, exact, measured), and <b>the brain writes the content</b> (AI, creative). Mixing these two jobs up is what made earlier versions slow and costly; keeping them apart is why one build now costs cents.</div>
+
+<h2>B. How many steps, and how many AI calls</h2>
+<table>
+<tr><th>What</th><th>Count</th></tr>
+<tr><td>Main steps in one build</td><td><b>9</b> (brief, capture, clean, research, words, photos, theme + SEO, files, quality gate)</td></tr>
+<tr><td>Steps that use AI</td><td><b>3</b> of the 9 (research, words, photos)</td></tr>
+<tr><td>Different AI helpers</td><td><b>5</b> (researcher, pages writer, home writer, picture searcher, photo checker), plus 2 optional ones (look check, AI fix)</td></tr>
+<tr><td>AI calls per build</td><td><b>7 to 11</b>: 1 research + 1 pages + 2–4 home-word parts + 1 picture search + 1–3 photo checks. Today: 10 (Dentelle), 8 (Physioxi).</td></tr>
+<tr><td>Browsers opened by the robot</td><td>3 for the capture (1 reads the page, 2 record motion), 1 for the quality gate</td></tr>
+</table>
+
+<h2>C. The "brain": which AI model</h2>
+<table>
+<tr><th style="width:26%">Model</th><th>Used for</th><th style="width:30%">Where it is set</th></tr>
+<tr><td><b>Claude Sonnet 5.5</b> (Anthropic)</td><td>The main brain: research, writing every word, judging photos</td><td><code>ANTHROPIC_MODEL</code>, default in <code>src/lib/ai.ts</code></td></tr>
+<tr><td><b>Claude Haiku 5.5</b></td><td>Small, cheap jobs (short checks, colour tokens)</td><td><code>ANTHROPIC_SMALL_MODEL</code></td></tr>
+<tr><td><b>Claude Opus 5.5</b> (optional)</td><td>Only if set as the "strong" model for planning and design</td><td><code>ANTHROPIC_STRONG_MODEL</code></td></tr>
+<tr><td><b>Gemini 3.5 Flash</b> (Google)</td><td>Backup when Anthropic is busy or has no key</td><td><code>GEMINI_MODEL</code></td></tr>
+<tr><td>Any OpenAI-style service</td><td>Second backup (OpenRouter, Groq …)</td><td><code>OPENAI_COMPAT_*</code></td></tr>
+<tr><td><b>Queue</b> (a person)</td><td>Testing: each AI request becomes a file and a person writes the answer. No model is called, nothing is spent.</td><td><code>AI_PROVIDER=queue</code></td></tr>
+</table>
+<p>Order tried: the forced provider first, then Anthropic, then Gemini, then the OpenAI-style one (<code>providers()</code> in <code>src/lib/ai.ts</code>).</p>
+
+<h2>D. Tokens and cost of one build (estimate)</h2>
+<p>A token is about 4 letters of text. A picture sent to the AI also counts as tokens. Figures below are measured from today's real request and answer sizes (characters ÷ 4), for one home page plus 4 other pages.</p>
+<table>
+<tr><th>AI call</th><th>Input tokens</th><th>Output tokens</th></tr>
+<tr><td>Research (1)</td><td>~800 + web search pages</td><td>~500</td></tr>
+<tr><td>Pages writer (1)</td><td>~400</td><td>~500</td></tr>
+<tr><td>Home writer (2–4 parts)</td><td>~8,200</td><td>~3,200</td></tr>
+<tr><td>Picture searcher (1)</td><td>~2,900</td><td>~200</td></tr>
+<tr><td>Photo checker (1–3, each with one photo sheet)</td><td>~5,700</td><td>~200</td></tr>
+<tr><td><b>Total per build</b></td><td><b>~18,000</b></td><td><b>~4,600</b></td></tr>
+</table>
+<table>
+<tr><th>Price used</th><th>Input / output per million tokens</th><th>Cost of one build</th></tr>
+<tr><td>Sonnet 5.5, price table in <code>src/lib/ai.ts</code></td><td>$2 / $10</td><td><b>about $0.08</b></td></tr>
+<tr><td>Sonnet, price table in <code>src/lib/buildestimate.ts</code></td><td>$3 / $15</td><td><b>about $0.12</b></td></tr>
+<tr><td>Haiku 5.5 (if everything ran on the small model)</td><td>$1 / $5</td><td>about $0.04</td></tr>
+</table>
+<div class="box warn"><b>Please note:</b> these are estimates. Web search in the research step adds its own tokens and fee (not measured here). The optional look check and AI fix add more (screenshots and code). The two price tables in the code do not agree; check the provider's current price list before quoting a price. In queue mode (today's tests) the AI cost is zero.</div>
+
+<h2>E. Technology used</h2>
+<table>
+<tr><th style="width:28%">Part</th><th>Technology</th></tr>
+<tr><td>Language and server</td><td>TypeScript on Node.js; the CMS backend is a Next.js app (API routes under <code>src/app/api</code>)</td></tr>
+<tr><td>The robot browser</td><td>Google Chrome, driven through the Chrome DevTools Protocol (CDP): open pages, scroll, click, screenshot, print</td></tr>
+<tr><td>Reading and editing HTML</td><td><code>htmlparser2</code> (exact positions, so edits never break the page)</td></tr>
+<tr><td>Pictures</td><td><code>sharp</code>: resize, convert to WebP, check transparency, recolour shapes</td></tr>
+<tr><td>Stock photos</td><td>Pexels, Pixabay, Unsplash, Wikimedia, Openverse (<code>src/lib/stockphotos.ts</code>)</td></tr>
+<tr><td>Fonts</td><td>The template's fonts (Google Fonts, Framer/Webflow fonts) downloaded into the site</td></tr>
+<tr><td>Motion in the finished site</td><td>Our own small JavaScript: Web Animations API, IntersectionObserver, no Framer or Webflow script</td></tr>
+<tr><td>AI</td><td>Anthropic Claude (main), Google Gemini (backup), or the file queue</td></tr>
+<tr><td>Saving builds</td><td>Drafts saved by the CMS in its database (Supabase in local development)</td></tr>
+<tr><td>Tests</td><td>Node's test runner through <code>tsx</code>: 651 tests</td></tr>
+</table>
+
+<h2>1. The big picture</h2>
+<div class="flow">
+  <div class="step"><b>1. Brief</b>client form: name, what they do, colour, pages</div><span class="arrow">→</span>
+  <div class="step"><b>2. Capture</b>read the reference in a browser</div><span class="arrow">→</span>
+  <div class="step"><b>3. Clean</b>remove template words, sale boxes, outside links</div><span class="arrow">→</span>
+  <div class="step ai"><b>4. Research</b>AI: the client's field</div><span class="arrow">→</span>
+  <div class="step ai"><b>5. Words</b>AI: every text slot</div><span class="arrow">→</span>
+  <div class="step ai"><b>6. Photos</b>AI: searches + photo check</div><span class="arrow">→</span>
+  <div class="step"><b>7. Theme + SEO</b>client colour, title, tags</div><span class="arrow">→</span>
+  <div class="step"><b>8. Files</b>pages, CSS, JS, fonts, media</div><span class="arrow">→</span>
+  <div class="step"><b>9. Quality gate</b>open the site and check it</div>
+</div>
+<p class="legend"><span><i class="dot" style="background:#0f766e"></i>plain code (no AI)</span><span><i class="dot" style="background:#7c3aed"></i>uses an AI helper ("agent")</span></p>
+<p>Research (step 4) and the other pages' words start <b>at the same time</b> as the capture, because they only need the brief. The capture also records motion in two extra browsers at the same time (desktop and phone width).</p>
+
+<h2>2. Step by step, with the code</h2>
+<table>
+<tr><th style="width:17%">Step</th><th>What happens (plain words)</th><th style="width:30%">Code</th></tr>
+<tr><td><b>Start</b></td><td>The CMS sends the brief and the reference address. A background job runs the flow and shows progress.</td><td><code>src/app/api/v1/admin/inspiration/[slug]/flow/route.ts</code><br><code>buildCleanSite()</code> in <code>lib/measured/cleanflow.ts</code></td></tr>
+<tr><td><b>Capture</b></td><td>Opens the reference in a hidden Chrome. Walks down the page once so lazy parts are drawn. Reads the first HTML, every CSS rule that is used, fonts, pictures and text places ("slots"). Fills parts that only a script draws (sliders, before/after pictures). <b>New:</b> clicks each FAQ question for real to copy its answer, and reads Google fonts that Webflow loads with a script.</td><td><code>captureClean()</code>, <code>CLEAN_PROBE</code>, <code>openFaqs()</code> in <code>lib/measured/cssclone.ts</code></td></tr>
+<tr><td><b>Live motion</b></td><td>Two more browsers scroll the reference at 1440 px and 390 px and write down how each part looks at each scroll point: fade-ins, things that move with scroll, blur. These are matched to the copied page and marked <code>data-mo</code>.</td><td><code>recordLive()</code>, <code>tagLive()</code>, <code>liveScript()</code> in <code>lib/measured/liverec.ts</code></td></tr>
+<tr><td><b>Clean</b></td><td>Removes the template's sale buttons ("Buy / Get this template"), its promo box, outside links and the builder's own scripts. Videos get autoplay.</td><td><code>dropSale()</code>, <code>dropPromo()</code> in <code>cleanflow.ts</code></td></tr>
+<tr><td><b>Client words</b></td><td>Builds a list of every text slot (id, job, length, the template's text only as a hint). The AI writer fills each slot for the client. A slot the writer misses stays empty, never the template's words.</td><td><code>applyCleanClient()</code> in <code>lib/measured/cleanclient.ts</code></td></tr>
+<tr><td><b>Photos</b></td><td>Each picture place gets a search from the words beside it. Stock photos are downloaded (no people, no text, not dark). An AI looks at a contact sheet and calls off bad ones; those get a new search (up to 3 rounds). Template photos of people are replaced; shapes and drawings stay.</td><td>photo part of <code>applyCleanClient()</code>; <code>solidPhotos()</code>, <code>bgPhotos()</code> in <code>cleanflow.ts</code>; <code>findStockPhotos()</code> in <code>lib/stockphotos.ts</code></td></tr>
+<tr><td><b>Theme + SEO</b></td><td>The template's accent colour becomes the client's colour (also inside SVG drawings). Title, description, link-preview tags and structured data are added.</td><td><code>themeOf()</code>, SEO part of <code>applyCleanClient()</code>; <code>svgTheme()</code>, <code>shapeTheme()</code></td></tr>
+<tr><td><b>Files</b></td><td>Writes <code>index.html</code>, other pages (about, services, contact, terms, privacy), <code>css/style.css</code>, <code>js/script.js</code>, fonts and photos. The template's media is downloaded into <code>assets/media</code> so the site never links back to Framer or Webflow.</td><td><code>bundleFonts()</code> in <code>cssclone.ts</code>; <code>localMedia()</code> in <code>cleanflow.ts</code></td></tr>
+<tr><td><b>Own scripts</b></td><td>Instead of the builder's heavy scripts, small own scripts do the menu, accordions (FAQ), before/after sliders, slideshows, hovers and entrances.</td><td><code>navMenuScript()</code> in <code>lib/measured/navmenu.ts</code>; <code>appearScript()</code> in <code>cssclone.ts</code></td></tr>
+<tr><td><b>Quality gate</b></td><td>Opens the finished site at desktop and phone width. Looks for missing files, hidden or unreadable text, empty photos, sideways scroll, made-up numbers, repeated text, template leftovers. Fixes what is safe to fix and looks again.</td><td><code>qualityGate()</code> in <code>lib/measured/qualitygate.ts</code></td></tr>
+</table>
+
+<h2>3. The AI helpers ("agents")</h2>
+<p>Each helper is one kind of AI request with its own instructions (its "system" text). The flow sends the request, the AI answers with JSON, and plain code puts the answer in place. The AI never edits files directly.</p>
+<table>
+<tr><th style="width:18%">Helper</th><th>What it is asked</th><th style="width:22%">Answer</th><th style="width:15%">How many</th></tr>
+<tr><td><b>Researcher</b></td><td>Work out the client's field, customers, the words people search with, their questions, trust signals. Never invent facts about the client.</td><td>one JSON: field, keywords, questions, gaps</td><td>1</td></tr>
+<tr><td><b>Pages writer</b></td><td>Headings, story and SEO text for the About, Services and Contact pages.</td><td>JSON of keys</td><td>1</td></tr>
+<tr><td><b>Home writer</b></td><td>Every text slot of the home page, in parts. Must stay near each slot's length, give each card its own text, use example numbers and names only where the brief has none (listed for the owner to replace).</td><td>JSON <code>{"t81": "Move", ...}</code></td><td>2–4 parts</td></tr>
+<tr><td><b>Picture searcher</b></td><td>A 2–5 word stock-photo search for each picture place, from the words beside it. Objects and places, no people.</td><td>JSON <code>{"i3": "treatment room"}</code></td><td>1</td></tr>
+<tr><td><b>Photo checker</b></td><td>Looks at a sheet of the chosen photos. Calls off photos with people, words, logos, animals, wrong subject or duplicates, and gives a new search.</td><td>JSON <code>{"bad": {...}}</code></td><td>up to 3 rounds</td></tr>
+<tr><td><b>Look check</b> (optional)</td><td>Compares screenshots of the copy and the reference by eye and gives CSS fixes. Off in these tests (<code>FLOW_LOOK=0</code>).</td><td>CSS edits</td><td>0–1 per block</td></tr>
+<tr><td><b>AI fix</b> (test runner only)</td><td>Gets each failed click or check with the code around it and sends exact edits; the check runs again.</td><td>find/replace edits</td><td>up to 4 rounds</td></tr>
+</table>
+<p>A Dentelle build used <b>10</b> AI requests; a Physioxi build used <b>8</b>, or <b>4</b> when the words were already saved.</p>
+
+<h3>Which AI answers: providers and the queue</h3>
+<p><code>lib/ai.ts</code> tries Anthropic, then Gemini, then an OpenAI-compatible provider. With <code>AI_PROVIDER=queue</code>, no model is called. Each request is written as a file, <code>&lt;id&gt;.request.json</code>, in a folder (<code>AI_QUEUE_DIR</code>), and the flow waits until a person or tool writes <code>&lt;id&gt;.response.txt</code>. That is how today's tests were run: every request above was answered by hand through the queue.</p>
+<pre>request.json  = { systemFile: "system-8b14….txt", messages: [ the slots, the brief, the research ] }
+response.txt  = {"t81":"Move","t82":"freely", ...}      ← plain JSON, then the flow continues</pre>
+
+<h2>4. How motion is copied (simple view)</h2>
+<table>
+<tr><th style="width:22%">Kind of motion</th><th>How the copy gets it</th></tr>
+<tr><td>Fade or slide in when shown</td><td>Framer writes them in the first HTML (<code>data-framer-appear-id</code>, hidden start state) → <code>data-appear</code> / <code>data-enter</code>, played by our entrance script. Webflow interactions are read from its own data and become our own keyframes.</td></tr>
+<tr><td>Added by the script after load (blur on scroll, moves with scroll)</td><td>Not in the HTML, so the <b>live recording</b> scrolls the real page and writes down start and end looks, delay and duration; the copy replays them with small WAAPI animations (<code>liveScript</code>).</td></tr>
+<tr><td>Sliders, slideshows, before/after, FAQ</td><td>Their content is copied from the live page; our own small scripts make them work.</td></tr>
+<tr><td>Reduced motion</td><td>If the visitor asks for less motion, nothing moves.</td></tr>
+</table>
+
+<h2>5. How long it takes (measured today)</h2>
+<table>
+<tr><th>Run</th><th>Reference</th><th>Time</th><th>AI requests</th></tr>
+<tr><td>Brightside Dental (purple)</td><td>Dentelle (Framer)</td><td>976 s (first run, fresh capture)</td><td>4</td></tr>
+<tr><td>Tidewell Physio (teal)</td><td>Dentelle (Framer), saved capture</td><td>517 s</td><td>10</td></tr>
+<tr><td>Tidewell Physio (teal)</td><td>Physioxi (Webflow), fresh capture</td><td>265–336 s</td><td>8</td></tr>
+</table>
+<h3>Time per step (measured, Physioxi, 16 Dec, fresh capture)</h3>
+<table>
+<tr><th>Step</th><th>From → to</th><th>Time</th><th>Notes</th></tr>
+<tr><td>Capture + motion recording (3 browsers)</td><td>0 → 54 s</td><td><b>54 s</b></td><td>Research and other-page words run at the same time</td></tr>
+<tr><td>Clean + fill words</td><td>54 → 55 s</td><td>1 s</td><td>Words came from saved answers in this run</td></tr>
+<tr><td>Photos: search, download, crop, AI check</td><td>55 → 85 s</td><td><b>30 s</b></td><td>The photo check was answered at once here</td></tr>
+<tr><td>Theme, SEO, files, fonts, media download</td><td>≈ 85 s</td><td>&lt; 2 s</td><td></td></tr>
+<tr><td>Quality gate (2 passes, desktop + phone)</td><td>85 → 117 s</td><td><b>32 s</b></td><td>about 16 s per pass</td></tr>
+<tr><td><b>Total, with AI answers ready</b></td><td></td><td><b>115 s</b></td><td></td></tr>
+</table>
+<p class="small"><b>Add for a real AI model (estimate, not measured today):</b> each writer call usually takes about 20–60 s, and the photo checks about 10–20 s each. Research and the pages' words run during the capture, so mostly the home-page words and photo checks add time: expect about <b>3–5 minutes</b> per build in total. Dentelle (Framer) captures take longer than Physioxi because the page has more motion to record.</p>
+<p class="small">Where the time goes: the capture and motion recording, the photo search and check, and the quality gate. In queue mode, time also includes waiting for each hand-written answer. A saved capture is reused, so the second build of the same reference is faster.</p>
+
+<h2>6. How a build is tested</h2>
+<pre>cd backend
+# build: reference + client brief → site folder (queue mode: answer the requests by hand)
+FLOW_CACHE=&lt;cache&gt; FLOW_PLAIN=1 FLOW_LICENSED=1 FLOW_LOOK=0 AI_PROVIDER=queue AI_QUEUE_DIR=&lt;queue&gt; \
+  npx tsx scripts/_flow.ts https://physioxi.webflow.io/ physioxi &lt;outDir&gt; client.json
+
+# compare motion and tags with the reference (fade-ins, scroll effects, sticky parts, tag counts)
+npx tsx scripts/_gaps.ts https://physioxi.webflow.io/ http://localhost:5406/index.html &lt;outDir&gt; 1440
+
+# screenshots at the same scroll points
+npx tsx scripts/_shots.ts &lt;url&gt; &lt;prefix&gt; 1440 0,900,1800 2500
+
+npm test        # 651 unit tests</pre>
+<p>The client brief is a small JSON file: name, kind, facts, language, colour, email and the pages wanted. Today's teal test brief was Tidewell Physio, a physiotherapy clinic in Leeds, colour <code>#0D9488</code>.</p>
+
+<h2>T. Technical view: how the code works</h2>
+<h3>T1. Data flow</h3>
+<pre>CMS form (brief) ──► POST /api/v1/admin/inspiration/[slug]/flow  (route.ts: validate with zod, start a background job)
+                          │
+                          ▼
+             buildCleanSite(url, client, cache, log)                      lib/measured/cleanflow.ts
+   ┌──────────────────────┼───────────────────────────────┐
+   │ in parallel           │                               │
+   ▼                       ▼                               ▼
+cleanResearch(client)   captureClean(url) ──► CleanCapture   pageTexts(client)         (AI: research, pages)
+                           ├ recordLive(url): 2 more browsers (1440 + 390)  → LiveMotion
+                           └ tagLive(html, rec) → data-mo marks
+                          │
+                          ▼
+   clean: dropSale → links to "#" → dropPromo → autoplay videos
+                          ▼
+   applyCleanClient(cap, demos, client)                               lib/measured/cleanclient.ts
+     slot table → askAI (home writer, 2–4 parts) → fill {{tN}}
+     picture queries → askAI → findStockPhotos → sharp → photo check (askAI + image) → swap
+     theme (CSS variables) + SEO head (title, meta, Open Graph, JSON-LD)
+                          ▼
+   files: index.html + other pages, css/style.css, js/script.js (own scripts), fonts, images
+     bundleFonts · localMedia (template media → assets/media) · bgPhotos
+                          ▼
+   qualityGate(files): local HTTP server + Chrome at 1440 and 390 → problems → repair → look again
+                          ▼
+   FlowResult { files, notes, answers, research } → saved as a draft in the CMS</pre>
+
+<h3>T2. The capture (cssclone.ts)</h3>
+<ul>
+<li><b>Browser control:</b> <code>openBrowser()</code> starts Chrome and talks to it through the Chrome DevTools Protocol: <code>Emulation.setDeviceMetricsOverride</code> (1440×900), <code>Page.navigate</code>, <code>Runtime.evaluate</code> (run our JavaScript inside the page), <code>Input.dispatchMouseEvent</code> (real clicks, needed for FAQ answers).</li>
+<li><b>CLEAN_PROBE</b> is one long script run inside the page. It fetches the page's first HTML again, parses it with <code>DOMParser</code>, removes scripts, fills script-drawn parts from the live page, then builds one <code>CSSStyleSheet</code> from all CSS and keeps only rules whose selector matches something (<code>querySelector</code>), plus state rules (hover, open, Webflow <code>w--</code> classes).</li>
+<li>Every piece of text becomes a placeholder <code>{{t81}}</code> and a <b>slot</b> <code>{ id, ref, sec, job, demo }</code>. Every picture gets <code>data-pic="i3"</code> and a <b>pic</b> <code>{ id, w, h, sec }</code>. Builder class names are renamed to readable ones.</li>
+<li><b>STAGE_PROBE</b> runs at 1440, 900 and 390 px to read sizes that scripts set, and writes them as CSS per width range.</li>
+<li>Result type: <code>CleanCapture { html, css, slots, pics, appear, variants, enters, rename, action, ctaBg, motion, stats }</code>. It is saved (<code>cap.json</code>) and reused, because it does not depend on the client.</li>
+</ul>
+
+<h3>T3. Motion recording (liverec.ts)</h3>
+<ul>
+<li>Each element's "look" is <code>[opacity, transform matrix, blur]</code>. <b>Pass 1</b> scrolls in steps of 0.6 screens and samples at 80, 300 and 650 ms to find entrances (hidden → shown) with delay and duration. <b>Pass 2</b> scrolls in steps of 0.45 screens and records <code>[anchor top, look]</code> to find parts whose look follows the scroll.</li>
+<li><code>tagLive()</code> matches each record to the copied HTML by tag, own text or picture file, and classes, then adds <code>data-mo="m4"</code>.</li>
+<li><code>liveScript()</code> writes the replay: entrances are paused Web Animations started by an <code>IntersectionObserver</code>; scroll-linked parts are interpolated between keyframes on scroll. If the visitor prefers reduced motion, nothing moves.</li>
+</ul>
+
+<h3>T4. Words and photos (cleanclient.ts)</h3>
+<ul>
+<li>The writer's input is a table: <code>id | job | length | template text (as a hint only)</code>, grouped by section, plus the brief and the research. The instructions forbid invented facts and copying the template's words.</li>
+<li>Every AI call goes through <code>askAI({ system, messages, maxTokens, tier })</code> in <code>src/lib/ai.ts</code>. The answer must be JSON; each value replaces its <code>{{tN}}</code>, HTML-escaped. A missing id is left empty.</li>
+<li>Photos: one query per <code>data-pic</code> → <code>findStockPhotos()</code> ranks results by how many query words their tags share and drops people, text, animals and AI drawings → <code>sharp</code> crops to the place's shape → a contact sheet image goes to the photo checker → bad ones get a new search.</li>
+<li>Theme: the template's accent colours are replaced by CSS variables (<code>--brand</code>) set from the client's colour. SVG files are recoloured in the file itself.</li>
+</ul>
+
+<h3>T5. Quality gate (qualitygate.ts)</h3>
+<ul>
+<li>Serves the built files from memory on a local port, opens Chrome at 1440 and 390, scrolls through, and runs a probe that reports: files that did not load, script errors, hidden or unreadable text (contrast under 2.2:1), empty photos, sideways scroll, numbers not in the brief, repeated text, template words.</li>
+<li><code>repair()</code> fixes the safe ones (for example photo fit, template menu links), then it looks again. The final list goes into the draft's notes.</li>
+</ul>
+
+<h3>T6. AI provider and queue (ai.ts)</h3>
+<ul>
+<li><code>chain()</code> lists the providers that have a key; <code>askAI</code> tries them in order and moves to the next one on overload or a bad key.</li>
+<li>Queue provider: writes <code>&lt;id&gt;.request.json</code> (system text saved once as <code>system-&lt;hash&gt;.txt</code>, pictures as <code>.jpg</code>) and polls for <code>&lt;id&gt;.response.txt</code>. A stopped job removes its files.</li>
+<li>Token usage from each answer is turned into dollars with the price table in <code>ai.ts</code>.</li>
+</ul>
+
+<h2>7. What was fixed today (16 Dec), and why</h2>
+<table>
+<tr><th style="width:32%">Gap found</th><th>Fix</th><th style="width:22%">File</th></tr>
+<tr><td>Scroll animations added by Framer's script were missing (blur heading, parts moving with scroll)</td><td>Live motion recording and replay</td><td><code>liverec.ts</code></td></tr>
+<tr><td>Before/after sliders and slideshows were empty or did not move</td><td>Lazy parts drawn before capture; own slider and slideshow scripts</td><td><code>cssclone.ts</code>, <code>navmenu.ts</code></td></tr>
+<tr><td>FAQ questions opened nothing (answers drawn only after a click)</td><td>Each question is clicked for real in the capture; the answer is stored closed and opened by our accordion</td><td><code>cssclone.ts</code> (<code>openFaqs</code>), <code>navmenu.ts</code></td></tr>
+<tr><td>The gate flagged all text as "unreadable"</td><td>A lost backslash in the colour reader: every colour was read as black</td><td><code>qualitygate.ts</code></td></tr>
+<tr><td>Webflow: the page probe failed with a syntax error</td><td>A comment had cut off a line of the probe</td><td><code>cssclone.ts</code></td></tr>
+<tr><td>Webflow: the whole page was treated as a "demo" card</td><td>The demo rule now applies to Framer pages only</td><td><code>cssclone.ts</code></td></tr>
+<tr><td>Webflow: heading font missing (plain sans instead of Bebas Neue)</td><td>Google fonts loaded by <code>WebFont.load</code> are now read</td><td><code>cssclone.ts</code></td></tr>
+<tr><td>Webflow: slider arrows showed boxes</td><td><code>webflow-icons !important</code> was misread; the icon font is kept now</td><td><code>cssclone.ts</code></td></tr>
+<tr><td>Webflow: 44 files did not load</td><td>File names with brackets and <code>%20</code> are now downloaded and saved with plain names</td><td><code>cleanflow.ts</code> (<code>localMedia</code>)</td></tr>
+<tr><td>Template sale box stayed ("Get This Template"), its words rewritten</td><td>Sale links removed before links are blanked, with the whole floating box</td><td><code>cleanflow.ts</code> (<code>dropSale</code>)</td></tr>
+<tr><td>Template photos of people kept (rounded corners looked like cut-outs; small gallery skipped)</td><td>New photo test (solid edges, 85% solid); size bar 100×80; template background photos replaced too</td><td><code>cleanflow.ts</code> (<code>solidPhotos</code>, <code>bgPhotos</code>)</td></tr>
+<tr><td>Counters showed "10++"</td><td>The writer is told about the template's own "+"/"%"; a doubled mark is removed</td><td><code>cleanclient.ts</code></td></tr>
+</table>
+<p><b>Result for Physioxi:</b> quality-gate problems went from 109 to 66. Missing files went from 44 to 0, and the fonts and sale-box removal now work. The problems left are mostly example numbers and texts the owner must replace.<br><b>Result for Dentelle:</b> scroll-linked effects missing went from 6 to 0, and sticky parts missing from 1 to 0.</p>
+
+<h2>8. Still open</h2>
+<div class="box warn">
+<ul style="margin:0;padding-left:18px">
+<li>Stock photo search is weak for some words: it found sea waves, a motorbike rider and rubber bands. The photo check catches these, but up to 3 rounds are needed.</li>
+<li>Photos inside a phone mockup (a cut-out frame) are not checked for people yet.</li>
+<li>One Dentelle FAQ question out of 7 is sometimes missed by the automatic click.</li>
+<li>Phone and tablet motion is close but not exact; tablet uses the desktop recording.</li>
+<li>The gate counts example numbers and repeated labels as problems, so a site is "NOT READY" until the owner gives real facts.</li>
+<li>The capture now takes about 100 s longer because of the live recording.</li>
+<li>Nothing is committed yet. All of this is on <code>dev_hensalin</code> as uncommitted changes.</li>
+</ul></div>
+
+</body></html>

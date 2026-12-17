@@ -11,7 +11,7 @@ type Variant = { id: string; name: string; description: string; html?: string };
 type SectionType = { key: string; label: string; cat?: string; variants: Variant[] };
 type Field = { key: string; label: string; type: "text" | "url" | "urls" | "select" | "icon"; placeholder?: string; options?: string[]; default?: string };
 type ElementType = SectionType & { category: string; hint: string; fields: Field[] };
-type Meta = { types: SectionType[]; elements: ElementType[]; icons?: Record<string, string>; photos?: string[]; kit?: { css: string; js: string } };
+type Meta = { types: SectionType[]; elements: ElementType[]; icons?: Record<string, string>; photos?: string[]; kit?: { css: string; js: string }; fonts?: string };
 type Sel = { kind: "cat"; key: string } | { kind: "sec"; key: string } | { kind: "grp"; key: string };
 
 const CATS = ["Media", "Social", "Buttons", "Icons", "Maps", "Forms", "Utility"];
@@ -116,7 +116,7 @@ function Panel({ draftId, activePath, files, sections, onAdded, presetAfter, onC
       onAdded(r.files, r.textFields); toast("Added. Click its text in the preview to personalise it."); onClose();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(null); }
   };
-  const pageDoc = (html: string, scroll = false) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${meta?.kit?.css ?? ""}${css}</style></head><body style="margin:0${scroll ? "" : ";overflow:hidden"}">${html.replace(/url\('([^']+)'\)/g, (m, u: string) => (photos[u] ? `url('${photos[u]}')` : m))}${meta?.kit?.js ? `<script>${meta.kit.js.replace(/<\//g, "<\\/")}</script>` : ""}</body></html>`;   // the motion kit runs inside the preview, so each style shows how it moves
+  const pageDoc = (html: string, scroll = false) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${meta?.fonts ?? ""}${meta?.kit?.css ?? ""}${css}</style></head><body style="margin:0${scroll ? "" : ";overflow:hidden"}">${html.replace(/url\('([^']+)'\)/g, (m, u: string) => (photos[u] ? `url('${photos[u]}')` : m))}${meta?.kit?.js ? `<script>${meta.kit.js.replace(/<\//g, "<\\/")}</script>` : ""}</body></html>`;   // the motion kit runs inside the preview, so each style shows how it moves
   const query = q.trim().toLowerCase();
   const places = (sections ?? []).filter((s) => s.kind !== "footer");
   const el0 = meta?.elements.find((t) => t.key === elm) ?? null;

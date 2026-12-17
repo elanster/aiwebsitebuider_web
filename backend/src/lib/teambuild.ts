@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { DraftFile } from "@/db/schema";
 import { askAI, agentUsageText, chain, startUsageTally, usageText, withAgent, type AIImage } from "./ai";
-import { checkFiles, parseFiles } from "./aisite";
+import { checkFiles, EDIT_HELP, parseFiles, withEdits } from "./aisite";
 import { skillsFor } from "./universal";
 import { facts as briefFacts } from "./clonerewrite";
 import { refIntel, type RefIntel } from "./refintel";
@@ -34,6 +34,8 @@ import { motionTest } from "./motiontest";
 import { askRetry, collectPictures, planPages, polishByCode, readPlan, PLAN_FULL, type Asset, type Brief, type FreshResult, type Plan, type PlanPage, type Upload } from "./freshbuild";
 import { designBrief, shotGround, briefFor, type DesignBrief } from "./designbrief";
 import { findStockPhotos } from "./stockphotos";
+import { BLOCKS_CSS, blockSlotSection, renderBlock } from "./blocks";
+import { planBlocks, wordsPrompt, readWords, photoNeeds, innerBlocks } from "./blockwords";
 import { briefTerms, duplicateTitles, researchedKeywords, seoHead, seoProblems } from "./seobuild";
 import { FOOT_N, isPhone, matchOf, PHONE_LOW, PHONE_MID, PHONE_N, phoneName, readDiffs, readScores, shootSections, VISUAL_TASK, type SectionTarget } from "./visualcheck";
 import { lessonsText, recordLessons } from "./lessons";
@@ -42,7 +44,7 @@ import { brandLogos, integrationsIn } from "./brandlogos";
 import { applyAttrPatch, fillSlots, type AttrPatch } from "./slots";
 import { limiter, runAgent, runAgents, runsText, type AgentRun, type AgentTask } from "./agentpool";
 import { ownerOf, problemsFromChecks, problemsFromGaps, routeProblems, weightOf, type Owner, type Problem } from "./owners";
-import { CLASS_CONTRACT, blueprintLine, componentBatches, designTokens, measuredTypeCss, mirrorSections, motionByCode, lifeByCode, lifeTraits, LIFE_CSS, type LifeTraits, planSlots, stemOf, drawIcons, ICON_RULE, ICON3D_RULE, PANEL_CSS, fetch3d, apply3d, type MirrorSection, type PagePlan, type Tokens, columnPx } from "./teamplan";
+import { CLASS_CONTRACT, blueprintLine, componentBatches, designTokens, measuredTypeCss, mirrorSections, motionByCode, lifeByCode, lifeTraits, LIFE_CSS, CONTRACT_CSS, type LifeTraits, planSlots, stemOf, drawIcons, ICON_RULE, ICON3D_RULE, PANEL_CSS, fetch3d, apply3d, type MirrorSection, type PagePlan, type Tokens, columnPx } from "./teamplan";
 import { readReference, type Reference } from "./slotcheck";
 import { realHomeUrl } from "./botwall";
 
@@ -199,13 +201,17 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
   const tally = startUsageTally();
   // the build's limits (12 Dec: 10 minutes and $4 at most): before each repair round and each look the build checks it still has room for it, from what the last
   // round really cost; a hand-answered queue build is not timed (it waits on a person)
-  const budget = { minutes: Number(process.env.TEAM_MAX_MIN ?? 10) || 10, dollars: Number(process.env.TEAM_MAX_USD ?? 4) || 4 };
+  const budget = { minutes: Number(process.env.TEAM_MAX_MIN ?? 10) || 10, dollars: Number(process.env.TEAM_MAX_USD ?? 1) || 1 };   // $1 a build (14 Dec, the manager's goal); TEAM_MAX_USD raises it
   const timed = chain()[0] !== "queue" && !d.ask;
   const usedMin = () => (Date.now() - t0) / 60000;
   const room = (needMin: number, needUsd: number) => !o.signal?.aborted && (!timed || usedMin() + needMin <= budget.minutes) && (!tally.priced || tally.dollars + needUsd <= budget.dollars);
-  let lastRound = { min: 2, usd: 0.8 }; let budgetNote = "";
+  let lastRound = { min: 2, usd: 0.2 };  let budgetNote = "";   // a repair round answers with edits (about $0.10–0.25), measured after the first round
   const pool = limiter(Number(process.env.TEAM_CONCURRENCY) || 8);   // the provider's rate limit: at most 8 AI calls at once, so the whole first wave (shell, page writers, banner, component batches) starts together; TEAM_CONCURRENCY lowers it
-  const ask: typeof askAI = (opts) => pool(() => (d.ask ?? askRetry)(opts));
+  // repair agents that edit files answer with small edits (EDIT_HELP), not whole files again: the largest saving toward a $1 build (14 Dec)
+  const editing = (c: string) => /^AGENT: repair (layout|shell|banner|components)/.test(c);
+  const ask: typeof askAI = (opts) => pool(() => (d.ask ?? askRetry)({ ...opts, messages: opts.messages.map((m, i) => i === opts.messages.length - 1 && editing(m.content) ? { ...m, content: `${m.content}
+
+${EDIT_HELP}` } : m) }));
   const agent = (name: string) => (text: string) => `AGENT: ${name}\n${text}`;   // the first line names the agent (queue mode: answer by agent)
   const keep = <T>(r: AgentRun<T>) => { runs.push(r as AgentRun<unknown>); return r; };
 
@@ -292,7 +298,9 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
   const bannerKit: Record<string, string> = { glow: "glow", lines: "lines", dust: "dust", video: "videobg", canvas: "mesh", photo: "parallax", "product-screen": "tilt" };
   if ((db.banner.type === "glow" || db.banner.type === "canvas") && db.banner.ground === "dark") bannerKit[db.banner.type] = "shader";   // a dark drawn banner is a real shader on the reference: draw one
   const kitMods = pickKit([...new Set([...(plan.motion ?? []), ...(bannerKit[db.banner.type] ? [bannerKit[db.banner.type]] : []), "reveal", "stagger", "header",
-    ...(db.motion.kinds.some((k) => k !== "fade") ? ["slidein"] : []), ...(mirror.some((m) => m.kind === "logos") || logos.length ? ["orbitlogos"] : [])])]);
+    ...(db.motion.kinds.some((k) => k !== "fade") ? ["slidein"] : []), ...(mirror.some((m) => m.kind === "logos") || logos.length ? ["orbitlogos"] : []),
+    // life by code (14 Dec) adds data-parallax, data-scrub and data-tilt to pages, so their modules must be in the kit
+    ...((t) => [...(t.scroll ? ["parallax", "scrub"] : []), ...(t.pointer ? ["tilt"] : [])])(lifeTraits(study.value?.life))])]);
   const kit = buildKit(kitMods);
   const vend = d.libs === false ? { files: [] as DraftFile[], used: [] as { name: string; global: string; usage: string }[], notes: [] as string[] } : await (async () => { const c = pickLibs(plan.libs); return c.length ? vendorLibs(c) : { files: [] as DraftFile[], used: [], notes: [] as string[] }; })();
   notes.push(...vend.notes);
@@ -304,7 +312,16 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
   // ---------- C: shell, layout per page, banner and component batches, all at once
   const site: Site = { tokens, shell: { css: "", js: "", head: "", header: "", footer: "", extra: [] }, bannerCss: "", componentCss: {}, pages: new Map(), fills: {}, patches: [] };
   const dropped: string[] = [];
-  const batches = componentBatches(slotPlan);
+  // CODE-FIRST HOME PAGE (15 Dec, BUILD_FLOW=blocks): in follow-the-reference mode each home section is a tested block chosen and styled by code from the
+  // reference's measurements (blocks.ts); ONE words call writes all its text. The home page's layout, banner and component agents are not run.
+  const blocksMode = process.env.BUILD_FLOW === "blocks" && mirror.length > 0 && !!study.value!.refRead;
+  const homePlanB = slotPlan.find((p) => p.file === homeFile);
+  const planned = blocksMode && homePlanB ? planBlocks(bpSecs.slice(0, mirror.length), homePlanB.stem, homePlanB.sections.map((x) => x.slot?.key ?? ""), mirror.map((m, i) => (i === 0 ? "banner" : ["card-grid", "section"].includes(m.kind) ? undefined : m.kind))) : [];
+  // inner pages are blocks too: each section takes the look the home page measured for its kind (one design language, no page agents)
+  if (blocksMode) for (const p of slotPlan) if (p.file !== homeFile) planned.push(...innerBlocks({ stem: p.stem, sections: p.sections.map((x) => ({ index: x.index, text: x.text })) }, planned.filter((b) => b.page === homePlanB?.stem), { dark: db.page.darkSections * 2 > db.page.sections, headPx: bpSecs[0]?.heading?.size }));
+  const agentPlan = blocksMode ? [] : slotPlan;
+  if (blocksMode) notes.push(`Code-first pages: ${planned.length} sections on ${new Set(planned.map((b) => b.page)).size} page(s); home page: ${planned.filter((b) => b.page === homePlanB?.stem).length} sections built from tested blocks chosen by code from the reference's measurements (${planned.map((b) => b.params.kind).join(", ")}); one AI call wrote the words.`);
+  const batches = componentBatches(agentPlan);
   // every agent SEES the reference sections it builds (11 Dec: agents given only a text line per section made generic grids where the reference had a framed
   // hero, a list that swaps a picture, a logo arc): one screenshot per reference section, taken once and reused by the visual check after the build
   const homeSecs = slotPlan.find((p) => p.file === homeFile)?.sections ?? [];
@@ -332,7 +349,7 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
       if (g("css/base.css").length < 400 || g("_header.html").length < 40) throw new Error("the shell had no usable stylesheet or header");
       site.shell = { css: g("css/base.css"), js: g("js/main.js"), head: g("_head.html"), header: g("_header.html"), footer: g("_footer.html"), extra: got.files.filter((f) => /^(favicon\.svg|robots\.txt|404\.html)$/.test(f.path)).map((f) => ({ path: f.path, content: f.content })) };
     } },
-    ...slotPlan.map((p): AgentTask<unknown> => ({ agent: `layout:${p.file}`, timeoutMs: 220_000, run: async () => {
+    ...agentPlan.map((p): AgentTask<unknown> => ({ agent: `layout:${p.file}`, timeoutMs: 220_000, run: async () => {
       const imgs = p.file === "index.html" ? desk.slice(0, 4) : [desk[0], desk[Math.floor(desk.length / 2)]].filter(Boolean);
       // the home page writer SEES the reference sections in order, so each section's ground, heading place and spacing follow them (12 Dec: only the slot agents saw them)
       const pageSeen = p.file === homeFile ? refSecShots.filter((x): x is AIImage => !!x).slice(0, 10) : [];
@@ -342,13 +359,27 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
       if (html.replace(/<[^>]+>/g, "").trim().length < 40 && !/data-slot=/.test(html)) throw new Error("the page came back empty");
       site.pages.set(p.file, { html: html.replace(/<\/?(html|head|body|main)[^>]*>/gi, ""), css: got.files.find((f) => f.path.startsWith("css/pages/"))?.content ?? "" });
     } })),
-    { agent: "banner", timeoutMs: 200_000, run: async () => {
+    ...(blocksMode ? [{ agent: "words", timeoutMs: 180_000, run: async () => {
+      const photos = assets.filter((a) => /\.(jpe?g|png|webp)$/i.test(a.path) && !/logo|icon|3d\//i.test(a.path)).map((a) => a.path);
+      let k = 0; const take = () => photos.length ? photos[k++ % photos.length] : "";
+      const { system: ws, user } = wordsPrompt(planned, factText);
+      const r = await ask({ system: ws, messages: [{ role: "user", content: agent("words")(user) }], maxTokens: 12_000, timeoutMs: 170_000 });
+      const words = readWords(r.text, planned, { name: brief.name, services: String(brief.services ?? "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean) });
+      // reviews, figures or logos with nothing true to show become plain cards of the client's own services (never sample quotes or numbers)
+      const services = String(brief.services ?? "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+      for (const b of planned) { const w = words[b.key] ?? { heading: "" }; if (["quotes", "stats", "logos"].includes(b.params.kind) && !w.items?.length) { b.params = { ...b.params, kind: "cards", photo: false, framed: true, cols: Math.min(3, Math.max(2, services.length)), count: services.length }; w.items = services.slice(0, 4).map((t) => ({ title: t })); } words[b.key] = w; }
+      for (const pp of slotPlan) { const mine = planned.filter((b) => b.page === pp.stem); if (!mine.length) continue;
+        site.pages.set(pp.file, { html: mine.map((b) => blockSlotSection(b.key, b.key.endsWith("-banner") ? "banner" : pp.sections.find((x) => x.slot?.key === b.key)?.slot?.kind ?? "section", b.params)).join("\n"), css: "" }); }
+      for (const b of planned) site.fills[b.key] = renderBlock({ key: b.key, params: b.params, content: words[b.key] ?? { heading: "" }, photos: Array.from({ length: photoNeeds(b) }, () => ({ src: take(), alt: b.role || brief.name })).filter((x) => x.src) });
+      site.componentCss["css/blocks.css"] = BLOCKS_CSS;
+    } } as AgentTask<unknown>] : []),
+    ...(blocksMode && !agentPlan.length ? [] : [{ agent: "banner", timeoutMs: 200_000, run: async () => {
       const homeBannerShot = shotOf.get(`${slotPlan.find((p) => p.file === homeFile)?.stem ?? "index"}-banner`) ?? refSecShots[0] ?? null;
-      const list = slotPlan.map((p) => `- slots/${p.stem}-banner.html: ${p.file} (${p.name}): ${p.sections[0].text}${p.sections[0].blueprint ? `\n    reference layout (build it like this): ${p.sections[0].blueprint}` : ""}`).join("\n");
+      const list = agentPlan.map((p) => `- slots/${p.stem}-banner.html: ${p.file} (${p.name}): ${p.sections[0].text}${p.sections[0].blueprint ? `\n    reference layout (build it like this): ${p.sections[0].blueprint}` : ""}`).join("\n");
       const r = await ask({ system, messages: [{ role: "user", prefix: shared, content: agent("banner")(`${briefFor(db, "banner")}\n\nBANNERS TO WRITE:\n${list}${bannerKit[db.banner.type] === "shader" ? "\n\nBANNER MODULE: data-shader (the reference's first screen is a dark, living WebGL shader: put data-shader on the home banner's box, white type on it, no data-glow)" : ""}${homeBannerShot ? `\n\n${SEE}` : ""}\n\n${BANNER_TASK}`), ...(homeBannerShot ? { images: [homeBannerShot] } : desk.length ? { images: desk.slice(0, 2) } : {}) }], maxTokens: 14000, timeoutMs: 190_000 });
       const got = owned("banner", r.text); dropped.push(...got.dropped.map((p) => `banner: ${p}`));
       for (const f of got.files) if (f.path === "css/banner.css") site.bannerCss = f.content; else site.fills[f.path.slice(6, -5)] = f.content;
-    } },
+    } } as AgentTask<unknown>]),
     ...batches.map((b, n): AgentTask<unknown> => ({ agent: `components:${n + 1}`, timeoutMs: 220_000, run: async () => {
       const seen = b.map((s) => shotOf.get(s.key)).filter((x): x is AIImage => !!x).slice(0, 8);
       const mid = seen.length ? seen : desk.slice(Math.max(1, Math.floor(desk.length / 3)), Math.max(1, Math.floor(desk.length / 3)) + 3);
@@ -367,7 +398,7 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
   // ---------- D: merge by code, then the motion agent patches attributes on the merged pages
   const homeSlots = mirror.length ? slotPlan.find((p) => p.file === homeFile)?.sections ?? [] : [];
   const life = lifeTraits(study.value?.life);
-  const measuredCss = (life.hover ? LIFE_CSS + "\n" : life.scroll ? ".media:has(>img[data-parallax]){overflow:hidden}.media>img[data-parallax]{scale:1.12}\n" : "") + PANEL_CSS + measuredTypeCss(db.fonts.heading?.sizePx, mirror.map((m, i) => ({ key: homeSlots[i]?.slot?.key ?? "", h2Px: Number(/\bh2 at (\d+)px/.exec(m.blueprint)?.[1] ?? 0) || undefined })).filter((x) => x.key), db.fonts.heading);
+  const measuredCss = (life.hover ? LIFE_CSS + "\n" : life.scroll ? ".media:has(>img[data-parallax]){overflow:hidden}.media>img[data-parallax]{scale:1.12}\n" : "") + CONTRACT_CSS + PANEL_CSS + measuredTypeCss(db.fonts.heading?.sizePx, mirror.map((m, i) => ({ key: homeSlots[i]?.slot?.key ?? "", h2Px: Number(/\bh2 at (\d+)px/.exec(m.blueprint)?.[1] ?? 0) || undefined })).filter((x) => x.key), db.fonts.heading);
   // 3D icons named by the agents, fetched once from the open-source Fluent set before each merge
   const icons3d = new Map<string, DraftFile | null>();
   const prefetch3d = async (s: Site) => { const text = [...[...s.pages.values()].map((x) => x.html), ...Object.values(s.fills), s.shell.footer].join("\n"); const names = [...text.matchAll(/data-icon3d="([^"]+)"/gi)].map((m) => m[1].toLowerCase().trim()).filter((n) => !icons3d.has(n)); if (names.length) for (const [n, f] of await fetch3d(names, d.fetch3d)) icons3d.set(n, f); };
@@ -419,7 +450,7 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
       for (const f of htmls) { const parts = f.content.split(/data-slot-id="/).slice(1);
         for (const part of parts) { const key = part.slice(0, part.indexOf('"')); const text = part.split("</section>")[0].replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
           const hits = [...new Set(text.match(/\[[A-Za-z][^[\]\n]{0,60}\]/g) ?? [])]; const ow = ownerOfSlot(key);
-          if (hits.length && ow) ps.push({ id: `${f.path}:placeholder-${key}`, severity: "high", what: `The slot ${key} shows bracket placeholders a visitor would see: ${hits.slice(0, 4).join(", ")}`, fix: "Rewrite it with true, general content from the brief: roles without names (\"Senior consultant, business strategy\"), how an engagement runs instead of an invented case, \"fees agreed after the first call\" instead of a price. Never square brackets, invented names, numbers or quotes.", page: f.path, slot: key, owner: ow }); }
+          if (hits.length && ow) ps.push({ id: `${f.path}:placeholder-${key}`, severity: "high", what: `The slot ${key} shows bracket placeholders a visitor would see: ${hits.slice(0, 4).join(", ")}`, fix: "Rewrite it with true, general content from the brief: roles without names (\"Head coach\", \"Senior consultant\"), how working together runs instead of an invented case, \"prices on request\" instead of a price. Never square brackets, invented names, numbers or quotes.", page: f.path, slot: key, owner: ow }); }
         const foot = /<footer[\s\S]*?<\/footer>/i.exec(f.content)?.[0].replace(/<[^>]+>/g, " ").match(/\[[A-Za-z][^[\]\n]{0,60}\]/g);
         if (foot?.length && f.path === home) ps.push({ id: "footer-placeholder", severity: "high", what: `The footer shows bracket placeholders: ${[...new Set(foot)].slice(0, 4).join(", ")}`, fix: "Show only the contact lines the brief gives; leave out a line it does not give. Never square brackets.", page: f.path, owner: "shell" }); }
       ps.push(...duplicateTitles(htmls.map((f) => ({ file: f.path, html: f.content }))).map((x) => ({ ...x, owner: "layout" as Owner }))); }
@@ -557,7 +588,7 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
   for (let round = 1; round <= (cycle === 1 ? 2 : 1) && weightOf(problems) > 0; round++) {
     const routed = routeProblems(problems).filter((r) => repairable.includes(r.owner));
     if (!routed.length) break;
-    if (!room(lastRound.min + 1.5, lastRound.usd + 0.3)) { budgetNote = o.signal?.aborted ? "You stopped the build: no further repair rounds or looks ran." : `Repairs stopped at ${usedMin().toFixed(1)} min and about ${tally.dollars.toFixed(2)} to stay within ${budget.minutes} min and ${budget.dollars} dollars.`; break; }
+    if (!room(lastRound.min + 1.5, lastRound.usd + 0.05)) { budgetNote = o.signal?.aborted ? "You stopped the build: no further repair rounds or looks ran." : `Repairs stopped at ${usedMin().toFixed(1)} min and about ${tally.dollars.toFixed(2)} to stay within ${budget.minutes} min and ${budget.dollars} dollars.`; break; }
     const r0 = { t: Date.now(), usd: tally.dollars };
     step(`Team: repair round ${cycle > 1 ? `${cycle}.` : ""}${round}: ${routed.map((r) => `${r.owner} (${r.problems.length})`).join(", ")} fixing at the same time…`);
     const next: Site = { ...site, shell: { ...site.shell }, componentCss: { ...site.componentCss }, pages: new Map(site.pages), fills: { ...site.fills }, patches: [...site.patches] };
@@ -573,14 +604,14 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
           // a page sent back by eye sees the reference page it is to match
           const pageShots = mine(f).map((x) => /^visual-page-(\d+)$/.exec(x.id)).filter(Boolean).map((m) => innerShots.get(Number(m![1]))).filter((x): x is AIImage => !!x).slice(0, 1);
           const pg = next.pages.get(f)!; const res = await ask({ system, messages: [{ role: "user", prefix: shared, ...(pageShots.length ? { images: pageShots } : {}), content: agent(`repair layout ${f}`)(`${pageShots.length ? `${SEE} The picture is the reference's matching page, its top.\n\n` : ""}PROBLEMS FOUND BY THE CHECKER (fix all of them, change nothing else):\n${list(mine(f))}\n\nTHIS PAGE (${f}); keep every data-slot element exactly as it is and empty:\n=== FILE: ${f} ===\n${pg.html}\n=== END FILE ===${pg.css ? `\n=== FILE: css/pages/${stemOf(f)}.css ===\n${pg.css}\n=== END FILE ===` : ""}\n\nReturn the corrected file(s) in the file format.`) }], maxTokens: 14000, timeoutMs: 190_000 });
-          const got = owned("layout", res.text, { page: f }); const h = got.files.find((x) => x.path === f)?.content;
+          const got = owned("layout", withEdits(res.text, { [f]: pg.html, [`css/pages/${stemOf(f)}.css`]: pg.css }), { page: f }); const h = got.files.find((x) => x.path === f)?.content;
           if (h) next.pages.set(f, { html: h.replace(/<\/?(html|head|body|main)[^>]*>/gi, ""), css: got.files.find((x) => x.path.startsWith("css/pages/"))?.content ?? pg.css });
         } });
       } else if (r.owner === "shell") {
         fixTasks.push({ agent: "repair:shell", timeoutMs: 200_000, retries: 0, run: async () => {
           const files = [["_header.html", next.shell.header], ["_footer.html", next.shell.footer], ["css/base.css", cut(next.shell.css, 24_000)]].map(([pth, c]) => `=== FILE: ${pth} ===\n${c}\n=== END FILE ===`).join("\n");
           const res = await ask({ system, messages: [{ role: "user", prefix: shared, ...(footShot && r.problems.some((x) => /footer/i.test(x.what)) ? { images: [footShot] } : {}), content: agent("repair shell")(`${say}\n\n${briefFor(db, "layout")}\n\nYOUR FILES (the header, the footer and the base stylesheet every page shares):\n${files}\n\nReturn every file you change, in the file format, with the same names.`) }], maxTokens: 14000, timeoutMs: 190_000 });
-          const got = owned("shell", res.text); const g = (pth: string) => got.files.find((f) => f.path === pth)?.content;
+          const got = owned("shell", withEdits(res.text, { "_header.html": next.shell.header, "_footer.html": next.shell.footer, "css/base.css": next.shell.css })); const g = (pth: string) => got.files.find((f) => f.path === pth)?.content;
           next.shell = { ...next.shell, header: g("_header.html") ?? next.shell.header, footer: g("_footer.html") ?? next.shell.footer, css: (g("css/base.css")?.length ?? 0) > 400 ? g("css/base.css")! : next.shell.css };
         } });
       } else if (r.owner === "banner" || r.owner === "components") {
@@ -602,7 +633,7 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
         fixTasks.push({ agent: groups.length > 1 ? `repair:${r.owner} ${gi + 1}` : `repair:${r.owner}`, timeoutMs: 200_000, retries: 0, run: async () => {
           const shown = keys.map((k) => `=== FILE: slots/${k}.html ===\n${next.fills[k] ?? "(empty: write it)"}\n=== END FILE ===`).join("\n") + "\n" + Object.entries(cssFiles).map(([p, c]) => `=== FILE: ${p} ===\n${cut(c, 20_000)}\n=== END FILE ===`).join("\n");
           const res = await ask({ system, messages: [{ role: "user", prefix: shared, ...(seenFix.length ? { images: seenFix } : {}), content: agent(groups.length > 1 ? `repair ${r.owner} ${gi + 1}` : `repair ${r.owner}`)(`${sayG}${seenFix.length ? `\n\n${SEE} Pictures given for: ${keys.filter((k) => shotOf.has(k) && visKeys.has(k)).slice(0, 4).join(", ")}.` : ""}\n\n${briefFor(db, isB ? "banner" : "components")}\n\nYOUR FILES:\n${shown}\n\nReturn every file you change, in the file format, with the same names.`) }], maxTokens: 16000, timeoutMs: 190_000 });
-          for (const f of parseFiles(res.text)) {
+          for (const f of parseFiles(withEdits(res.text, { ...Object.fromEntries(keys.map((k) => [`slots/${k}.html`, next.fills[k] ?? ""])), ...cssFiles }))) {
             if (/^slots\/[\w-]+\.html$/.test(f.path) && keys.includes(f.path.slice(6, -5))) next.fills[f.path.slice(6, -5)] = f.content;
             else if (f.path in cssFiles) { if (isB) next.bannerCss = f.content; else next.componentCss[f.path] = f.content; }
           }
@@ -643,7 +674,7 @@ export async function teamBuild(ref: Ref, brief: Brief, o: TeamOpts = {}): Promi
   // the look after the repairs: only the sections sent back, so the report says what really changed (and a lesson counts as having helped only when its
   // section's score went up)
   let again2: Awaited<ReturnType<typeof look>> = null;
-  if (visual.length && canLook && !room(1, 0.3)) budgetNote ||= o.signal?.aborted ? "You stopped the build: no further repair rounds or looks ran." : `The look after the repairs was skipped to stay within ${budget.minutes} min and ${budget.dollars} dollars.`;
+  if (visual.length && canLook && !room(1, 0.08)) budgetNote ||= o.signal?.aborted ? "You stopped the build: no further repair rounds or looks ran." : `The look after the repairs was skipped to stay within ${budget.minutes} min and ${budget.dollars} dollars.`;
   else if (visual.length && canLook && filesSig(built.files) === sigBefore) notes.push(`Look ${cycle + 1} skipped: the repairs changed nothing on the page.`);
   else if (visual.length && canLook) {
     step(cycle === 1 ? "Team: looking again at the repaired sections…" : `Team: look ${cycle + 1} at the repaired sections…`);

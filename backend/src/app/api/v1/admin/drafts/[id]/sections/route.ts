@@ -9,7 +9,7 @@ import { liveFeedHtml } from "@/lib/livefeed";
 import { insertAt, insertSection, placeSection } from "@/lib/sectioninsert";
 import { repairPage } from "@/lib/sectionfix";
 import { listSections } from "@/lib/sectionstyles";
-import { bindTokens, siteTokens } from "@/lib/sitetokens";
+import { bindTokens, fullWidth, siteFontFaces, siteTokens } from "@/lib/sitetokens";
 import { artFrames, fillPhotos, siteAccent, sitePhotos } from "@/lib/sitephotos";
 import { briefOf, fillContent, siteFacts } from "@/lib/sitecontent";
 import { draftFields } from "@/lib/draftfields";
@@ -37,6 +37,7 @@ export const GET = admin<Ctx>(async (req, c) => {
     icons: { ...ICONS, ...ICONS_MORE },
     photos,
     kit: kitForPreviews(),
+    fonts: cur && page ? siteFontFaces(files, page) : "",   // the site's own font files, so the previews show its headings and text fonts
   });
 }, { superOnly: true });
 
@@ -69,6 +70,7 @@ export const PUT = admin<Ctx>(async (req, c) => {
   }
 
   snippet = bindTokens(snippet, siteTokens(files, d.file));
+  if (d.kind === "section") snippet = fullWidth(snippet);
   if (d.kind === "section") snippet = fillContent(fillPhotos(snippet, sitePhotos(files, d.file)), siteFacts(files, d.file, briefOf(cur.source)));   // this site's photos, name, contact details and pages   // the site's own photos in the new block's picture frames   // the block uses this site's own colour variables, not our blue fallbacks
   if (d.kind === "section") {
     const taken = new Set(files.map((f) => f.path)); let k = 1; const up = "../".repeat(d.file.split("/").length - 1);
@@ -98,9 +100,14 @@ export const PUT = admin<Ctx>(async (req, c) => {
       html = place === "header" ? repairPage(d.file, r.html).html : r.html;   // the new header's skip link needs an id on the page's main area
       where = r.replaced ? ` (replacing the old ${place})` : place === "top" ? " at the top" : "";
     } else {
-      const r = insertSection(file.content, snippet);
-      if (!r.inserted) return fail("Could not find a place to add it on that page", 422);
-      html = r.html;
+      // the end of the page is above the footer (16 Dec, Lumen: a page with no <main> got the new section after its footer, at the very bottom)
+      const foot = listSections(file.content).filter((x) => x.kind === "footer").pop();
+      if (foot) { html = insertAt(file.content, snippet, foot.start); where = " above the footer"; }
+      else {
+        const r = insertSection(file.content, snippet);
+        if (!r.inserted) return fail("Could not find a place to add it on that page", 422);
+        html = r.html;
+      }
     }
   }
   let nextFiles: DraftFile[] = [...files.map((f) => (f.path === d.file ? { ...f, content: html } : f)), ...extra.map((e) => ({ path: e.path, content: e.content }))];

@@ -17,7 +17,7 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
         "/c",
-        "cd /d backend && set AI_PROVIDER=queue&& set BUILD_FLOW=team&& set AI_QUEUE_DIR=.ai-queue-cms&& npx next dev -p 3001"
+        "cd /d backend && set AI_PROVIDER=queue&& set BUILD_FLOW=blocks&& set AI_QUEUE_DIR=.ai-queue-cms&& npx next dev -p 3001"
       ],
       "port": 3001
     },
@@ -86,6 +86,22 @@
         "--silent"
       ],
       "port": 5190
+    },
+    {
+      "name": "atc-travelzone",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "C:/Users/hemal/AppData/Local/Temp/claude/s/098312893868/scratchpad/atc-dev.cmd"],
+      "port": 5330
+    },
+    {
+      "name": "aura-out",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/hemal/AppData/Local/Temp/claude/s/314560149488/scratchpad/serve.js",
+        "C:/Users/hemal/AppData/Local/Temp/claude/s/314560149488/scratchpad/out-aura",
+        "5320"
+      ],
+      "port": 5320
     }
   ]
 }

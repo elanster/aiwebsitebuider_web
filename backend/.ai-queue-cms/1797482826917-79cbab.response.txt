@@ -1,0 +1,11 @@
+{"about.title":"Built for people who bill","about.title2":"so you can get back to work","about.sub":"Ledgerly takes care of invoices, payments and reminders so freelancers and small agencies spend less time chasing money and more time on the work they love.",
+"about.p1":"Ledgerly helps freelancers and small agencies send invoices, get paid online and chase late payments automatically. An invoice goes out in two clicks, and your client can pay it straight away by card or bank transfer.",
+"about.p2":"It is made for people who bill by the project or by the month: designers, developers, writers, consultants and small teams. Quotes, recurring invoices and expenses sit in one place, with reports ready for your accountant.",
+"about.p3":"We believe getting paid should not be awkward. Ledgerly sends polite reminders until the money arrives, so you never have to write the uncomfortable email yourself, and your client relationships stay friendly.",
+"features.title":"Everything you need","features.title2":"to get paid on time","features.sub":"Invoices, quotes, online payments, automatic reminders and reports, working together in one simple app.",
+"contact.title":"Talk to our team","contact.title2":"we are happy to help","contact.sub":"Have a question about Ledgerly or want a quick demo? Send us a message and we will get back to you.",
+"contact.name":"Your name","contact.email":"Email","contact.company":"Company","contact.message":"Message","contact.send":"Send message","contact.reply":"We read every message and will reply by email as soon as we can.",
+"terms.title":"Terms of service","privacy.title":"Privacy policy",
+"about.seo":"Ledgerly is invoicing software for freelancers and small agencies: send invoices in two clicks, get paid online and let reminders chase late payments.",
+"features.seo":"See every Ledgerly feature: invoicing software for freelancers with quotes, card and bank payments, automatic reminders, recurring invoices and reports.",
+"contact.seo":"Contact the Ledgerly team about invoicing software for freelancers and small agencies. Ask a question or book a short demo of the app today."}

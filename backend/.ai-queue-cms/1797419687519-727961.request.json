@@ -1,0 +1,18 @@
+{
+ "id": "1797419687519-727961",
+ "createdAt": "2026-12-16T11:14:47.520Z",
+ "stage": "other",
+ "tier": "main",
+ "think": false,
+ "maxTokens": 6000,
+ "systemFile": "system-f9de176e3e.txt",
+ "webSearch": true,
+ "sourcesHelp": "This request may search the web. End the answer with a line \"=== SOURCES ===\" and then one \"url | title\" line for every page really read; only those count as sources.",
+ "messages": [
+  {
+   "role": "user",
+   "content": "<index>\n# PRODUCT INDEX — Ledgerly\n<!-- Made by the CMS from the form (no index file was uploaded). Download it, add what is missing (services with prices, times and places, photos), and upload it for a fuller site. -->\n\n## 1. Identity\n- Name: Ledgerly\n- What it does: Ledgerly helps freelancers and small agencies send invoices, get paid online and chase late payments automatically. Invoices go out in two clicks, clients pay by card or bank transfer, and polite reminders are sent until the money arrives.\nServices / product: Invoices and quotes\nOnline card and bank payments\nAutomatic payment reminders\nRecurring invoices\nExpense tracking\nReports for your accountant\nFeatures: Testimonials, FAQ section\nAddress: south thamarikulam, kaniyakumari\nPhone: 09500404051\n- Kind: saas\n- Language(s) of the website: English\n\n## 2. Audience\n\n## 3. Features\n\n## 11. Contact and links\n</index>\n<form>\nKind of business: saas\nWhat it does: Ledgerly helps freelancers and small agencies send invoices, get paid online and chase late payments automatically. Invoices go out in two clicks, clients pay by card or bank transfer, and polite reminders are sent until the money arrives.\nServices / product: Invoices and quotes\nOnline card and bank payments\nAutomatic payment reminders\nRecurring invoices\nExpense tracking\nReports for your accountant\nFeatures: Testimonials, FAQ section\nAddress: south thamarikulam, kaniyakumari\nPhone: 09500404051\nWebsite language: English\n</form>\nSearch the web first, then answer.",
+   "images": []
+  }
+ ]
+}

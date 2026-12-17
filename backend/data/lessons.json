@@ -531,6 +531,230 @@
    ],
    "first": "2026-12-14",
    "last": "2026-12-14"
+  },
+  {
+   "id": "L039",
+   "kind": "Business strategy consulting firm",
+   "slot": "steps",
+   "rule": "service rows show real people at work, never text-on-photo concept images",
+   "seen": 1,
+   "helped": 2,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L040",
+   "kind": "Business strategy consulting firm",
+   "slot": "page",
+   "rule": "photo panels show real people at work",
+   "seen": 1,
+   "helped": 3,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L041",
+   "kind": "Business strategy consulting firm",
+   "slot": "phone",
+   "rule": "step cards shrink to their content on phones",
+   "seen": 1,
+   "helped": 2,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L042",
+   "kind": "Business strategy consulting firm",
+   "slot": "section",
+   "rule": "a fact card pairs with a full-height photo",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L043",
+   "kind": "Business strategy consulting firm",
+   "slot": "section",
+   "rule": "photo frames never show another company's logo",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "kora.framer.media"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L044",
+   "kind": "Gym",
+   "slot": "section",
+   "rule": "a dark reference gets a dark page ground",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L045",
+   "kind": "Gym",
+   "slot": "card-grid",
+   "rule": "cards keep the reference's ground",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L046",
+   "kind": "Gym",
+   "slot": "posts",
+   "rule": "text stays readable on its ground",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L047",
+   "kind": "Gym",
+   "slot": "banner",
+   "rule": "a gym hero closes with an angled moving word ribbon in the accent colour",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L048",
+   "kind": "Gym",
+   "slot": "section",
+   "rule": "follow the reference's photo side in split sections",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L049",
+   "kind": "Gym",
+   "slot": "card-grid",
+   "rule": "a services row with one photo per column is photo cards, not steps",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L050",
+   "kind": "Gym",
+   "slot": "card-grid",
+   "rule": "numbered programme rows sit in framed panels with the photo on one side",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L051",
+   "kind": "Gym",
+   "slot": "section",
+   "rule": "a section with only a big photo is a full-width photo band",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L052",
+   "kind": "Gym",
+   "slot": "quotes",
+   "rule": "reviews in a gym reference are two large panels over a photo",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L053",
+   "kind": "Gym",
+   "slot": "posts",
+   "rule": "blog lists in this style are horizontal cards with the photo on the left",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
+  },
+  {
+   "id": "L054",
+   "kind": "Gym",
+   "slot": "page",
+   "rule": "inner page heads in a bold gym style are centred titles over a dark photo",
+   "seen": 1,
+   "helped": 1,
+   "approved": false,
+   "refs": [
+    "progym.framer.website"
+   ],
+   "first": "2026-12-14",
+   "last": "2026-12-14"
   }
  ]
 }

@@ -1,0 +1,1 @@
+You look at pictures from a website template. Answer with JSON only: {"people":[numbers of the pictures that show a person, a face, hands, skin or any human body part]}. Drawings of people count; icons, shapes, objects, plants and buildings do not.

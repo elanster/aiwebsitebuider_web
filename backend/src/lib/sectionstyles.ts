@@ -47,7 +47,10 @@ export function listSections(html: string): SectionInfo[] {
     const h = first(el, ["h1", "h2", "h3"]); const heading = h ? flat(text(h)) : "";
     const cls = (el.attribs.class ?? ""), id = el.attribs.id ?? "";
     const raw = html.slice(a, b + 1);
-    out.push({ index: out.length, tag: el.name, label: (heading || id || cls.split(/\s+/)[0] || el.name).slice(0, 48), kind: kindOf(el.name, id, cls, heading, out.length === 0 || (out.length === 1 && out[0].kind === "header")), start: a, end: b + 1, hash: hashOf(raw) });
+    // 16 Dec (Lumen): a copied site's footer is a plain box, not <footer>: the block with the copyright line is the footer (new sections go above it)
+    let kind = kindOf(el.name, id, cls, heading, out.length === 0 || (out.length === 1 && out[0].kind === "header"));
+    if (kind !== "header" && /©|&copy;|all rights reserved/i.test(raw) && raw.length < 60_000) kind = "footer";
+    out.push({ index: out.length, tag: el.name, label: kind === "footer" && !heading ? "Footer" : !heading && out.length === 0 && (raw.match(/<a\b/g) ?? []).length >= 3 ? "Top bar" : (heading || [id, cls.split(/\s+/)[0]].find((w) => w && /^[a-z]+(-[a-z]+)*$/i.test(w) && !/^(p|part|box|group|div)$/i.test(w.split("-")[0])) || flat(text(el)).split(" ").slice(0, 6).join(" ") || (first(el, ["img", "picture", "video"]) ? "Picture" : el.name)).slice(0, 48), kind, start: a, end: b + 1, hash: hashOf(raw) });
   };
   const walk = (el: Element, depth: number) => {
     for (const c of el.children) {
@@ -60,6 +63,25 @@ export function listSections(html: string): SectionInfo[] {
     }
   };
   walk(body, 0);
+  // 16 Dec (Lumen, a copied Framer page): its sections are plain boxes nested many levels deep, so only 3 blocks were found and a new section
+  // could not be put in the middle. Then the box that holds the most section-like children (each with its own heading) is found, and each of
+  // its children is a block; the blocks found before that lie outside it (top bar, hero, footer) stay.
+  const heads = (n: Element) => !!first(n, ["h1", "h2", "h3"]);
+  if (out.length < 6) {
+    let best: Element | null = null, bestN = 2;
+    const look = (el: Element) => { const kids = el.children.filter((k): k is Element => isEl(k) && !SKIP.has(k.name));
+      const n = kids.filter(heads).length; if (n > bestN) { best = el; bestN = n; } kids.forEach(look); };
+    look(body);
+    if (best) {
+      const b = best as Element; const { startIndex: s0, endIndex: e0 } = pos(b);
+      if (s0 != null && e0 != null) {
+        const keep = out.filter((o) => o.end <= s0 || o.start > e0);
+        out.length = 0; out.push(...keep);
+        for (const k of b.children) if (isEl(k) && !SKIP.has(k.name) && (heads(k) || flat(text(k)).length > 20 || first(k, ["img", "picture", "video"]))) add(k);
+        out.sort((x, y) => x.start - y.start); out.forEach((o, i) => { o.index = i; });
+      }
+    }
+  }
   return out;
 }
 

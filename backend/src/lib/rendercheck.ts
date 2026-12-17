@@ -140,7 +140,8 @@ export class Cdp {
   }
   /** Every command has a time limit, and a closed connection fails what is still waiting: a browser that stopped answering must not freeze the caller forever
       (seen in a long agent run: one look at the site waited more than 10 minutes). */
-  send(method: string, params: Record<string, unknown> = {}, sessionId?: string, timeoutMs = 60_000): Promise<unknown> {
+  // 16 Dec: 2 minutes (60 s ran out on a busy machine and stopped whole builds; a browser that is really stuck still fails)
+  send(method: string, params: Record<string, unknown> = {}, sessionId?: string, timeoutMs = 120_000): Promise<unknown> {
     const id = ++this.id;
     return new Promise((resolve, reject) => {
       if (this.ws.readyState !== WebSocket.OPEN) { reject(new Error("The browser connection is closed.")); return; }
@@ -418,6 +419,11 @@ export async function shootUrl(url: string, o: { allowLocal?: boolean; slices?: 
 /** A started headless browser with one page attached, for callers that drive the page themselves (the reference scan). Returns null when no browser is installed. */
 export type OpenBrowser = { cdp: Cdp; sessionId: string; close: () => Promise<void> };
 export async function openBrowser(profile: string, allowNet = false): Promise<OpenBrowser | null> {
+  // 17 Dec: with several checks side by side (the click test and the motion check) a browser sometimes did not start in time: three tries, a short wait between
+  for (let t = 0; t < 3; t++) { const b = await openBrowserOnce(profile, allowNet); if (b) return b; await new Promise((r) => setTimeout(r, 1500 * (t + 1))); }
+  return null;
+}
+async function openBrowserOnce(profile: string, allowNet = false): Promise<OpenBrowser | null> {
   const bin = await browserPath(); if (!bin) return null;
   let proc: ChildProcess | null = null; let cdp: Cdp | null = null;
   try {

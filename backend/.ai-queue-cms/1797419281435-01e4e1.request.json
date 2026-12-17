@@ -1,0 +1,18 @@
+{
+ "id": "1797419281435-01e4e1",
+ "createdAt": "2026-12-16T11:08:01.439Z",
+ "stage": "other",
+ "tier": "main",
+ "think": false,
+ "maxTokens": 400,
+ "systemFile": "system-3fa6dbaa11.txt",
+ "messages": [
+  {
+   "role": "user",
+   "content": "1 pictures, numbered 1 to 1 in the order given.",
+   "images": [
+    "1797419281435-01e4e1.img0.jpg"
+   ]
+  }
+ ]
+}

@@ -19,7 +19,7 @@ cd backend
 node scripts/ai-queue.cjs list
 node scripts/ai-queue.cjs show <id>
 node scripts/ai-queue.cjs answer <id> <file>
-node scripts/ai-queue.cjs wait
+node scripts/ai-queue.cjs waith
 ```
 
 ## Limits

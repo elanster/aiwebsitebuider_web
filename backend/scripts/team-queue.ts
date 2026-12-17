@@ -18,6 +18,8 @@ process.env.AI_QUEUE_DIR = queue; process.env.AI_QUEUE_TIMEOUT_MIN = process.env
     services: "Shared project boards; Automatic weekly status reports; Time tracking per task",
     notes: "Project management software for small agencies (5 to 50 people). Free plan for up to 3 projects; Team plan $12 per user per month. Start a free trial, no credit card. Taskloom integrates with Slack, Jira, GitHub and Discord.",
     email: "hello@taskloom.test" } as never;
+  // BRIEF_FILE: a test client of your own (JSON with the brief fields), e.g. the gym test of 15 Dec
+  if (process.env.BRIEF_FILE) Object.assign(brief, JSON.parse((await import("node:fs")).readFileSync(process.env.BRIEF_FILE, "utf8")));
   const t0 = Date.now();
   // the field research first, as the real route does (lib/indexresearch.ts): keywords and competitors reach every agent through the index text
   const { applyResearch, researchIndex } = await import("../src/lib/indexresearch");

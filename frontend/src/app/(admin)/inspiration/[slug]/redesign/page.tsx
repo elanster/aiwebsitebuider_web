@@ -152,7 +152,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
   const [logo, setLogo] = useState<Asset | null>(null); const [imgs, setImgs] = useState<Asset[]>([]); const [screens, setScreens] = useState<Asset[]>([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const [touched, setTouched] = useState<Record<string, boolean>>({}); const touch = (k: string) => setTouched((t) => ({ ...t, [k]: true }));
   const [qs, setQs] = useState<Question[] | null>(null); const [qa, setQa] = useState<Record<string, string>>({}); const [qBusy, setQBusy] = useState(false); const [qErr, setQErr] = useState("");
-  const [step, setStep] = useState(0); const [furthest, setFurthest] = useState(0); const [how, setHow] = useState<"fresh" | "clone" | "claude">("claude"); /* one way only: the reference build */ const [demoUrl, setDemoUrl] = useState(""); const [stepText, setStepText] = useState(""); const [oldSite, setOldSite] = useState(""); const [reading, setReading] = useState(false); const [readSummary, setReadSummary] = useState("");
+  const [step, setStep] = useState(0); const [furthest, setFurthest] = useState(0); const [how, setHow] = useState<"fresh" | "clone" | "claude" | "flow">("flow"); /* the clean flow is the only build here: no options to choose (15 Dec); templates are bought, so their shapes, vectors and banner background stay */ const licensed = true; /* one way only: the reference build */ const [demoUrl, setDemoUrl] = useState(""); const [stepText, setStepText] = useState(""); const [oldSite, setOldSite] = useState(""); const [reading, setReading] = useState(false); const [readSummary, setReadSummary] = useState("");
   const [restored, setRestored] = useState(false);
   // "Build like Claude": the big prompt made from this form (readable and editable before the build), and the draft that fills in while the AI works
   const [promptText, setPromptText] = useState(""); const [promptBusy, setPromptBusy] = useState(false); const [liveDraft, setLiveDraft] = useState("");
@@ -212,7 +212,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
       color: f.color, pages: inOrder(f.pages), features: f.features, notes: [how === "claude" ? "" : f.wants.trim(), f.extra, qaNotes].filter(Boolean).join("\n").slice(0, 1200), pains: (f.pains ?? "").slice(0, 1200), different: (f.different ?? "").slice(0, 600), limits: (f.limits ?? "").slice(0, 400), phone: f.phone, email: f.email, whatsapp: f.whatsapp, address: f.address,
       social: f.social, language: f.language, inspiration: `Reference: ${ref?.name}`, fidelity: f.fidelity || "close", imageStyle: f.imageStyle || "reference" };
   };
-  const route = how === "clone" ? "clone" : how === "claude" ? "claude" : "fresh";
+  const route = how === "flow" ? "flow" : how === "clone" ? "clone" : how === "claude" ? "claude" : "fresh";
   /** The big prompt the long AI works from, made from this form. Free (no AI call); the person can read and change it before building. */
   // the answers a prompt was made from: when they change, a prompt the person did not edit is made again at build time instead of sending an old one
   const promptKeyNow = () => JSON.stringify({ b: briefBody(), w: f.wants, e: f.existing, o: oldSite.trim() });
@@ -224,7 +224,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
     catch (x) { setErr((x as Error).message); } finally { setPromptBusy(false); } };
   /** Asks how a background build is going until it ends; also used to pick a build up again after this page was closed. */
   const follow = async (job: string, rt: string, draftId?: string): Promise<string> => {
-    setJobId(job); const limit = rt === "claude" ? 3 * 3600 : 1500;
+    setJobId(job); const limit = rt === "claude" || rt === "flow" ? 3 * 3600 : 1500;   // the clean flow waits on research, words and photos (and on a person in queue mode)
     try {
       for (let waited = 0; ; waited += 3) {
         await new Promise((r) => setTimeout(r, 3000));
@@ -254,7 +254,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
     let s: SavedJob | null = null; try { s = JSON.parse(localStorage.getItem(jobKey(slug)) ?? "null"); } catch { /* nothing saved */ }
     if (!s?.job) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    const saved = s; setBusy(true); setHow(saved.route === "claude" ? "claude" : "fresh"); if (saved.draftId) setLiveDraft(saved.draftId);
+    const saved = s; setBusy(true); setHow(saved.route === "flow" ? "flow" : saved.route === "claude" ? "claude" : "fresh"); if (saved.draftId) setLiveDraft(saved.draftId);
     follow(saved.job, saved.route, saved.draftId).then((id) => { saveJob(null); if (id) { toast("Draft created"); router.push(`/drafts/${id}`); } })
       .catch((x) => { saveJob(null); setErr((x as Error).message); setBusy(false); });
   }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,7 +262,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
     try {
       // an out-of-date prompt the person did not touch is not sent: the server makes it again from the current answers
       const prompt = !promptText || (promptStale && !promptEdited) ? "" : promptText;
-      const d = await api(`/api/v1/admin/inspiration/${slug}/${route}`, { method: "POST", body: { name: f.name.trim(), recolor: true, ...(how === "clone" && demoUrl.trim() ? { demoUrl: demoUrl.trim() } : {}),
+      const d = await api(`/api/v1/admin/inspiration/${slug}/${route}`, { method: "POST", body: how === "flow" ? { name: f.name.trim(), brief: briefBody(), licensed } : { name: f.name.trim(), recolor: true, ...(how === "clone" && demoUrl.trim() ? { demoUrl: demoUrl.trim() } : {}),
         brief: briefBody(), existing: f.existing, colors: f.color2 ? [f.color2] : [], logo: logo ?? undefined, images: imgs, ...(how !== "clone" ? { screens } : {}),
         ...(how === "claude" ? { clientSite: oldSite.trim(), prompt, skills: f.skills, wants: f.wants } : {}) } });
       let id: string = d.id;
@@ -289,9 +289,9 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
     {restored && <div className="card" role="status" style={{ margin: "0 0 18px", maxWidth: 680, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <span>Picked up where you left off — your answers were saved on this device. <small className="mut">(Any logo or photos you&apos;d picked need adding again.)</small></span>
       <button type="button" className="btn sm" onClick={startOver}>Start over instead</button></div>}
-    {busy && <div className="card" role="status" style={{ margin: "14px 0", maxWidth: 680 }}><b>{how === "claude" ? `The AI is studying the reference and building your website. ${teamFlow ? "It takes about 10 minutes at most." : "This usually takes 15 to 35 minutes, depending on the number of pages."} You can keep working: the draft fills in as it goes.` : "The AI is designing your website. This takes 1 to 3 minutes. Please keep this page open."}</b>
+    {busy && <div className="card" role="status" style={{ margin: "14px 0", maxWidth: 680 }}><b>{how === "claude" ? `The AI is studying the reference and building your website. ${teamFlow ? "It takes about 10 minutes at most." : "This usually takes 15 to 35 minutes, depending on the number of pages."} You can keep working: the draft fills in as it goes.` : how === "flow" ? "Building your website in this design: same layout and animations, your words, colours and photos. Every button, tab and card is clicked at the end. You can keep working: the draft opens when it is ready." : "The AI is designing your website. This takes 1 to 3 minutes. Please keep this page open."}</b>
       {liveDraft && <p style={{ margin: "8px 0 0" }}><a className="btn sm" href={`/drafts/${liveDraft}`} target="_blank" rel="noopener noreferrer">Watch the preview</a> <small className="mut">Opens the draft in a new tab; reload it to see the latest.</small></p>}
-      {how === "claude" && jobId && <p style={{ margin: "8px 0 0" }}><button type="button" className="btn sm" onClick={stop}>Stop the build</button> <small className="mut">The AI stops after its current step and the draft keeps what it made. You can close this page: coming back picks the build up again.</small></p>}
+      {(how === "claude" || how === "flow") && jobId && <p style={{ margin: "8px 0 0" }}><button type="button" className="btn sm" onClick={stop}>Stop the build</button> <small className="mut">The AI stops after its current step and the draft keeps what it made. You can close this page: coming back picks the build up again.</small></p>}
       <div className="skel" aria-busy="true" style={{ marginTop: 10 }}><div /><div /></div></div>}
     <style>{".more-box{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:14px 0 0}.more-box>summary{cursor:pointer;font-weight:600;font-size:14px}.more-in{margin-top:12px}"}</style>
     <div className="redesign-wrap" style={{ display: "grid", gridTemplateColumns: "minmax(0,680px) minmax(240px,300px)", gap: 24, alignItems: "start" }}>
@@ -408,7 +408,7 @@ export default function Redesign({ params }: { params: Promise<{ slug: string }>
 
         {/* One way only: the reference build. The person asked for no "fresh" or "copy" choice, so there is nothing to decide here. */}
         {last && <p className="card" style={{ margin: "18px 0 0", padding: 14, fontSize: 14, boxShadow: "none" }}>
-          <b>The AI builds your website in this design.</b> It studies the design you picked page by page, writes every page with your words, photos, colours and logo, then checks its own work and fixes it. {teamFlow ? "About 10 minutes at most" : "About 20 to 40 minutes"}; you can leave this page while it works.</p>}
+          <b>We build your website in this design.</b> Same layout and animations as the design you picked, with your words, colours and photos; at the end every button, tab and card is clicked to check it works. You can leave this page while it works.</p>}
         {/* No kit picker: every build follows all design kits, always (backend/src/lib/designkits.ts defaultKitIds). */}
         {/* No skills box and no prompt box: the build always uses the good design skills and writes its own prompt (backend claudeprompt.ts, defaultskills.ts). Owners only answer about their business. */}
         {busy && (stepText || progress) && <div style={{ margin: "12px 0 0" }}><BuildProgress progress={progress} startedAt={startedAt} step={stepText} /></div>}

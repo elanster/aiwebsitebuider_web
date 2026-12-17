@@ -1,0 +1,85 @@
+page height: reference 28995px, copy 29083px
+ENTER: reference 170, copy 203 | missing in copy 2, only in copy 22
+   missing  screen 25  img:MacMvDOEYGH2i6
+   missing  screen 25  Testimonials
+   extra    screen 1  Home
+   extra    screen 1  About
+   extra    screen 1  Pricing
+   extra    screen 1  Contact
+   extra    screen 1  United Kingdom
+   extra    screen 1  Mo-Th
+   extra    screen 1  Friday
+   extra    screen 1  8:30 am - 5:00 pm
+   extra    screen 1  8:30 am - 2:00 pm
+   extra    screen 1  away
+SCROLL: reference 38, copy 48 | missing in copy 1, only in copy 7
+   missing  screen 9  Services
+   extra    screen 4  img:mIAQ5shvxRBzH3
+   extra    screen 4  img:mIAQ5shvxRBzH3
+   extra    screen 30  img:MacMvDOEYGH2i6
+   extra    screen 30  Full Name*
+   extra    screen 30  Phone*
+   extra    screen 32  Contact
+   extra    screen 32  img:eMMGWsvLCva2DX
+STICKY: reference 37, copy 37 | missing in copy 1, only in copy 1
+   missing  screen 9  Services
+   extra    screen 19  img:JXqFIOpN9axLWQ
+LOOP: reference 0, copy 0 | missing in copy 0, only in copy 0
+NOT IN COPY (text / picture on the reference, not found in the copy): 192
+   screen 1  <img> img:4nML95BlVo8FLM
+   screen 1  <a> Service
+   screen 1  <a> Transformation
+   screen 1  <a> Blog
+   screen 1  <p> Details Pages
+   screen 1  <a> TransformationDetails
+   screen 1  <a> Blog Details
+   screen 1  <a> Remix/Get this
+   screen 1  <a> Template Free
+   screen 1  <a> Suite 9 Marsh Street Bristol, BS 55A
+   screen 1  <img> img:UXeKwI1OCwhS6T
+   screen 1  <p> one step
+   screen 1  <p> Reserve your appointment online or drop by our studio — whichever works best for
+   screen 1  <h1> Your  [enter]
+   screen 1  <h1> smile  [enter]
+   screen 1  <h1> deserves  [enter]
+   screen 1  <p> Cosmetic, restorative & family dentistry — same-week appointments.  [enter]
+   screen 2  <h3> Comfort, Trust &  [enter]
+   screen 2  <h3> Results  [enter]
+   screen 3  <h4> We're a team of dentists, hygienists, and care coordinators who believe one thin  [enter]
+   screen 3  <span> 0+  [enter]
+   screen 3  <span> 0k+  [enter]
+   screen 3  <p> Smiles Transformed
+   screen 3  <span> 0%  [enter]
+   screen 3  <p> Patient Retention
+   screen 4  <p> Dental Solution  [enter]
+   screen 4  <h4> No matter the concern, we craft your plan.  [enter]
+   screen 4  <h3> Missing Tooth  [enter,scroll,sticky]
+   screen 4  <h3> Chipped Tooth  [scroll,sticky]
+   screen 5  <h3> Gum Recession  [sticky,scroll]
+TAGS (reference → copy):
+   section: 0 → 5
+   h2: 6 → 18
+   h3: 30 → 69
+   h4: 10 → 27
+   h5: 34 → 75
+   h6: 16 → 68
+   p: 142 → 358
+   a: 54 → 129
+   button: 1 → 18
+   img: 102 → 261
+   svg: 6 → 61
+   form: 1 → 3
+   input: 18 → 46
+   textarea: 1 → 3
+   select: 2 → 6
+   label: 6 → 18
+   ul: 0 → 5
+   li: 0 → 22
+   iframe: 1 → 0
+   link to #: 0 → 101
+   link with no href: 0 → 1
+HEAD (reference → copy):
+   lang: en → English
+   canonical: 1 → 0
+   structured data: 0 → 2
+   robots: 1 → 0

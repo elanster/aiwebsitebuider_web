@@ -6,6 +6,8 @@
 export type SiteType = { id: string; match: RegExp; sections: string };
 
 export const SITE_TYPES: SiteType[] = [
+  // 14 Dec (Progym build): a gym matched nothing and fell through to "business", so it got office, meeting and puppy photos and generic sections
+  { id: "fitness", match: /\b(gym|fitness|crossfit|personal train\w*|strength and conditioning|boxing|martial arts?|yoga|pilates|bootcamp|sports club|athletic club)\b/i, sections: "classes or training programmes, membership plans with what each includes, coaches with their specialities, the first visit, the timetable or opening hours, member results only if supplied, contact and location" },
   { id: "church", match: /church|parish|chapel|ministry|mosque|temple|synagogue|congregation|fellowship/i, sections: "service or meeting times, plan a visit (address, parking, what to expect), about and beliefs, ministries or groups, sermons or media, events, giving, contact" },
   // 14 Dec: an architecture studio matched "agency" (the word studio), so it got marketing sections and "creative team meeting" photos
   { id: "architecture", match: /architect|interior design|construction|builders?\b|renovation|home extension|loft conversion|joinery|carpent/i, sections: "selected projects with photos, services by project type, how we work (process), about the architect or team, planning and approvals, client words, contact or first consultation" },
@@ -119,6 +121,7 @@ export function serviceQueries(services: string, max = 8, kind?: string): { name
     .filter((n, i, a) => a.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i)
     // an abstract service ("Private events", "Workshops & music", "Consulting") is not a thing a free photo library can show: its search
     // returned a Renaissance painting, a train museum and a game screenshot. Those places use the general photos instead.
+    .filter((n) => !/\b(strateg\w*|improvement|leadership|change|entry|management|growth|planning|transformation|compliance|analysis|optimi[sz]\w*|operations)\b/i.test(n))   // 14 Dec (Kora build 4): "Market entry" found a house door and a Christmas market, "Operations improvement" a PLAN-DO-CHECK chalk graphic
     .filter((n) => !/\b(events?|workshops?|music|private|services?|consult\w*|support|booking|membership|plans?|packages?|classes?|lessons?|tours?|delivery|catering|hire|rental|applications?|permits?|approvals?|regulations?|advice|surveys?)\b/i.test(n))
     .slice(0, max)
     .map((name) => {
@@ -140,8 +143,13 @@ const photoQueriesForKind = (kind: string | undefined): string[] => {
     case "church": return [`${k || "church"} interior`, `${k || "church"} congregation`, `${k || "church"} community gathering`, `${k || "church"} prayer`, `${k || "church"} children`, `${k || "church"} worship`];
     case "saas": case "ecommerce": case "portfolio": return [];
     case "architecture": return ["modern house exterior", "bright living room interior", "modern wooden house", "architect drawing plans", "modern kitchen interior", "minimal office interior", "brick house facade"];
-    case "agency": return [...(k ? [k] : []), "design studio workspace", "creative team meeting", "designer desk sketches"];
+    // 14 Dec (Kora build 5): a strategy consulting firm got "design studio" and "designer desk sketches" photos: a photography studio and handwriting art.
+    // Consulting, advisory, legal and accounting firms show people meeting and working; design and marketing agencies keep the studio photos
+    case "agency": return /consult|advis|strateg|account|legal|law|financ|management|recruit/i.test(kind ?? "")
+      ? [...(k ? [k] : []), "business meeting", "consultant client meeting", "team workshop whiteboard", "business people office", "colleagues discussing project", "modern office interior"]
+      : [...(k ? [k] : []), "design studio workspace", "creative team meeting", "designer desk sketches"];
     case "healthcare": return [...(k ? [k, `${k} treatment`] : []), "clinic reception", "doctor patient consultation", "medical team"];
+    case "fitness": return [...(k ? [k] : []), "gym workout", "strength training barbell", "personal trainer coaching", "group fitness class", "gym interior equipment", "athlete training"];
     case "restaurant": return [...(k ? [k] : []), "restaurant interior", "chef kitchen cooking", "food table sharing"];
     default: if (/\b(art|gallery|museum|exhibition|paintings?|sculpture|handicrafts?|crafts?|artisans?)\b/i.test(kind ?? "")) return [...(k ? [k] : []), "art gallery interior", "painting on wall", "sculpture museum", "handmade craft"];
       return [...(k ? [k] : []), "small business team office", "office meeting table", "shop owner working"];

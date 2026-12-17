@@ -38,7 +38,7 @@ export const chain = (): Prov[] => {
   return [...(forced && base.includes(forced) ? [forced] : []), ...base].filter((p, i, a) => a.indexOf(p) === i && has[p]());
 };
 export const anthropicModel = (tier: AITier) => tier === "small"
-  ? (process.env.ANTHROPIC_SMALL_MODEL || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5")
+  ? (process.env.ANTHROPIC_SMALL_MODEL || "claude-haiku-5-5")   // small jobs (colour tokens, short checks) on the cheapest model by default (14 Dec, the $1 build)
   : tier === "strong" ? (process.env.ANTHROPIC_STRONG_MODEL || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5")
   : (process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5");
 export const geminiModel = (tier: AITier) => tier === "small"
@@ -210,6 +210,18 @@ export type AgentUsage = { calls: number; input: number; output: number; cached:
 /** `agents` splits the same count by the team-build agent that made each call (withAgent); calls outside any agent are not listed there. */
 export type UsageTally = { calls: number; input: number; output: number; cached: number; dollars: number; priced: boolean; models: Record<string, number>; agents?: Record<string, AgentUsage> };
 const tallies = new AsyncLocalStorage<UsageTally>();
+const seenPrefix = new WeakMap<UsageTally, Set<string>>();
+/** An estimate of what a call would use on a paid model: 4 characters a token, about 700 tokens a picture (section shots are about 720 by 550 pixels), and the system prompt and the shared prefix each counted as a cache read after the first call of the build that sent them. */
+export function estimateUsage(system: string, messages: AIMessage[], answer: string): AIUsage {
+  const chars = system.length + messages.reduce((n, m) => n + m.content.length + (m.prefix?.length ?? 0), 0);
+  const pics = messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
+  const t = tallies.getStore(); let cached = 0;
+  if (t) { const seen = seenPrefix.get(t) ?? new Set<string>(); seenPrefix.set(t, seen);
+    // the paid call caches the system prompt and, after it, the shared prefix (askAnthropic sets a cache mark on each): a repeat of either is a cache read
+    const ks = createHash("sha1").update(system).digest("hex"); if (seen.has(ks)) cached += Math.round(system.length / 4); else seen.add(ks);
+    for (const m of messages) if (m.prefix) { const k = createHash("sha1").update(system + m.prefix).digest("hex"); if (seen.has(k)) cached += Math.round(m.prefix.length / 4); else seen.add(k); } }
+  return { input: Math.round(chars / 4) + pics * 700, output: Math.round(answer.length / 4), cached };
+}
 const agentLabel = new AsyncLocalStorage<string>();
 /** Runs `fn` as the named agent: every AI call inside it, at any depth, is also counted under that agent, so the report gives the cost per agent. */
 export const withAgent = <T>(agent: string, fn: () => Promise<T>): Promise<T> => agentLabel.run(agent, fn);
@@ -253,7 +265,10 @@ export async function askAI(opts: { system: string; messages: AIMessage[]; maxTo
     try {
       const r = await untilStopped(call(p));
       void logCall({ ...base, ms: Date.now() - t0, ok: !!r.text.trim(), truncated: r.truncated, usage: r.usage, answerChars: r.text.length });
-      addUsage(base.model, r.usage);
+      // queue mode is free, but a build tested there should still say what it WOULD cost: tokens are estimated (4 characters a token, about 1,100 a picture,
+      // the shared prefix read from cache after its first use) and priced as the Anthropic model of the same tier (14 Dec: the $1-a-build goal is tested free)
+      if (p === "queue") addUsage(`queue~${anthropicModel(tier)}`, estimateUsage(opts.system, opts.messages, r.text));
+      else addUsage(base.model, r.usage);
       if (!r.text.trim()) throw new BusyError("The AI service returned an empty answer. Try again."); return r;
     } catch (e) { if (!(e instanceof BusyError && /empty answer/.test((e as Error).message))) void logCall({ ...base, ms: Date.now() - t0, ok: false, error: (e as Error).name + ": " + String((e as Error).message).slice(0, 300) }); throw e; }
   };

@@ -114,3 +114,30 @@ An EDIT block may hold several FIND/REPLACE pairs; something repeated on every p
   if (!checked.ok) throw new Error(truncated ? "The website was too long for one go. Try fewer pages." : checked.error);
   return checked.files;
 }
+
+/** A repair answer's EDIT blocks laid over the files they name, returned as whole FILE blocks after the answer, so code that reads FILE blocks takes
+    them unchanged (14 Dec, the $1 build: repairs rewrote whole files, about a third of a build's cost; a few FIND/REPLACE pairs cost a fraction).
+    `current` holds the full files the agent was shown. A file the answer also sends whole keeps the whole one; a FIND not found is skipped. */
+export function withEdits(answer: string, current: Record<string, string>): string {
+  const whole = new Set(parseFiles(answer).map((f) => f.path));
+  const changed = new Map<string, string>();
+  for (const e of parseEdits(answer)) {
+    if (whole.has(e.path) || !(e.path in current)) continue;
+    const now = changed.get(e.path) ?? current[e.path];
+    const at = now.indexOf(e.find); if (at < 0) continue;
+    changed.set(e.path, now.slice(0, at) + e.replace + now.slice(at + e.find.length));
+  }
+  return changed.size ? `${answer}\n\n${serialize([...changed].map(([path, content]) => ({ path, content })))}` : answer;
+}
+
+/** Told to every repair agent that edits files: answer with small edits unless most of a file changes. */
+export const EDIT_HELP = `HOW TO ANSWER: send only what changes, as edits. For each file you change:
+=== EDIT: path/of/file ===
+<<<<<<< FIND
+exact text copied from the file as shown (a few lines, unique in the file)
+=======
+the new text
+>>>>>>> REPLACE
+=== END EDIT ===
+Several FIND/REPLACE pairs may sit in one EDIT block. To add new CSS rules, FIND the file's last rule and REPLACE it with itself plus the new rules.
+Send a whole file (=== FILE: … === … === END FILE ===) only when you rewrite most of it.`;

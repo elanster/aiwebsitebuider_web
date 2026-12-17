@@ -48,7 +48,7 @@ type ClaudeSource = { state?: string; at?: string; job?: string; error?: string;
 export const GET = admin<Ctx>(async (req, _c, user) => {
   const q = new URL(req.url).searchParams;
   // which build the form starts, so it can show the right time: the team build is held to 10 minutes, the long build takes 20 to 40
-  if (q.get("flow")) return json({ team: process.env.BUILD_FLOW === "team" });
+  if (q.get("flow")) return json({ team: process.env.BUILD_FLOW === "team" || process.env.BUILD_FLOW === "blocks" });
   const draftId = q.get("draft");
   if (draftId) {
     // the page was closed or reloaded: find the build of this draft again
@@ -108,7 +108,7 @@ export const POST = admin<Ctx>(async (req, c, user) => {
     return json({ prompt: buildClaudePrompt(promptArgs), researchAtBuild: !hasIndex && d.research && hasAiKey(), estimate: estimateBuild({ pages: d.brief.pages.length, screens: d.screens.length, images: d.images.length, hasSkills: true, model }) });
   }
   // BUILD_FLOW=team: the CMS form builds with the specialist agents (lib/teambuild.ts), which need only an AI key, not the long-build agent
-  const team = process.env.BUILD_FLOW === "team" && !resume;
+  const team = (process.env.BUILD_FLOW === "team" || process.env.BUILD_FLOW === "blocks") && !resume;
   if (!team && !agentProvider()) return fail("Build like Claude needs the AI key: add ANTHROPIC_API_KEY (and ANTHROPIC_STRONG_MODEL=claude-opus-5-5) to the backend settings.", 422);
   if (await hit(`claude:${user.id}`, 6, 3_600_000)) return fail("Limit reached: 6 builds like this per hour. Try again later.", 429);
 

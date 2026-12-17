@@ -26,7 +26,8 @@ export async function researchKitText(): Promise<string> {
    which the build reads as "hide it or show a [placeholder]". The headings avoid the words parseProductIndex uses to recognise sections. */
 
 export const RESEARCH_HEAD = "## 17. Field research — topics and wording only, never facts about this client";
-export const MISSING_HEAD = "## 18. Still missing — never invent these: hide them or show a [placeholder]";
+// 14 Dec: the old heading said 'or show a [placeholder]', which agents copied into pages as visible brackets
+export const MISSING_HEAD = "## 18. Still missing — never invent these: leave them out or write true, general content around them";
 
 const gapSchema = z.object({
   section: z.string().trim().max(60).default("10"),
@@ -40,17 +41,21 @@ const suggestionSchema = z.object({
   text: z.string().trim().min(3).max(400),
   why: z.string().trim().max(300).default(""),
 });
+/* 16 Dec (Ironworks Gym build): ONE customer sentence of 250 letters made the whole research fail ("too_big", maximum 240) and the build went on
+   without it. Too long texts and too long lists are now cut to size instead of throwing the research away. */
+const cut = (n: number) => z.string().trim().transform((t) => t.slice(0, n));
+const upTo = <T extends z.ZodTypeAny>(item: T, n: number) => z.array(item).transform((a) => a.slice(0, n));
 export const researchSchema = z.object({
-  field: z.string().trim().max(400).default(""),
-  customers: z.array(z.string().trim().max(240)).max(10).default([]),
-  customerQuestions: z.array(z.string().trim().max(220)).max(14).default([]),
-  competitorSections: z.array(z.string().trim().max(180)).max(14).default([]),
-  keywords: z.array(z.string().trim().max(60)).max(16).default([]),
-  trustSignals: z.array(z.string().trim().max(220)).max(10).default([]),
+  field: cut(400).default(""),
+  customers: upTo(cut(240), 10).default([]),
+  customerQuestions: upTo(cut(220), 14).default([]),
+  competitorSections: upTo(cut(180), 14).default([]),
+  keywords: upTo(cut(60), 16).default([]),
+  trustSignals: upTo(cut(220), 10).default([]),
   /** real competitors found in the search: kept only when their address is one of the pages the search returned, so none is invented */
-  competitors: z.array(z.object({ name: z.string().trim().min(2).max(80), url: z.string().trim().max(300), shows: z.string().trim().max(240).default(""), missing: z.string().trim().max(240).default("") })).max(6).default([]),
-  suggestions: z.array(suggestionSchema).max(24).default([]),
-  gaps: z.array(gapSchema).max(24).default([]),
+  competitors: upTo(z.object({ name: z.string().trim().min(2).transform((t) => t.slice(0, 80)), url: z.string().trim().max(300), shows: cut(240).default(""), missing: cut(240).default("") }), 6).default([]),
+  suggestions: upTo(suggestionSchema, 24).default([]),
+  gaps: upTo(gapSchema, 24).default([]),
 });
 export type Research = z.infer<typeof researchSchema>;
 export type Gap = z.infer<typeof gapSchema> & { id: string; source: "index" | "research" };
@@ -154,7 +159,7 @@ export type ApplyInput = { base: string; research?: Partial<Research>; accepted?
 /** Writes the final index: answers into their sections, the field research and accepted suggestions under ## 17, what is still missing under ## 18. Deterministic, no AI. */
 export function applyResearch(i: ApplyInput): string {
   let text = i.base.replace(new RegExp(`\\n?${RESEARCH_HEAD.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*?(?=\\n## (?!17\\.)|$)`), "")
-    .replace(new RegExp(`\\n?${MISSING_HEAD.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*?(?=\\n## (?!18\\.)|$)`), "");
+    .replace(/\n?## 18\. Still missing — never invent these[^\n]*[\s\S]*?(?=\n## (?!18\.)|$)/, "");   // old and new heading alike
   const bySection = new Map<string, string[]>();
   for (const a of i.answers ?? []) {
     const v = line(a.answer); if (!v) continue;

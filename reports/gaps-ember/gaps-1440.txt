@@ -1,0 +1,75 @@
+page height: reference 16187px, copy 16245px
+ENTER: reference 126, copy 132 | missing in copy 9, only in copy 5
+   missing  screen 13  img:ZWBpVNNrgVu7td
+   missing  screen 13  img:SXjnHKqpMWDieI
+   missing  screen 14  img:81xeyHdIbw7e52
+   missing  screen 14  drawing
+   missing  screen 14  drawing
+   missing  screen 16  drawing
+   missing  screen 16  drawing
+   missing  screen 16  KITCHEN
+   missing  screen 16  drawing
+   extra    screen 1  img:EwJGgrghh3oIXU
+   extra    screen 11  Rosemary,
+   extra    screen 11  olive,
+   extra    screen 16  VIEW ALL
+   extra    screen 16  VIEW ALL
+SCROLL: reference 42, copy 16 | missing in copy 4, only in copy 0
+   missing  screen 7  Honey,
+   missing  screen 13  img:ZWBpVNNrgVu7td
+   missing  screen 13  img:SXjnHKqpMWDieI
+   missing  screen 14  img:81xeyHdIbw7e52
+STICKY: reference 39, copy 35 | missing in copy 1, only in copy 2
+   missing  screen 7  Honey,
+   extra    screen 11  Rosemary,
+   extra    screen 11  olive,
+LOOP: reference 0, copy 0 | missing in copy 0, only in copy 0
+NOT IN COPY (text / picture on the reference, not found in the copy): 151
+   screen 1  <a> AVELINE
+   screen 1  <p> An exquisite journey of flavor, where refined ingredients, thoughtful technique,
+   screen 2  <h2> An exquisite  [enter]
+   screen 2  <h2> journey of flavor, where refined ingredients  [enter]
+   screen 2  <h5> Since 2014  [enter]
+   screen 2  <p> An exquisite journey of flavor, where refined ingredients, thoughtful technique,  [enter]
+   screen 2  <p> LEARN MORE
+   screen 2  <p> LEARN MORE
+   screen 3  <p> DINING EXPERIENCE  [enter]
+   screen 3  <h2> An exquisite  [enter]
+   screen 3  <h2> journey  [enter]
+   screen 3  <h4> CHEF'S TABLE
+   screen 4  <p> DATE
+   screen 4  <h5> 30.06.26
+   screen 4  <h5> $125
+   screen 4  <p> RESERVE NOW
+   screen 4  <p> RESERVE NOW
+   screen 4  <p> An intimate seasonal menu presented course by course, with thoughtful pairings a
+   screen 3  <h4> CINEMA SUPPER
+   screen 4  <p> DATE
+   screen 4  <h5> 25.06.26
+   screen 4  <h5> Screen
+   screen 4  <h5> $95
+   screen 4  <p> RESERVE NOW
+   screen 4  <p> RESERVE NOW
+   screen 4  <p> A late-evening film, shared plates, and relaxed conversation in a setting design
+   screen 4  <p> FEATURED MENU  [enter]
+   screen 4  <h2> CATERING,THE AVELINE WAY  [enter]
+   screen 4  <p> From intimate dinners to large celebrations, every detail is prepared  [enter]
+   screen 4  <p> with warmth, precision, and genuine hospitality.  [enter]
+TAGS (reference → copy):
+   h1: 10 → 17
+   h2: 17 → 31
+   h4: 6 → 15
+   h5: 11 → 17
+   p: 135 → 235
+   a: 39 → 73
+   img: 42 → 73
+   svg: 16 → 22
+   iframe: 1 → 0
+   link to #: 0 → 47
+   link with no href: 0 → 1
+HEAD (reference → copy):
+   lang: en → English
+   og:image: 1 → 0
+   canonical: 1 → 0
+   structured data: 0 → 1
+   robots: 1 → 0

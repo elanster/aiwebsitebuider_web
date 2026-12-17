@@ -1,0 +1,533 @@
+{
+ "url": "https://progym.framer.website/",
+ "height": 11252,
+ "libs": [
+  "Framer motion"
+ ],
+ "sections": [
+  {
+   "i": 1,
+   "y": 102,
+   "h": 880,
+   "tag": "header",
+   "cls": "framer-h55zyf",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "left heading, 2 columns",
+   "eyebrow": "WELCOME TO PROGYM (label)",
+   "heading": {
+    "tag": "H1",
+    "text": "IMPROVE YOUR HEALTH, AND STRENGTH",
+    "size": 128,
+    "weight": 600,
+    "accents": [
+     "HEALTH, (#e3ff04)"
+    ],
+    "align": "start"
+   },
+   "groups": [
+    {
+     "n": 9,
+     "w": 791,
+     "h": 105,
+     "has": [
+      "title"
+     ],
+     "sample": "WEALTH IS GOOD FOR HEALTH /",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left",
+      "title": {
+       "px": 64,
+       "weight": 400,
+       "font": "Oswald",
+       "upper": true,
+       "color": "#090909"
+      }
+     }
+    },
+    {
+     "n": 9,
+     "w": 791,
+     "h": 105,
+     "has": [
+      "title"
+     ],
+     "sample": "WEALTH IS GOOD FOR HEALTH /",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left",
+      "title": {
+       "px": 64,
+       "weight": 400,
+       "font": "Oswald",
+       "upper": true,
+       "color": "#090909"
+      }
+     }
+    }
+   ],
+   "media": [
+    "WIDE picture 1440x880 bleeding off the right edge"
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [
+    "angled moving strip"
+   ],
+   "motion": [
+    "running: scripted"
+   ],
+   "buttons": [
+    "\"JOIN CLASS\" (rounded 0px, filled #e3ff04)"
+   ]
+  },
+  {
+   "i": 2,
+   "y": 982,
+   "h": 956,
+   "tag": "section",
+   "cls": "framer-1dvazkk",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "left heading",
+   "eyebrow": "ABOUT US (label)",
+   "heading": {
+    "tag": "H3",
+    "text": "We Have Lot Of Experience Gym Training Goals.",
+    "size": 48,
+    "weight": 600,
+    "accents": [],
+    "align": "start"
+   },
+   "groups": [],
+   "media": [
+    "picture 620x700 on the left \"man in white tank top holding bumper pla\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": [
+    "\"MORE ABOUT US\" (rounded 0px, filled #e3ff04)"
+   ]
+  },
+  {
+   "i": 3,
+   "y": 1938,
+   "h": 780,
+   "tag": "section",
+   "cls": "framer-14erh2v",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "left heading, 4 columns",
+   "eyebrow": "OUR SERVICES (label)",
+   "heading": {
+    "tag": "H3",
+    "text": "Fitness Journey At Progym Your Future & Fitness",
+    "size": 48,
+    "weight": 600,
+    "accents": [],
+    "align": "start"
+   },
+   "groups": [],
+   "media": [
+    "picture 326x249 on the left \"person in gray shirt holding black dumbb\"",
+    "picture 326x249 on the left \"Personal Training\"",
+    "picture 326x249 on the right \"Outdoor Classes\"",
+    "picture 326x249 on the right \"man in black tank top and gray shorts ho\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": []
+  },
+  {
+   "i": 4,
+   "y": 2718,
+   "h": 3264,
+   "tag": "section",
+   "cls": "framer-g2i3we",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "centred heading",
+   "eyebrow": "FITNESS TRAINING (label)",
+   "heading": {
+    "tag": "H3",
+    "text": "Achieve Your Fitness Goals At Our Gym.",
+    "size": 48,
+    "weight": 600,
+    "accents": [],
+    "align": "center"
+   },
+   "groups": [],
+   "media": [
+    "picture 564x477 on the left \"Gym Marketing Made Easy\"",
+    "picture 564x477 on the left \"Simple Steps to Digital Gym Marketing\"",
+    "picture 564x477 on the left \"Step-by-Step Fitness Marketing\"",
+    "picture 564x477 on the left \"Digital Gym Growth Guide\"",
+    "picture 564x477 on the left \"Smart Marketing for Gyms\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [
+    "sticky part"
+   ],
+   "buttons": [
+    "\"LEARN MORE\" (rounded 0px, filled #020202)",
+    "\"LEARN MORE\" (rounded 0px, filled #020202)",
+    "\"LEARN MORE\" (rounded 0px, filled #020202)",
+    "\"LEARN MORE\" (rounded 0px, filled #020202)"
+   ]
+  },
+  {
+   "i": 5,
+   "y": 5982,
+   "h": 1042,
+   "tag": "section",
+   "cls": "framer-907o1u",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "left heading",
+   "groups": [],
+   "media": [
+    "WIDE picture 1440x850 bleeding off the right edge"
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": []
+  },
+  {
+   "i": 6,
+   "y": 7024,
+   "h": 922,
+   "tag": "section",
+   "cls": "framer-1izqeas",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "left heading, 5 columns",
+   "eyebrow": "TEAM MEMBERS (label)",
+   "heading": {
+    "tag": "H3",
+    "text": "Meet Our Top-Rated Gym Instructors",
+    "size": 48,
+    "weight": 600,
+    "accents": [],
+    "align": "start"
+   },
+   "groups": [
+    {
+     "n": 5,
+     "w": 320,
+     "h": 523,
+     "has": [
+      "picture",
+      "title",
+      "text",
+      "link or button",
+      "list of 3",
+      "a coloured shape behind it"
+     ],
+     "sample": "Gym Trainer Guy Hawkins",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left",
+      "title": {
+       "px": 24,
+       "weight": 600,
+       "font": "Oswald",
+       "upper": false,
+       "color": "#ffffff"
+      },
+      "text": {
+       "px": 16,
+       "color": "#ffffff"
+      },
+      "pic": {
+       "ratio": 0.73,
+       "full": true,
+       "where": "top",
+       "radius": 0
+      },
+      "button": {
+       "kind": "link",
+       "radius": 0
+      }
+     }
+    }
+   ],
+   "media": [
+    "picture 320x440 on the left \"a man in a black tank top posing for a p\"",
+    "picture 320x440 on the left \"a man in a white shirt\"",
+    "picture 320x440 on the right \"a man holding a pair of scissors in his \"",
+    "picture 320x440 on the right \"Kathryn Murphy\"",
+    "picture 320x440 on the right \"Eleanor Pena\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [
+    "slider or carousel"
+   ],
+   "motion": [],
+   "buttons": [
+    "\"\" (pill, outlined)",
+    "\"\" (pill, outlined)"
+   ]
+  },
+  {
+   "i": 7,
+   "y": 7946,
+   "h": 1032,
+   "tag": "section",
+   "cls": "framer-1o6in88",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "centred heading, 3 columns",
+   "eyebrow": "OUR PRICING (label)",
+   "heading": {
+    "tag": "H3",
+    "text": "Effective & flexible pricing",
+    "size": 48,
+    "weight": 600,
+    "accents": [],
+    "align": "center"
+   },
+   "groups": [],
+   "media": [],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": [
+    "\"CHOOSE YOUR PLAN\" (pill, filled #101010)",
+    "\"CHOOSE YOUR PLAN\" (pill, filled #101010)",
+    "\"CHOOSE YOUR PLAN\" (pill, filled #101010)"
+   ]
+  },
+  {
+   "i": 8,
+   "y": 8978,
+   "h": 850,
+   "tag": "div",
+   "cls": "framer-1kyv1k0",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "left heading",
+   "eyebrow": "TESTIMONIALS (label)",
+   "heading": {
+    "tag": "H3",
+    "text": "Happy Users Feedback",
+    "size": 48,
+    "weight": 600,
+    "accents": [],
+    "align": "start"
+   },
+   "groups": [],
+   "media": [
+    "WIDE picture 1440x850 bleeding off the right edge \"Testimonial image\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": [
+    "\"\" (pill, outlined)",
+    "\"\" (pill, outlined)"
+   ]
+  },
+  {
+   "i": 9,
+   "y": 9827,
+   "h": 828,
+   "tag": "section",
+   "cls": "framer-1dumb6q",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "centred heading, 2 columns",
+   "eyebrow": "OUR BLOG (label)",
+   "heading": {
+    "tag": "H3",
+    "text": "Latest Update News & Blog",
+    "size": 48,
+    "weight": 600,
+    "accents": [],
+    "align": "center"
+   },
+   "groups": [],
+   "media": [
+    "picture 173x168 on the left \"Joseph\"",
+    "picture 173x168 on the right \"David Martin\"",
+    "picture 173x168 on the left \"William S.\"",
+    "picture 173x168 on the right \"Alex Jack\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": []
+  },
+  {
+   "i": 10,
+   "y": 10655,
+   "h": 597,
+   "tag": "div",
+   "cls": "framer-1awk812-container",
+   "ground": "#020202",
+   "dark": true,
+   "gradient": false,
+   "layout": "left heading, 2 columns",
+   "groups": [],
+   "media": [
+    "WIDE picture 1440x597 bleeding off the right edge \"Footer\""
+   ],
+   "stickers": [
+    "logo 112px (upper left), drawing with some fill"
+   ],
+   "edges": [],
+   "moving": [],
+   "controls": [
+    "form with 1 field(s)"
+   ],
+   "motion": [],
+   "buttons": [
+    "\"\" (rounded 0px, filled #e3ff04)"
+   ]
+  }
+ ],
+ "motionCapture": {
+  "libs": [
+   "Framer motion"
+  ],
+  "anims": [
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "ul",
+    "duration": 46300,
+    "delay": 0,
+    "easing": "linear",
+    "iterations": -1,
+    "phase": "load",
+    "count": 1,
+    "from": "translateX(0px)",
+    "to": "translateX(-4630px)",
+    "props": [
+     "transform"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "ul",
+    "duration": 47320,
+    "delay": 0,
+    "easing": "linear",
+    "iterations": -1,
+    "phase": "load",
+    "count": 1,
+    "from": "translateX(0px)",
+    "to": "translateX(4732px)",
+    "props": [
+     "transform"
+    ]
+   }
+  ],
+  "transitions": [
+   {
+    "target": "svg",
+    "prop": "transform",
+    "duration": 200,
+    "delay": 0,
+    "easing": "ease",
+    "hover": false,
+    "count": 1
+   }
+  ],
+  "keyframes": [
+   {
+    "name": "__framer-editorbar-spinner-spin",
+    "from": "",
+    "to": "rotate(360deg)",
+    "props": [
+     "transform"
+    ]
+   }
+  ],
+  "gsap": [],
+  "triggers": [],
+  "hints": {
+   "reveal": 3,
+   "split": 0,
+   "marquee": 0,
+   "counter": 0,
+   "typing": 0,
+   "scramble": 0,
+   "parallax": 0,
+   "sticky": 5,
+   "edges": 3,
+   "video": 0,
+   "canvas": 0,
+   "accordion": 0,
+   "hidenav": 0,
+   "grow": 0,
+   "blur": 0,
+   "scrub": 0,
+   "pointer": 0,
+   "letters": 0,
+   "stack": 0,
+   "lottie": 0,
+   "cursor": 0
+  },
+  "entrances": [
+   {
+    "target": "a.framer-n8sL4",
+    "from": "none",
+    "distance": 0,
+    "fade": true,
+    "count": 1
+   },
+   {
+    "target": "a.framer-n8sL4",
+    "from": "below",
+    "distance": 40,
+    "fade": true,
+    "count": 1,
+    "duration": 450
+   }
+  ]
+ }
+}

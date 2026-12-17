@@ -67,7 +67,18 @@ async function toStored(db: Db, draftId: string, files: DraftFile[]): Promise<Ve
     const fresh = new Map<string, string>();
     for (const f of bin) { const h = hashes.get(f)!; if (unknown.has(h) && !have.has(h)) fresh.set(h, f.content); }
     // one picture per statement: 25 photos in one insert was a 20 MB statement that ran into the query time limit on a small database
-    for (const [hash, content] of fresh) await db.insert(B).values({ draftId, hash, content }).onConflictDoNothing();
+    // 16 Dec: one failed insert lost a 10-minute build, and its error message held the whole 5 MB picture. Each picture is tried twice, and a failure
+    // says which picture and why (the database's own reason), never the picture itself
+    for (const [hash, content] of fresh) {
+      for (let t = 1; ; t++) {
+        try { await db.insert(B).values({ draftId, hash, content }).onConflictDoNothing(); break; } catch (e) {
+          if (t < 2) { await new Promise((r) => setTimeout(r, 3000)); continue; }
+          const why = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message ?? e).slice(0, 300);
+          const p = bin.find((f) => hashes.get(f) === hash)?.path ?? hash;
+          throw new Error(`Saving the picture ${p} (${(content.length * 0.75 / 1e6).toFixed(1)} MB) failed: ${why}`);
+        }
+      }
+    }
     for (const f of bin) { const h = hashes.get(f)!; if (unknown.has(h)) remember(draftId, h, f.content); }
   }
   return files.map((f) => (f.b64 ? { path: f.path, content: "", b64: true, hash: hashes.get(f)! } : { path: f.path, content: f.content }));

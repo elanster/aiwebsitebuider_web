@@ -1,0 +1,1155 @@
+{
+ "url": "https://kora.framer.media/",
+ "height": 23504,
+ "libs": [
+  "Lenis smooth scroll",
+  "Framer motion"
+ ],
+ "sections": [
+  {
+   "pin": {
+    "kind": "scene",
+    "stages": 7,
+    "stickyH": 900
+   },
+   "i": 1,
+   "y": 0,
+   "h": 5970,
+   "tag": "section",
+   "cls": "framer-tn7gs8",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading",
+   "heading": {
+    "tag": "H1",
+    "text": "Your growth partner for companies ready to scale.",
+    "size": 80,
+    "weight": 400,
+    "accents": [],
+    "align": "left"
+   },
+   "groups": [
+    {
+     "n": 8,
+     "w": 156,
+     "h": 84,
+     "has": [],
+     "sample": "Your",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left"
+     }
+    },
+    {
+     "n": 9,
+     "w": 122,
+     "h": 76,
+     "has": [],
+     "sample": "The",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left"
+     }
+    }
+   ],
+   "media": [
+    "WIDE picture 1400x860",
+    "picture 153x198 on the right \"A woman's face lit by striped light, fra\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [
+    "a large background layer floats (moved by script, endless)"
+   ],
+   "controls": [
+    "moving strip (marquee)",
+    "ticked list"
+   ],
+   "motion": [
+    "sticky part",
+    "running: scripted"
+   ],
+   "buttons": []
+  },
+  {
+   "pin": {
+    "kind": "stack",
+    "stages": 5,
+    "stickyH": 900
+   },
+   "i": 2,
+   "y": 5970,
+   "h": 5456,
+   "tag": "section",
+   "cls": "framer-1je71wk",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading, 2 columns",
+   "heading": {
+    "tag": "H2",
+    "text": "Services.",
+    "size": 120,
+    "weight": 400,
+    "accents": [],
+    "align": "left"
+   },
+   "groups": [
+    {
+     "n": 9,
+     "w": 87,
+     "h": 41,
+     "has": [],
+     "sample": "Within",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left"
+     }
+    },
+    {
+     "n": 5,
+     "w": 1320,
+     "h": 900,
+     "has": [
+      "picture",
+      "title",
+      "text",
+      "link or button",
+      "numbers",
+      "a coloured shape behind it"
+     ],
+     "sample": "Go-to-Market 01 Launches that land and scale. Whether you're launching a new product or en",
+     "look": {
+      "radius": 40,
+      "bg": "#f5f5e9",
+      "border": "none",
+      "shadow": 0,
+      "pad": 60,
+      "align": "left",
+      "title": {
+       "px": 30,
+       "weight": 400,
+       "font": "Manrope Variable",
+       "upper": false,
+       "color": "#242424"
+      },
+      "text": {
+       "px": 13,
+       "color": "#242424"
+      },
+      "button": {
+       "kind": "filled",
+       "radius": 40
+      }
+     }
+    }
+   ],
+   "media": [
+    "WIDE picture 912x954 bleeding off the right edge \"Three colleagues walking down a city str\"",
+    "WIDE picture 912x954 bleeding off the right edge \"A person in a blue sweater typing on a l\"",
+    "WIDE picture 912x954 bleeding off the right edge \"A man in a high-visibility vest holding \"",
+    "WIDE picture 912x954 bleeding off the right edge \"Two colleagues talking at a desk in an o\"",
+    "WIDE picture 912x954 bleeding off the right edge \"A customer tapping a card on a payment t\"",
+    "5 floating card(s) over the picture: \"\"Kora designed something that actually m\", \"\"Kora didn’t just give us a strategy—the\", \"\"Kora helped us realize we had a convers\", \"\"What sets Kora apart is their commitmen\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [
+    "sticky part"
+   ],
+   "buttons": [
+    "\"Get Started Get Started\" (pill, filled #5dc39b)",
+    "\"Get Started Get Started\" (pill, filled #5dc39b)",
+    "\"Get Started Get Started\" (pill, filled #5dc39b)",
+    "\"Get Started Get Started\" (pill, filled #5dc39b)"
+   ]
+  },
+  {
+   "i": 3,
+   "y": 11426,
+   "h": 2256,
+   "tag": "section",
+   "cls": "framer-vkji49",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading, 4 columns",
+   "heading": {
+    "tag": "H2",
+    "text": "Most consultancies slow you down with process and overhead.",
+    "size": 80,
+    "weight": 400,
+    "accents": [
+     "with process and overhead. (#616161)",
+     "with (#616161)",
+     "process (#616161)",
+     "and (#616161)"
+    ],
+    "align": "left"
+   },
+   "groups": [
+    {
+     "n": 5,
+     "w": 179,
+     "h": 84,
+     "has": [],
+     "sample": "Most",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left"
+     }
+    },
+    {
+     "n": 6,
+     "w": 64,
+     "h": 50,
+     "has": [],
+     "sample": "We",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left"
+     }
+    }
+   ],
+   "media": [
+    "WIDE picture 1320x742"
+   ],
+   "stickers": [
+    "framer tvtcr 105px (middle left), filled drawing"
+   ],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": []
+  },
+  {
+   "panel": {
+    "tone": "accent",
+    "colour": "#5dc39b",
+    "radius": 40
+   },
+   "i": 4,
+   "y": 13682,
+   "h": 1552,
+   "tag": "section",
+   "cls": "framer-arh2rv",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading, 2 columns",
+   "heading": {
+    "tag": "H2",
+    "text": "Meet the team behind the growth.",
+    "size": 80,
+    "weight": 400,
+    "accents": [
+     "Meet the team (#fffffa)",
+     "Meet (#fffffa)",
+     "the (#fffffa)",
+     "team (#fffffa)"
+    ],
+    "align": "left"
+   },
+   "groups": [
+    {
+     "n": 3,
+     "w": 184,
+     "h": 84,
+     "has": [],
+     "sample": "Meet",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left"
+     }
+    }
+   ],
+   "media": [
+    "picture 847x564 on the left"
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": []
+  },
+  {
+   "i": 5,
+   "y": 15234,
+   "h": 1956,
+   "tag": "section",
+   "cls": "framer-1oto32b",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading, 4 columns",
+   "heading": {
+    "tag": "H2",
+    "text": "Testimonials",
+    "size": 120,
+    "weight": 400,
+    "accents": [],
+    "align": "left"
+   },
+   "groups": [
+    {
+     "n": 3,
+     "w": 140,
+     "h": 41,
+     "has": [],
+     "sample": "personally",
+     "look": {
+      "radius": 0,
+      "bg": "none",
+      "border": "none",
+      "shadow": 0,
+      "pad": 0,
+      "align": "left"
+     }
+    }
+   ],
+   "media": [
+    "WIDE picture 1320x758 \"A smiling woman standing outside a moder\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": [
+    "\"Book a call Book a call\" (pill, filled #242424)"
+   ]
+  },
+  {
+   "i": 6,
+   "y": 17191,
+   "h": 870,
+   "tag": "section",
+   "cls": "framer-z6qpjp",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading, 2 columns",
+   "eyebrow": "March 18, 2026 (label)",
+   "heading": {
+    "tag": "H2",
+    "text": "How Sitemark broke through an $18M plateau and grew 47% in six months.",
+    "size": 30,
+    "weight": 400,
+    "accents": [],
+    "align": "left"
+   },
+   "groups": [],
+   "media": [
+    "picture 645x382 on the right \"A woman's face lit by striped light, fra\""
+   ],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": []
+  },
+  {
+   "panel": {
+    "tone": "dark",
+    "colour": "#242424",
+    "radius": 40
+   },
+   "i": 7,
+   "y": 18060,
+   "h": 1004,
+   "tag": "section",
+   "cls": "framer-1ie6mep",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading, 2 columns",
+   "heading": {
+    "tag": "H2",
+    "text": "Pricing for your next stage.",
+    "size": 80,
+    "weight": 400,
+    "accents": [
+     "Pricing (#fcfcfa)"
+    ],
+    "align": "left"
+   },
+   "groups": [],
+   "media": [],
+   "stickers": [],
+   "edges": [],
+   "moving": [],
+   "controls": [],
+   "motion": [],
+   "buttons": [
+    "\"Get Started Get Started\" (pill, filled #f5f5e9)"
+   ]
+  },
+  {
+   "panel": {
+    "tone": "accent",
+    "colour": "#5dc39b",
+    "radius": 100
+   },
+   "i": 8,
+   "y": 22253,
+   "h": 1251,
+   "tag": "footer",
+   "cls": "framer-xoHrh.framer-poqFR",
+   "ground": "#fcfcfa",
+   "dark": false,
+   "gradient": false,
+   "layout": "left heading",
+   "groups": [],
+   "media": [],
+   "stickers": [],
+   "edges": [],
+   "moving": [
+    "a large background layer floats (moved by script, endless)"
+   ],
+   "controls": [
+    "toggle or radio choice",
+    "form with 2 field(s)"
+   ],
+   "motion": [],
+   "buttons": []
+  }
+ ],
+ "motionCapture": {
+  "libs": [
+   "Lenis smooth scroll",
+   "Framer motion"
+  ],
+  "anims": [
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 1070,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "load",
+    "count": 2,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 1090,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "load",
+    "count": 2,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 900,
+    "delay": 1150,
+    "easing": "linear(0 0%, 0.0062 1.1235955056179776%, 0.0235 2.2471910112",
+    "iterations": 1,
+    "phase": "load",
+    "count": 56,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 900,
+    "delay": 1250,
+    "easing": "linear(0 0%, 0.0062 1.1235955056179776%, 0.0235 2.2471910112",
+    "iterations": 1,
+    "phase": "load",
+    "count": 64,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "div.framer-iuxmnk",
+    "duration": 1060,
+    "delay": 0,
+    "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 1,
+    "from": "opacity 0",
+    "to": "opacity 1",
+    "props": [
+     "opacity"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "div.framer-x6gicm",
+    "duration": 800,
+    "delay": 0,
+    "easing": "linear(0 0%, 0.0079 1.2658227848101267%, 0.0297 2.5316455696",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 1,
+    "from": "opacity 1",
+    "to": "opacity 0.5",
+    "props": [
+     "opacity"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 900,
+    "delay": 100,
+    "easing": "linear(0 0%, 0.0062 1.1235955056179776%, 0.0235 2.2471910112",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 46,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "div.framer-15fqbk3",
+    "duration": 760,
+    "delay": 300,
+    "easing": "cubic-bezier(0.73, 0.54, 0.05, 0.99)",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 1,
+    "from": "opacity 0",
+    "to": "opacity 1",
+    "props": [
+     "opacity"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "div.framer-6q1aq4",
+    "duration": 760,
+    "delay": 300,
+    "easing": "cubic-bezier(0.73, 0.54, 0.05, 0.99)",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 1,
+    "from": "opacity 0",
+    "to": "opacity 1",
+    "props": [
+     "opacity"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 900,
+    "delay": 200,
+    "easing": "linear(0 0%, 0.0062 1.1235955056179776%, 0.0235 2.2471910112",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 193,
+    "from": "opacity 0.001",
+    "to": "opacity 1",
+    "props": [
+     "opacity"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 900,
+    "delay": 300,
+    "easing": "linear(0 0%, 0.0062 1.1235955056179776%, 0.0235 2.2471910112",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 164,
+    "from": "opacity 0.001",
+    "to": "opacity 1",
+    "props": [
+     "opacity"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 900,
+    "delay": 400,
+    "easing": "linear(0 0%, 0.0062 1.1235955056179776%, 0.0235 2.2471910112",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 40,
+    "from": "opacity 0.001",
+    "to": "opacity 1",
+    "props": [
+     "opacity"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 100,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 10,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 120,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 10,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 140,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 10,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 160,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 10,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 180,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 10,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 200,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 10,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 220,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 6,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 240,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 4,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 260,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 4,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 280,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 4,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 300,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 2,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 320,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 2,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   },
+   {
+    "src": "waapi",
+    "name": "",
+    "target": "span",
+    "duration": 700,
+    "delay": 340,
+    "easing": "linear(0 0%, 0.0104 1.4492753623188406%, 0.0388 2.8985507246",
+    "iterations": 1,
+    "phase": "scroll",
+    "count": 2,
+    "from": "filter blur(5px)",
+    "to": "filter blur(0px)",
+    "props": [
+     "filter"
+    ]
+   }
+  ],
+  "transitions": [
+   {
+    "target": "div.framer-form-text-input",
+    "prop": "background",
+    "duration": 300,
+    "delay": 0,
+    "easing": "cubic-bezier(0.44, 0, 0.56, 1)",
+    "hover": false,
+    "count": 4
+   },
+   {
+    "target": "div.framer-form-text-input",
+    "prop": "box-shadow",
+    "duration": 300,
+    "delay": 0,
+    "easing": "cubic-bezier(0.44, 0, 0.56, 1)",
+    "hover": false,
+    "count": 4
+   },
+   {
+    "target": "input.framer-form-boolean-input",
+    "prop": "box-shadow",
+    "duration": 300,
+    "delay": 0,
+    "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+    "hover": false,
+    "count": 11
+   },
+   {
+    "target": "input.framer-form-boolean-input",
+    "prop": "background",
+    "duration": 300,
+    "delay": 0,
+    "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+    "hover": false,
+    "count": 11
+   }
+  ],
+  "keyframes": [
+   {
+    "name": "__framer-editorbar-spinner-spin",
+    "from": "",
+    "to": "rotate(360deg)",
+    "props": [
+     "transform"
+    ]
+   }
+  ],
+  "gsap": [],
+  "triggers": [],
+  "hints": {
+   "reveal": 6,
+   "split": 0,
+   "marquee": 9,
+   "counter": 0,
+   "typing": 0,
+   "scramble": 0,
+   "parallax": 0,
+   "sticky": 11,
+   "edges": 11,
+   "video": 0,
+   "canvas": 0,
+   "accordion": 0,
+   "hidenav": 0,
+   "grow": 6,
+   "blur": 254,
+   "scrub": 130,
+   "pointer": 0,
+   "letters": 377,
+   "stack": 2,
+   "lottie": 0,
+   "cursor": 0
+  },
+  "entrances": [
+   {
+    "target": "span",
+    "from": "none",
+    "distance": 0,
+    "fade": true,
+    "count": 137,
+    "scale": 0.9,
+    "duration": 800
+   },
+   {
+    "target": "div.framer-1h4sgb5-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 6,
+    "scale": 0.9,
+    "duration": 2400
+   },
+   {
+    "target": "div.framer-1r0jjc8-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 4,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1dp3ous-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 2,
+    "scale": 0.9
+   },
+   {
+    "target": "li.ticker-item",
+    "from": "right",
+    "distance": 1650,
+    "fade": false,
+    "count": 1
+   },
+   {
+    "target": "div.framer-15fqbk3",
+    "from": "none",
+    "distance": 0,
+    "fade": true,
+    "count": 1
+   },
+   {
+    "target": "div.framer-6q1aq4",
+    "from": "none",
+    "distance": 0,
+    "fade": true,
+    "count": 1
+   },
+   {
+    "target": "div.framer-1fe9ld5-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1exjf96-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-11wdi6k-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-n74myy-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1s4892b",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-55relx",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-wafhyy",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1ym3gx1",
+    "from": "none",
+    "distance": 0,
+    "fade": false,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-8o7akt",
+    "from": "right",
+    "distance": 30,
+    "fade": true,
+    "count": 1,
+    "scale": 0.8
+   },
+   {
+    "target": "div.framer-1ttxmkm-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1mz9s4d-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9,
+    "duration": 300
+   },
+   {
+    "target": "div.framer-1lp97l0-container",
+    "from": "below",
+    "distance": 10,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-ctjpo8-container",
+    "from": "below",
+    "distance": 20,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1os251h",
+    "from": "below",
+    "distance": 20,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-atcpo7-container",
+    "from": "below",
+    "distance": 20,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1v6y4f0-container",
+    "from": "below",
+    "distance": 20,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-qawvat-container",
+    "from": "below",
+    "distance": 20,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1jadlp5-container",
+    "from": "below",
+    "distance": 20,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-jsypv3",
+    "from": "below",
+    "distance": 20,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   },
+   {
+    "target": "div.framer-1r2mq8y-container",
+    "from": "none",
+    "distance": 0,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9,
+    "duration": 300
+   },
+   {
+    "target": "div.framer-1usoayc-container",
+    "from": "none",
+    "distance": 0,
+    "fade": true,
+    "count": 1,
+    "scale": 0.9
+   }
+  ]
+ }
+}

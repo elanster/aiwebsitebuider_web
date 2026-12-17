@@ -1,0 +1,4 @@
+You check the stock photos picked for a client's website before it is handed over. The business: Aura Beauty Spa, Beauty spa and skincare salon. The sheet shows each photo with its place id; the list gives what each place should show.
+Call a photo BAD when it: shows a person or any part of one (hands, feet, face, body); has words, letters, a logo or a brand name in it; shows an animal; is an empty or blurred background, a blank mock-up or a texture with no subject; is dark or gloomy; does not fit the business or the place; or is the same photo, or nearly the same, as an earlier id (keep the first, call the later ones BAD).
+For each BAD photo also give a NEW stock photo search (2-4 plain words, a thing or a place, no people) that would find a fitting photo for that place, different from the words in the list.
+Answer only JSON: {"bad": {"<id>": {"why": "<short reason>", "search": "<new search>"}}}. {"bad": {}} when every photo is fine.

@@ -74,9 +74,9 @@ export async function photoCandidates(query: string): Promise<Cand[]> {
     })(),
   ];
   const pexels = process.env.PEXELS_API_KEY, pixabay = process.env.PIXABAY_API_KEY, unsplash = process.env.UNSPLASH_ACCESS_KEY;
-  if (pexels) sources.push((async () => { const j = await J<{ photos?: { src?: { large2x?: string; large?: string }; photographer?: string; alt?: string; url?: string }[] }>(`https://api.pexels.com/v1/search?${new URLSearchParams({ query: q, per_page: "20", orientation: "landscape" })}`, { Authorization: pexels }); return (j?.photos ?? []).map((p) => ({ url: p.src?.large2x ?? p.src?.large ?? "", title: p.alt, creator: p.photographer, foreign_landing_url: p.url, tags: [], license: "Pexels licence (free to use)" })); })());
-  if (pixabay) sources.push((async () => { const j = await J<{ hits?: { largeImageURL?: string; user?: string; tags?: string; pageURL?: string }[] }>(`https://pixabay.com/api/?${new URLSearchParams({ key: pixabay, q, image_type: "photo", per_page: "20", safesearch: "true", orientation: "horizontal" })}`); return (j?.hits ?? []).map((p) => ({ url: p.largeImageURL ?? "", title: p.tags, creator: p.user, foreign_landing_url: p.pageURL, tags: (p.tags ?? "").split(",").map((n) => ({ name: n.trim() })), license: "Pixabay licence (free to use)" })); })());
-  if (unsplash) sources.push((async () => { const j = await J<{ results?: { urls?: { regular?: string }; user?: { name?: string }; alt_description?: string; links?: { html?: string } }[] }>(`https://api.unsplash.com/search/photos?${new URLSearchParams({ query: q, per_page: "20", orientation: "landscape", content_filter: "high" })}`, { Authorization: `Client-ID ${unsplash}` }); return (j?.results ?? []).map((p) => ({ url: p.urls?.regular ?? "", title: p.alt_description ?? "", creator: p.user?.name, foreign_landing_url: p.links?.html, tags: [], license: "Unsplash licence (free to use)" })); })());
+  if (pexels) sources.push((async () => { const j = await J<{ photos?: { src?: { large2x?: string; large?: string }; photographer?: string; alt?: string; url?: string }[] }>(`https://api.pexels.com/v1/search?${new URLSearchParams({ query: q, per_page: "60", orientation: "landscape" })}`, { Authorization: pexels }); return (j?.photos ?? []).map((p) => ({ url: p.src?.large2x ?? p.src?.large ?? "", title: p.alt, creator: p.photographer, foreign_landing_url: p.url, tags: [], license: "Pexels licence (free to use)" })); })());
+  if (pixabay) sources.push((async () => { const j = await J<{ hits?: { largeImageURL?: string; user?: string; tags?: string; pageURL?: string }[] }>(`https://pixabay.com/api/?${new URLSearchParams({ key: pixabay, q, image_type: "photo", per_page: "60", safesearch: "true", orientation: "horizontal" })}`); return (j?.hits ?? []).map((p) => ({ url: p.largeImageURL ?? "", title: p.tags, creator: p.user, foreign_landing_url: p.pageURL, tags: (p.tags ?? "").split(",").map((n) => ({ name: n.trim() })), license: "Pixabay licence (free to use)" })); })());
+  if (unsplash) sources.push((async () => { const j = await J<{ results?: { urls?: { regular?: string }; user?: { name?: string }; alt_description?: string; links?: { html?: string } }[] }>(`https://api.unsplash.com/search/photos?${new URLSearchParams({ query: q, per_page: "60", orientation: "landscape", content_filter: "high" })}`, { Authorization: `Client-ID ${unsplash}` }); return (j?.results ?? []).map((p) => ({ url: p.urls?.regular ?? "", title: p.alt_description ?? "", creator: p.user?.name, foreign_landing_url: p.links?.html, tags: [], license: "Unsplash licence (free to use)" })); })());
   const lists = (await Promise.all(sources)).map((l) => l.filter((c) => c.url));
   const mixed: Cand[] = []; for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) mixed.push(l[i]);
   return mixed;
@@ -88,26 +88,48 @@ const HISTORIC = /\b(1[5-9]\d\d|old|former|historic|heritage|cathedral|palace|ca
 const HERITAGE_KIND = /church|chapel|heritage|history|museum|tour|travel|wedding venue|castle/i;
 const ARCHIVE = /(wikimedia\.org|flickr\.com)/i;
 const MODERN = /(pixabay\.com|pexels\.com|unsplash\.com)/i;
+// concept graphics with words, arrows or symbols on them read as clip art in a photo frame (14 Dec Kora build 4: SKILLS, PLAN DO CHECK ACT, road arrows)
+const CONCEPT = /\b(concepts?|conceptual|symbols?|signs?|words?|text|letters?|arrows?|graphics?|illustrations?|chalk(board)?|3d|render(ing)?|icons?|puzzles?|maze|clip ?art|vectors?|infographics?|diagrams?)\b/i;
+// logos and screenshots from the open archives (14 Dec Kora build 5: "L.E.K. Consulting", "Google Workspace Marketplace"): a photo frame shows a photo, never
+// another company's mark. Archive PNGs are almost always logos, diagrams or screenshots, and a title with no lower-case word is a name, not a subject.
+const BRANDED = (c: { title?: string; url: string; foreign_landing_url?: string }) => { const t = (c.title ?? "").replace(/\.(png|jpe?g|svg|webp)$/i, "").replace(/^file:/i, ""); return /\b(logo|logos|wordmark|screenshot|screen shot|marketplace|trademark|brand ?mark|banner ad)\b/i.test(t) || (ARCHIVE.test(`${c.foreign_landing_url ?? ""} ${c.url}`) && (/\.png(\?|$)/i.test(c.url) || (t.length > 0 && !/\b[a-z]{3,}\b/.test(t)))); };
+/* photos from public archives that are never right for a business site unless the search asks for them (15 Dec: the gym got soldiers for "personal trainer coaching"): uniforms, war, weapons, police, protests */
+// an animal is never a spa's, a gym's or a firm's own photo unless the search names one (15 Dec: a cat tagged "slippers" for "spa robe and slippers")
+// a picture with no subject (a blurred backdrop, a blank mock-up to put your own text on) is never a business's own photo (15 Dec: green bokeh, a blank calendar)
+const EMPTY = /\b(bokeh|mock-?up|blank|copy ?space|wallpaper|lettering|typography|handwrit\w*)\b/i;   // only words that always mean "no subject" or "words in it": stock tags add "background" or "text" to ordinary photos; the photo check (an AI that sees the photo) catches the rest
+// with "no people", the work that is always shown on a person's hands or body is refused too (a manicure in gloves, a hand holding flowers)
+const HANDS_AT_WORK = /\b(manicur\w*|pedicur\w*|nail art|gloves?|bouquet|holding|waxing|tattoo\w*)\b/i;
+const ANIMAL = /\b(cats?|kittens?|kitty|dogs?|pupp(y|ies)|pets?|birds?|horses?|cows?|animals?|wildlife|insects?|frogs?|guinea pigs?|rabbits?|hamsters?|fish|monkeys?|squirrels?)\b/i;
+export const OFF_TRADE = /\b(military|army|soldiers?|troops?|marines?|navy|naval|air force|airmen|sailors?|veterans? day|cadets?|national guard|war|combat|weapons?|guns?|rifles?|police|protests?|riot|funeral|prison|inmates?|camouflage|uniformed|sergeant|deployed|deployment|base camp|usaf|usmc|dvids)\b/i;
 const CLICHE = /\b(headsets?|call cent(er|re)|telemarket\w*|customer support agents?|helpdesk|operators? smiling|market stalls?|bazaar|handshake over)\b/i;
 
-export async function findStockPhotos(query: string, count: number, kind?: string): Promise<StockPhoto[]> {
+/* people in a photo, by its own title and tags (15 Dec: "spa" photos for a template whose people must be replaced came back as a woman on a massage table) */
+const PEOPLE = /\b(wom[ae]n|m[ae]n|girls?|boys?|lad(y|ies)|guys?|person|people|human|portrait|face|faces|model|bride|groom|couple|child(ren)?|kids?|baby|hands?|feet|foot|legs?|body|skin|beauty salon client|client|customer|massage therapist|therapist|selfie)\b/i;
+// photo hosts that still said "too many requests" after waiting: skipped for a minute, so the other sources are tried at once
+const busy = new Set<string>(); setInterval(() => busy.clear(), 60_000).unref?.();
+export async function findStockPhotos(query: string, count: number, kind?: string, o: { noPeople?: boolean } = {}): Promise<StockPhoto[]> {
   const out: StockPhoto[] = [];
   try {
     const art = ART_KIND.test(kind ?? query);
     // the search engines rank loosely: try the results whose title and tags name the most query words first
-    const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !/^(the|and|for|with|small|new|our|your)$/.test(w));   // the backslashes were lost once and no tag ever matched (a frog for "workplaces", 14 Dec)
+    // mood words (dark, night, moody, soft light) say how a photo should feel, not what it shows: stock tags almost never carry them, so they are
+    // neither searched for nor needed as a match (15 Dec: a dark page put "dark" in every search, nothing matched and one cactus photo filled 110 places)
+    const MOOD = /^(dark|darker|night|nighttime|moody|low|key|lowkey|light|lights|lit|soft|calm|minimal|simple|warm|cool|black|evening|dim|subtle|clean|quiet|background)$/;
+    query = query.replace(/\bcolour/gi, "color").replace(/\bgrey\b/gi, "gray").split(/\s+/).filter((w) => !MOOD.test(w.toLowerCase().replace(/[^a-z]/g, ""))).join(" ").trim() || query;
+    const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !/^(the|and|for|with|small|new|our|your|on|in|at)$/.test(w));   // the backslashes were lost once and no tag ever matched (a frog for "workplaces", 14 Dec)
     const hits = (c: Cand) => { const t = `${c.title ?? ""} ${(c.tags ?? []).map((x) => x.name ?? "").join(" ")}`.toLowerCase(); return words.filter((w) => t.includes(w)).length; };
     const oldOk = HERITAGE_KIND.test(`${kind ?? ""} ${query}`);
     const ranked = (await photoCandidates(query)).filter((c) => oldOk || !HISTORIC.test(`${c.title ?? ""} ${(c.tags ?? []).map((x) => x.name ?? "").join(" ")}`))
       // 14 Dec (Kora build): a consulting firm got headset call-centre shots and a market stall from the open archives. Modern stock (Pixabay, Pexels, Unsplash)
       // now ranks before the open archives at an equal match, and stock clichés that read as the wrong trade are dropped unless the query asks for them
-      .filter((c) => { const t = `${c.title ?? ""} ${(c.tags ?? []).map((x) => x.name ?? "").join(" ")}`; return !(CLICHE.test(t) && !CLICHE.test(query)); })
+      .filter((c) => { const t = `${c.title ?? ""} ${(c.tags ?? []).map((x) => x.name ?? "").join(" ")}`; if (o.noPeople && (!t.trim() || PEOPLE.test(t))) return false; if (ANIMAL.test(t) && !ANIMAL.test(query + " " + (kind ?? ""))) return false; if (EMPTY.test(t) && !EMPTY.test(query)) return false; if (o.noPeople && HANDS_AT_WORK.test(t)) return false; return !(OFF_TRADE.test(t + " " + (c.creator ?? "") + " " + (c.foreign_landing_url ?? "")) && !OFF_TRADE.test(query)) && !(CLICHE.test(t) && !CLICHE.test(query)) && !(CONCEPT.test(t) && !CONCEPT.test(query)) && !BRANDED(c); })
       .map((c, i) => ({ c, i, h: hits(c) - (ARCHIVE.test(`${c.foreign_landing_url ?? ""} ${c.url}`) ? 2 : 0) - (MODERN.test(`${c.foreign_landing_url ?? ""} ${c.url}`) ? 0 : 0.5) })).sort((a, b) => b.h - a.h || a.i - b.i).map((x) => x.c);
     for (const item of ranked) {
       if (out.length >= count) break;
+      try { if (busy.has(new URL(item.url ?? "").host)) continue; } catch { /* checked below */ }
       if (!item.url || !photoOkFor(query, item, kind)) continue;
       // a photo whose title and tags share no word with the search is off-subject (a guinea pig for "studios architecture", 14 Dec)
-      if (words.length && hits(item) === 0 && (item.title || item.tags?.length)) continue;
+      if (words.length && hits(item) < (words.length >= 3 ? 2 : 1) && (item.title || item.tags?.length)) continue;   // one shared word is not enough ("slippers" on a cat)
       // "photograph" results still include AI pictures and drawings (a cartoon café slipped into a build): a site needs real photos
       if (!art && (DRAWN.test(item.title ?? "") || (item.tags ?? []).some((t) => DRAWN.test(t.name ?? "")))) continue;
       // nor things that are never a business's own photo: a museum exhibit, a screenshot of a virtual world, a map, a poster (a "Private events"
@@ -115,8 +137,11 @@ export async function findStockPhotos(query: string, count: number, kind?: strin
       const label = `${item.title ?? ""} ${(item.tags ?? []).map((t) => t.name ?? "").join(" ")}`;
       if (art ? /\b(screenshot|screen ?shot|second ?life|virtual|video ?game|minecraft|map|atlas|flyer|logo|diagram|chart|infographic|coin|stamp|manuscript|document|newspaper)\b/i.test(label) : NOT_PHOTO.test(label)) continue;
       try {
-        const img = await safeFetch(item.url, { maxBytes: 6_000_000, timeoutMs: 10_000, httpsOnly: true });
-        if (!img.ok) continue;
+        // a photo site that says "too many requests" (429) is waited for and asked again, twice, instead of every photo being skipped (15 Dec:
+        // Pixabay refused all downloads after a day of test builds and every swap came back empty)
+        let img = await safeFetch(item.url, { maxBytes: 6_000_000, timeoutMs: 10_000, httpsOnly: true });
+        for (let w = 0; w < 2 && !img.ok && (img as unknown as { status?: number }).status === 429; w++) { await new Promise((r) => setTimeout(r, 2500 * (w + 1))); img = await safeFetch(item.url, { maxBytes: 6_000_000, timeoutMs: 10_000, httpsOnly: true }); }
+        if (!img.ok) { if ((img as unknown as { status?: number }).status === 429) busy.add(new URL(item.url).host); continue; }
         const type = sniffImage(img.buf); if (!type || !(type in EXT)) continue;
         // a small preview for the AI to look at: the source's own thumbnail, else the photo itself when it is already small
         let thumb: string | undefined, thumbType: StockPhoto["thumbType"];

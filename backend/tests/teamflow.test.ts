@@ -208,7 +208,7 @@ test("life check: a lively reference against a still build sends hover to compon
 test("life by code: word-by-word headings and photo drift only where the reference has them", async () => {
   const { lifeByCode, lifeTraits } = await import("../src/lib/teamplan");
   const t = lifeTraits({ hoverProbed: 16, hoverReacted: 9, scrollLinked: 188, splitHeadings: 6 });
-  assert.deepEqual(t, { split: true, hover: true, scroll: true });
+  assert.deepEqual(t, { split: true, hover: true, scroll: true, scrollHeavy: true, pointer: false });
   const html = '<h2 data-from="down" data-dist="10">Our work</h2><h2 data-letters>Keep</h2><figure class="c1-x media"><img src="a.jpg" alt=""></figure>';
   const out = lifeByCode(html, t);
   assert.match(out, /<h2 data-words>Our work<\/h2>/);
@@ -226,4 +226,52 @@ test("a Services page is never compared with the reference's Terms of Service pa
 test("the badge-hiding script used on reference screenshots parses", async () => {
   const { BADGES } = await import("../src/lib/visualcheck");
   assert.doesNotThrow(() => new Function(BADGES));
+});
+
+test("repairs answered with small edits are laid over the full files", async () => {
+  const { withEdits, parseFiles } = await import("../src/lib/aisite");
+  const css = ".a{color:red}\n" + ".b{margin:0}\n".repeat(2000) + ".z{padding:0}";
+  const answer = "=== EDIT: css/base.css ===\n<<<<<<< FIND\n.a{color:red}\n=======\n.a{color:blue}\n>>>>>>> REPLACE\n=== END EDIT ===\n=== EDIT: missing.css ===\n<<<<<<< FIND\nx\n=======\ny\n>>>>>>> REPLACE\n=== END EDIT ===";
+  const out = parseFiles(withEdits(answer, { "css/base.css": css }));
+  assert.equal(out.length, 1);
+  assert.ok(out[0].content.startsWith(".a{color:blue}"));
+  assert.ok(out[0].content.endsWith(".z{padding:0}"), "the tail the agent never saw stays");
+  // a file sent whole wins over edits to it
+  const whole = parseFiles(withEdits("=== FILE: css/base.css ===\n.new{}\n=== END FILE ===\n" + answer, { "css/base.css": css }));
+  assert.equal(whole.length, 1); assert.equal(whole[0].content, ".new{}");
+});
+
+test("queue-mode calls are priced as the paid model would charge", async () => {
+  const { estimateUsage, priceOf } = await import("../src/lib/ai");
+  const u = estimateUsage("s".repeat(4000), [{ role: "user", content: "c".repeat(40_000), images: [{ type: "image/jpeg", b64: "" }] }], "o".repeat(32_000));
+  assert.equal(u.input, 11_000 + 700); assert.equal(u.output, 8000);
+  const usd = priceOf("queue~claude-sonnet-5-5", u)!;
+  assert.ok(usd > 0.1 && usd < 0.11, String(usd));
+});
+
+test("life by code: scroll-linked cards and entrances, never in the hero or a pinned scene", async () => {
+  const { cardLife, lifeTraits } = await import("../src/lib/teamplan");
+  const html = `<section class="sec p-index-hero"><article class="b-card">h</article></section>
+<section class="sec"><div class="sec-head"><h2>t</h2></div><p class="lede" data-from="left" data-dist="10">l</p>
+<div data-stack><article class="c1-svc">s</article></div><ul><li class="c1-row">r</li></ul><figure class="x media"><img src="a.jpg"></figure></section>`;
+  const o = cardLife(html, { scroll: true, scrollHeavy: true, pointer: true });
+  assert.match(o, /<article class="b-card">/);                        // hero untouched
+  assert.match(o, /<article class="c1-svc">/);                        // pinned pile untouched
+  assert.match(o, /<p class="lede" data-scrub="x -30 0; opacity \.15 1">/);
+  assert.match(o, /<div data-scrub="y 36 0; opacity \.3 1" class="sec-head">/);
+  assert.match(o, /<li data-scrub="y 36 0[^"]*" class="c1-row">/);
+  assert.match(o, /<figure data-scrub="scale \.94 1; opacity \.55 1" data-tilt data-tilt-max="5" class="x media">/);
+  assert.deepEqual(lifeTraits({ hoverProbed: 16, hoverReacted: 9, scrollLinked: 188, splitHeadings: 6, pointerFollow: 20 }), { split: true, hover: true, scroll: true, scrollHeavy: true, pointer: true });
+});
+
+test("a dark reference gets a dark page ground, readable accent text and default contract styles", async () => {
+  const { designTokens, CONTRACT_CSS } = await import("../src/lib/teamplan");
+  const sec = (ground: "dark" | "light", bg: string) => ({ index: 0, kind: "section", ground, bg, heightPx: 800, cols: 1, images: 0 });
+  const b = { page: { heightPx: 9000, sections: 5, darkSections: 5, panels: 0, stickyHeader: true }, fonts: {}, sections: [sec("dark", "#020202"), sec("dark", "#020202"), sec("dark", "#020202"), sec("dark", "#020202"), sec("dark", "#020202")], banner: { type: "photo", ground: "dark", heightPx: 880, why: "" }, motion: {}, cards: null } as never;
+  const t = designTokens(b, "#2563eb");
+  assert.match(t.css, /--ground:#020202/);
+  assert.match(t.css, /--ink:#f5f5f2/);
+  const at = /--accent-text:(#[0-9a-f]{6})/.exec(t.css)?.[1];
+  assert.ok(at && at !== "#2563eb", "accent text is lightened on black");
+  assert.match(CONTRACT_CSS, /:where\(\.sec--dark\)\{background:var\(--dark\)/);
 });

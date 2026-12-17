@@ -4,7 +4,7 @@
 import type { DraftFile } from "@/db/schema";
 import { askAI } from "@/lib/ai";
 import { sectionRulesText } from "@/lib/sectionrules";
-import { siteTokens, bindTokens } from "@/lib/sitetokens";
+import { siteTokens, bindTokens, fullWidth } from "@/lib/sitetokens";
 import { fillContent, siteFacts } from "@/lib/sitecontent";
 import { fillPhotos, sitePhotos } from "@/lib/sitephotos";
 import { builtInStandards } from "@/lib/designkits";
@@ -50,5 +50,5 @@ ${factLines(brief)}${sectionRulesText([want]).replace(/^SECTION RULES[^\n]*\n/, 
   const r = await askAI({ system, messages: [{ role: "user", content: `The section to add: ${want.slice(0, 600)}` }], maxTokens: 3000, tier: "main" });
   const html = cleanSection(r.text);
   if (!html) return { error: "The AI did not return a section. Try describing it differently." };
-  return { html: fillContent(fillPhotos(bindTokens(html, siteTokens(files, page)), sitePhotos(files, page)), siteFacts(files, page, brief)) };
+  return { html: fillContent(fillPhotos(fullWidth(bindTokens(html, siteTokens(files, page))), sitePhotos(files, page)), siteFacts(files, page, brief)) };
 }

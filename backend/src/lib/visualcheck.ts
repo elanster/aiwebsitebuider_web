@@ -19,7 +19,7 @@ export type VisualDiff = { n: number; severity: "high" | "medium"; what: string;
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** our own build: show every entrance at its end state, so a screenshot never catches a half-faded section */
-const SETTLE = `(function(){var s=document.createElement('style');s.textContent='[data-reveal],[data-from],[data-stagger]>*,.is-in{opacity:1!important;translate:none!important;scale:none!important;filter:none!important;transform:none!important}html{scroll-behavior:auto!important}[data-parallax]{translate:none!important}[data-header],header{transform:none!important;translate:none!important;opacity:1!important;visibility:visible!important}';document.head.appendChild(s);return 1})()`;
+const SETTLE = `(function(){var s=document.createElement('style');s.textContent='[data-reveal],[data-from],[data-stagger]>*,[data-scrub],.is-in{opacity:1!important;translate:none!important;scale:none!important;filter:none!important;transform:none!important}html{scroll-behavior:auto!important}[data-parallax]{translate:none!important}[data-header],header{transform:none!important;translate:none!important;opacity:1!important;visibility:visible!important}';document.head.appendChild(s);return 1})()`;
 
 /** One JPEG per target section of a page (half size, at most 1100px of the section's height). Empty when no browser is installed or the page cannot be opened. */
 export async function shootSections(url: string, targets: SectionTarget[], o: { allowLocal?: boolean; settle?: boolean; /** phone width (390) instead of desktop (1440) */ width?: number } = {}): Promise<(AIImage | null)[]> {
