@@ -19,7 +19,7 @@ import { parseDocument } from "htmlparser2";
 import { qualityGate, gateReport } from "./qualitygate";
 import { lookCheck } from "./lookcheck";
 import { askJSON } from "./aijson";
-import { codeScreens, SCREEN_JS } from "./screencode";
+import { codeScreens, SCREEN_JS, videosToFrames } from "./screencode";
 import { referenceNames, replaceNames, themeLeftovers } from "./finalfix";
 import { recordLive, tagLive, liveScript } from "./liverec";
 import type { Research } from "../indexresearch";
@@ -121,8 +121,15 @@ export async function buildCleanSite(url: string, client: CleanClient | null, ca
     // 16 Dec (owner: "dashboard I want in code"): the template's app-screen pictures carry its own words; the AI rebuilds each one as plain HTML, same look, with the client's words
     // 17 Dec: pictures read from the template's canvases (pills, rays) are offered to the screen step too
     for (const u of Object.keys(cap.canvasPics ?? {})) if (html.includes(u)) screenSrcs.add(u);
-    if (licensed && screenSrcs.size && !process.env.FLOW_NO_SCREENS) { const sc = await codeScreens(html, screenSrcs, { name: client.name, facts: client.facts, kind: client.kind }, JSON.stringify(r.research ?? early?.research ?? {}), log, notes, { inline: cap.canvasPics }); html = sc.html; r.requests += sc.requests; }
-    for (const [u, data] of Object.entries(cap.canvasPics ?? {})) { if (!html.includes(u)) continue; const name = "assets/images/canvas-" + (u.match(/\/(\d+)\.png/)?.[1] ?? "0") + ".png"; files.push({ path: name, b64: data.replace(/^data:[^,]*,/, "") }); html = html.split(u).join(name); }
+    // 18 Dec (owner: "I want the dashboard all in code, in the same style"): product VIDEOS in the tab panels get the same treatment: one frame each, rebuilt as HTML, the video comes back if a rebuild fails
+    const screenInline: Record<string, string> = { ...(cap.canvasPics ?? {}) }; let vidRestore: ((h: string) => string) | undefined;
+    if (licensed && !process.env.FLOW_NO_SCREENS) { const v = await videosToFrames(html, log); if (v.n) { html = v.html; vidRestore = v.restore; for (const [k, d] of Object.entries(v.frames)) { screenSrcs.add(k); screenInline[k] = d; } } }
+    if (licensed && screenSrcs.size && !process.env.FLOW_NO_SCREENS) { const sc = await codeScreens(html, screenSrcs, { name: client.name, facts: client.facts, kind: client.kind }, JSON.stringify(r.research ?? early?.research ?? {}), log, notes, { inline: screenInline }); html = sc.html; r.requests += sc.requests; }
+    if (vidRestore) html = vidRestore(html);
+    for (const [u, data] of Object.entries(cap.canvasPics ?? {})) { if (!html.includes(u)) continue; const name = "assets/images/canvas-" + (u.match(/\/(\d+)\.png/)?.[1] ?? "0") + ".png"; let b64 = data.replace(/^data:[^,]*,/, "");
+      /* 18 Dec (Ledgerly, "see the color"): a picture drawn on a canvas (the orange light rays) was saved as drawn, so it stayed orange on a teal site; it follows the theme like every other picture */
+      { const brand0 = client?.colors?.primary ?? ""; if (brand0) { try { const raw = Buffer.from(b64, "base64"); const out = await glowTheme(await shapeTheme(raw, brand0), brand0, cap.ctaBg ?? ""); b64 = out.toString("base64"); } catch { /* keep as drawn */ } } }
+      files.push({ path: name, b64 }); html = html.split(u).join(name); }
     css = r.css; tracks = r.demos.filter((d) => !d.cls.startsWith("@")); clickTracks = r.demos.filter((d) => d.cls.startsWith("@")).map((d, i) => ({ ...d, at: clicks.find((c) => c.nth === d.nth && c.w === d.w)?.at ?? clicks[i]?.at ?? [] })); requests = r.requests; answers = r.answers; research = r.research; notes.push(...r.notes);
     // no pictures of people: a template picture that shows a person (team, reviews, authors) becomes a plain placeholder until the client gives their own
     if (keepOriginal) notes.push("ORIGINAL PICTURES: the template's own pictures (people included) are kept as they are, with no image search (owner's choice). Stock photos are used only for sections the flow adds.");

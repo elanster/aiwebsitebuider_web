@@ -160,7 +160,12 @@ export function referenceReport(r: ClickTest[] & { reference?: ClickTest }): str
   if (!ref) return ["REFERENCE CHECK: the reference could not be opened, so the copy was not compared with it."];
   if (!home) return [];
   const secs = [...new Set([...Object.keys(ref.bySec ?? {}), ...Object.keys(home.bySec ?? {})])].sort((a, b) => (Number(a) || 999) - (Number(b) || 999));
-  const behind = secs.map((s) => ({ s, ref: ref.bySec?.[s]?.ok ?? 0, copy: home.bySec?.[s]?.ok ?? 0 })).filter((x) => x.copy < x.ref);
+  // 18 Dec (Ledgerly): the parts are numbered by the page's own header / section / footer blocks. When the copy has a different number of blocks than the reference (the
+  // builder splits or joins them), part N of one is not part N of the other: then only the totals can be compared. The parts are compared one by one only on equal counts
+  const nb = (x: ClickTest) => Object.keys(x.bySec ?? {}).filter((k) => k !== "other").length;
+  const sameBlocks = nb(ref) === nb(home);
+  const behind = sameBlocks ? secs.map((s) => ({ s, ref: ref.bySec?.[s]?.ok ?? 0, copy: home.bySec?.[s]?.ok ?? 0 })).filter((x) => x.copy < x.ref)
+    : home.working.length < ref.working.length ? [{ s: "all", ref: ref.working.length, copy: home.working.length }] : [];
   return [`REFERENCE CHECK (desktop home page): reference ${ref.working.length}/${ref.tried} respond, copy ${home.working.length}/${home.tried}.`,
     ...(behind.length ? behind.map((x) => `   part ${x.s} of the page: ${x.ref} respond on the reference, ${x.copy} on the copy`) : ["   every part of the page responds at least as often as on the reference."])];
 }

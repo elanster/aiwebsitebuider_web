@@ -189,11 +189,17 @@ export function navMenuScript(brand: string): string {
     draw(); requestAnimationFrame(step);
   });
 })();
+/* 18 Dec (Ledgerly "see"): a video turned into a code screen sat in a box with rounded corners that does not clip (the reference clips the video itself), so the panel showed square corners. The screen takes the nearest rounded ancestor's radius. */
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-fromvideo]"), function (v) {
+    var a = v.parentElement; for (var k = 0; a && k < 6; k++, a = a.parentElement) { var r = getComputedStyle(a).borderRadius; if (r && r !== "0px") { v.style.borderRadius = r; v.style.overflow = "hidden"; break; } }
+  });
+})();
 /* Stacked slides: a fade-in block that sits exactly on a visible sibling is a hidden slide of the reference (shown later by its own buttons), not an entrance: it stays hidden, so two texts never pile up. */
 (function () {
   function box(e) { var r = e.getBoundingClientRect(); return r; }
   Array.prototype.forEach.call(document.querySelectorAll("[data-enter]"), function (el) {
-    var p = el.parentElement; if (!p) return; var a = box(el); if (a.width < 200 || a.height < 100) return;
+    var p = el.parentElement; if (!p) return; if (el.closest("[data-tabg]")) return; /* 18 Dec (Ledgerly, "dashboard not working"): the panels of a tab group sit on each other by design and the tab script shows the chosen one; the code-built panels carry text, so this rule hid three of four for good (!important) */ var a = box(el); if (a.width < 200 || a.height < 100) return;
     Array.prototype.some.call(p.children, function (s) {
       if (s === el || s.hasAttribute("data-enter") || s.hasAttribute("data-stack-hide")) return false;
       var b = box(s); if (b.width < 200 || b.height < 100) return false; var w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
@@ -339,9 +345,9 @@ export function navMenuScript(brand: string): string {
       var q = (p.textContent || "").trim(); if (q.length < 4 || q.length > 200 || getComputedStyle(p).cursor !== "pointer") return;
       var C = e.parentElement, cs = C && getComputedStyle(C); if (!C || !/hidden|clip/.test(cs.overflow + cs.overflowY)) return;
       var cr = C.getBoundingClientRect(), er = e.getBoundingClientRect(); if (cr.height < 4 || er.top < cr.bottom - 3 || C.scrollHeight < cr.height + 10) return;
-      e.__acc2 = 1; groups.push({ C: C, ans: e, btn: p, h0: cr.height });
+      groups.push({ C: C, ans: e, btn: p, h0: cr.height });
     });
-    if (groups.length < 2) return;
+    if (groups.length < 2) return; groups.forEach(function (g) { g.ans.__acc2 = 1; });
     groups.forEach(function (g) { g.btn.setAttribute("aria-expanded", "false"); g.btn.setAttribute("role", "button"); g.btn.setAttribute("tabindex", "0");
       g.C.style.transition = "height .4s cubic-bezier(.22,.8,.24,1)"; g.C.style.justifyContent = "flex-start"; g.C.style.alignContent = "flex-start";   /* centred content would spill equally above the question when the box is cut */ var icon = g.btn.querySelector("svg"); if (icon) { icon.style.transition = "transform .35s"; g.icon = icon; } });
     // 17 Dec (Ledgerly): the card around the answer (and its wrapper, and the list) is fixed at the closed height by the builder's own rules, so the opened answer
@@ -376,7 +382,10 @@ export function navMenuScript(brand: string): string {
       g.btn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") go(ev); });
     });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(setup, 30); setTimeout(setup2, 60); }); else { setTimeout(setup, 30); setTimeout(setup2, 60); }
+  /* 18 Dec (Ledgerly, owner: "FAQ and tabs not working"): the page is large and its layout, fonts and entrance animations settle after the first 60 ms; the lists were looked for once and, when the rows were not yet in their final shape, never again (dead FAQ). Looked for again after the full load and twice later; a row is only taken once it has been wired. */
+  function all() { setup(); setup2(); }
+  function later() { setTimeout(all, 30); addEventListener("load", function () { setTimeout(all, 200); setTimeout(all, 1200); setTimeout(all, 3000); }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", later); else later();
 })();
 
 /* 17 Dec (Ledgerly): the builder's ticker (a row of logos that slides) is written invisible (opacity:0) and revealed and moved by the builder's own script, which the copy does not have.
@@ -445,7 +454,7 @@ export function navMenuScript(brand: string): string {
         if (!bg) bg = getComputedStyle(document.body).backgroundColor; }
       if (Math.abs(lum(ink) - lum(bg)) < 0.4) ink = lum(bg) < 0.5 ? "#f2eeec" : "#141414";   // too close to its background (a dark ink on a dark bar): plain light or dark
       lg.style.setProperty("--logo-ink", ink); }
-    if (!lg.querySelector("img")) lg.setAttribute("data-mark", (lg.textContent || "").trim().charAt(0).toUpperCase());   // our own mark: the first letter on the brand colour (same as the tab icon)
+    if (!lg.querySelector("img")) { var wm = ((lg.textContent || "").trim() || ((lg.closest("a") || {}).textContent || "").trim()).charAt(0).toUpperCase(); if (wm) lg.setAttribute("data-mark", wm); }   // 18 Dec (GreenKeeper): the mark is empty when the home link also shows the name as text; the letter then comes from that name (before: a plain green square with no letter); no letter, no square. our own mark: the first letter on the brand colour (same as the tab icon)
     // the top bar's logo shows at once; a logo further down (the footer) keeps its part's entrance (16 Dec: the footer was shown, then hidden and faded in)
     var holder = lg.closest("[data-enter]"); if (holder && holder.getBoundingClientRect().top + window.scrollY < window.innerHeight) holder.setAttribute("data-ap-done", ""); }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setTimeout(setup, 0);
@@ -647,9 +656,9 @@ export const TABS_JS = String.raw`
     var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, cur = null;
     // 17 Dec (Ledgerly): the tab pictures are stacked videos, one per title; the recorded looks missed one title, so two videos showed at once and a title
     // showed the first one's picture. With as many big videos as titles, title number k shows video k and the others fade out
-    var vids = [].filter.call(R.querySelectorAll("video"), function (v) { return own(v) && !v.closest("[data-tabh]"); }), nb = {};
+    var vids = [].filter.call(R.querySelectorAll("video,[data-fromvideo]"), function (v) { return own(v) && !v.closest("[data-tabh]"); }), nb = {};
     [].forEach.call(R.querySelectorAll("[data-tabbtn]"), function (b) { if (own(b)) nb[b.getAttribute("data-tabbtn")] = 1; });
-    var pan = function (k) { if (vids.length < 2 || vids.length !== Object.keys(nb).length) return; var j = +k; vids.forEach(function (v, i) { v.style.transition = still ? "none" : "opacity .45s ease"; v.style.opacity = i === j ? "1" : "0"; v.loop = i === j;
+    var allv = vids; var pan = function (k) { /* 18 Dec (Ledgerly, "dashboard not working"): the page has one set of panels per screen width and only the set that is drawn counts, else 12 panels never matched 4 titles and no title switched its panel */ vids = allv.filter(function (v) { return v.getClientRects().length; }); if (vids.length < 2 || vids.length !== Object.keys(nb).length) return; var j = +k; vids.forEach(function (v, i) { v.style.transition = still ? "none" : "opacity .45s ease"; v.style.opacity = i === j ? "1" : "0"; v.loop = i === j;
       /* the chosen title's video restarts from its first picture and loops (the clips end on an empty panel, so a single play would leave it blank); the others rest */
       try { if (i === j) { v.currentTime = 0; if (v.play) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } } else { v.pause(); } } catch (e) {} }); };
     function show(k) {
@@ -657,7 +666,9 @@ export const TABS_JS = String.raw`
       Object.keys(parts).forEach(function (f) { var l = parts[f], hit = l.filter(function (e) { return e.getAttribute("data-tabk") === k; })[0] || first[f];
         l.forEach(function (e) { if (e === hit) { var was = e.hasAttribute("data-tabh"); e.removeAttribute("data-tabh"); if (was && !still && e.animate) e.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 400, easing: "cubic-bezier(.2,.7,.2,1)" }); } else e.setAttribute("data-tabh", ""); }); });
       rows.forEach(function (e) { var c = e.getAttribute("data-tabc" + k), o = e.getAttribute("data-tabo" + k);
-        e.setAttribute("class", c !== null ? c : e.getAttribute("data-tabcd")); var sd = e.getAttribute("data-tabsd"); if (sd !== null) { var sk = e.getAttribute("data-tabs" + k); e.setAttribute("style", sk !== null ? sk : sd); } e.style.opacity = o !== null ? o : e.getAttribute("data-tabod"); });
+        e.setAttribute("class", c !== null ? c : e.getAttribute("data-tabcd")); var sd = e.getAttribute("data-tabsd"); if (sd !== null) { var sk = e.getAttribute("data-tabs" + k); e.setAttribute("style", sk !== null ? sk : sd); } e.style.opacity = o !== null ? o : e.getAttribute("data-tabod");
+        /* 18 Dec (Ledgerly, "dashboard not working"): a panel that comes in with its tab may still carry the page's entrance mark (data-enter) whose rule holds it at opacity 0 until the entrance has played; it never played for a panel that was hidden at load, so the chosen tab showed an empty panel. A panel the tab shows is done with its entrance */
+        if (e.style.opacity !== "0" && (e.hasAttribute("data-enter") || e.hasAttribute("data-appear") || e.hasAttribute("data-mo-h"))) { e.setAttribute("data-ap-done", ""); e.setAttribute("data-mo-done", ""); } });
       if (!still) rows.forEach(function (e, i) { var h1 = e.getBoundingClientRect().height; if (Math.abs(h1 - h0[i]) < 2 || !e.animate) return; e.animate([{ height: h0[i] + "px", overflow: "hidden" }, { height: h1 + "px", overflow: "hidden" }], { duration: 350, easing: "cubic-bezier(.2,.7,.2,1)" }); });
       cur = k; pan(k);
       [].forEach.call(R.querySelectorAll("[data-tabbtn]"), function (b) { if (own(b)) b.setAttribute("aria-selected", b.getAttribute("data-tabbtn") === k && !b.closest("[data-tabh]") ? "true" : "false"); });
@@ -684,7 +695,10 @@ export const TABS_JS = String.raw`
       var top = r0.top; var h = Math.max(st, Math.min(full, st + 0.3 * (vh - 48 - top)));
       im.style.aspectRatio = asp.join("/"); im.style.height = Math.round(h) + "px"; im.setAttribute("data-grown", "1"); }); }
   function ask() { if (!tick) tick = requestAnimationFrame(run); }
-  els.forEach(function (im) { im.style.height = (+im.getAttribute("data-grow") || 48) + "px"; });
+  // 18 Dec (Ledgerly, "see the gap"): the picture's own background is a different pale colour than the section behind it (the section's gradient follows the client's colour, the
+  // picture was only tinted), so its top and side edges showed as a hard rectangle. Its top and sides fade into whatever is behind; its base (where it meets the dark section) stays solid
+  var FADE = "linear-gradient(to bottom, transparent 0, #000 38%), linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%)";
+  els.forEach(function (im) { im.style.height = (+im.getAttribute("data-grow") || 48) + "px"; im.style.webkitMaskImage = FADE; im.style.maskImage = FADE; im.style.webkitMaskComposite = "source-in"; im.style.maskComposite = "intersect"; });
   addEventListener("scroll", ask, { passive: true }); addEventListener("resize", ask); run();
 })();
 /* PLUS BAR (17 Dec, Accretion "+" card under the cards of its AI section): on the reference a click on the empty bar with a plus makes a task card come in over it with a glowing edge.

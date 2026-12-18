@@ -54,7 +54,7 @@ const TAGS = String.raw`(function () {
   // 17 Dec: INVENTORY of what the page draws or animates (the owner: "the animation all missing"): the copy may never have fewer of these than the reference
   var big = function (e) { var r = e.getBoundingClientRect(); return r.width >= 100 && r.height >= 60; };
   c["INV drawn parts (canvas, own screens)"] = [].filter.call(document.querySelectorAll("canvas, img[data-canvas], [data-own-screen]"), big).length;
-  c["INV videos"] = [].filter.call(document.querySelectorAll("video"), big).length;
+  c["INV videos"] = [].filter.call(document.querySelectorAll("video, [data-fromvideo]"), big).length; /* 18 Dec: a tab-panel video rebuilt as code (data-fromvideo) is still that video */
   try { c["INV endless animations (rows that scroll, glows, loops)"] = document.getAnimations().filter(function (x) { var t = x.effect && x.effect.getComputedTiming && x.effect.getComputedTiming(); return t && t.iterations === Infinity && x.effect.target && big(x.effect.target); }).length; } catch (e) { c["INV endless animations (rows that scroll, glows, loops)"] = 0; }
   c["link to #"] = q('a[href="#"]'); c["link with no href"] = q("a:not([href])");
   c["button with no name"] = [].filter.call(document.querySelectorAll("button,[role=button]"), function (b) { return !(b.textContent || "").trim() && !b.getAttribute("aria-label") && !b.getAttribute("title"); }).length;
@@ -122,7 +122,10 @@ export function motionGaps(ref: PageMotion, mine: PageMotion, vh = 900): { gaps:
   const gaps: Gap[] = []; const notFound: MotionEl[] = [];
   for (const r of ref.els) { if (r.y < 0) continue; const m = by.get(r.key);
     if (!m) { if (r.fx.length || !r.key.startsWith("svg:")) notFound.push(r); continue; }
-    for (const f of r.fx) if (!m.fx.includes(f)) gaps.push({ key: r.key, text: r.text, screen: Math.floor(r.y / vh) + 1, fx: f, kind: "missing" });
+    // 18 Dec (Ledgerly): the menu words change with the client ("Integrations" -> "Payments"), so a menu word of the reference can match a heading of the copy by text. A menu that stays on
+    // screen in the top 150px of the reference counts as kept when the copy has a menu that stays there too
+    const menuKept = r.y >= 0 && r.y < 150 && mine.els.some((e) => e.y >= 0 && e.y < 150 && e.fx.includes("sticky"));
+    for (const f of r.fx) if (!m.fx.includes(f) && !(f === "sticky" && menuKept)) gaps.push({ key: r.key, text: r.text, screen: Math.floor(r.y / vh) + 1, fx: f, kind: "missing" });
     for (const f of m.fx) if (!r.fx.includes(f)) gaps.push({ key: r.key, text: r.text, screen: Math.floor(r.y / vh) + 1, fx: f, kind: "extra" }); }
   const tagDiff = Object.keys(ref.tags).filter((k) => ref.tags[k] !== mine.tags[k]).map((k) => [k, ref.tags[k], mine.tags[k] ?? 0] as [string, number, number]);
   const headDiff = Object.keys(ref.head).filter((k) => String(ref.head[k]) !== String(mine.head[k])).map((k) => [k, String(ref.head[k]), String(mine.head[k] ?? "")] as [string, string, string]);

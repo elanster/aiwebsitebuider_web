@@ -5,6 +5,11 @@
    at the picture's own size and scaled to fit (SCREEN_JS). */
 import sharp from "sharp";
 import { askJSON } from "./aijson";
+import { parseDocument } from "htmlparser2";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openBrowser } from "../rendercheck";
 
 export const SCREEN_JS = `
 /* app screens drawn in code: each is drawn at its picture's size and scaled to its box */
@@ -27,6 +32,53 @@ export function cleanScreenHtml(h: string): string {
 }
 
 type ClientInfo = { name: string; facts?: string; kind?: string };
+
+/** APP SCREENS THAT ARE VIDEOS (18 Dec 2026, owner on Ledgerly: "I want the dashboard all in code, in the same style"). The tab panels of the template play product videos
+ *  (its task boards), so every tab showed the template's product. One picture is taken from each such video (a browser plays it and a frame is drawn), the video tag becomes a
+ *  temporary picture that points at that frame, and codeScreens() then rebuilds it as plain HTML with the client's words (same look). restore() puts the original video back
+ *  for any that could not be rebuilt. Only videos inside a tab region are taken (FLOW_VIDEO_SCREENS=all: every video; =0: none). */
+export async function videosToFrames(html: string, log: (m: string) => void): Promise<{ html: string; frames: Record<string, string>; n: number; restore: (h: string) => string }> {
+  const none = { html, frames: {}, n: 0, restore: (h: string) => h };
+  const mode = process.env.FLOW_VIDEO_SCREENS; if (mode === "0") return none;
+  const norm = (u: string) => u.replace(/&amp;/g, "&");
+  const urls = new Set<string>();
+  const walk = (nodes: unknown[], inTab: boolean) => { for (const n of nodes as Array<{ type: string; name?: string; attribs?: Record<string, string>; children?: unknown[] }>) {
+    if (n.type !== "tag") continue;
+    const a = n.attribs ?? {}; const tab = inTab || "data-tabg" in a || "data-tabf" in a;
+    if (n.name === "video" && (tab || mode === "all") && /^https?:/i.test(a.src ?? "")) urls.add(norm(a.src));
+    if (n.children) walk(n.children, tab); } };
+  walk(parseDocument(html).children as unknown[], false);
+  const list = [...urls].slice(0, 8); if (!list.length) return none;
+  const dir = await mkdtemp(join(tmpdir(), "elanster-vid-")); const b = await openBrowser(join(dir, "p"), true).catch(() => null);
+  if (!b) { log("APP SCREEN VIDEOS: no browser, the template's videos stay"); await rm(dir, { recursive: true, force: true }).catch(() => {}); return none; }
+  const frames: Record<string, string> = {}, fake = new Map<string, string>(); let i = 0;
+  try {
+    await b.cdp.send("Page.navigate", { url: "about:blank" }, b.sessionId);
+    for (const u of list) {
+      try {
+        // the file is downloaded here and played from a blob in the page, so the template's host cannot block the frame (cross-origin canvas)
+        const res = await fetch(u, { signal: AbortSignal.timeout(30000) }); if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = Buffer.from(await res.arrayBuffer()); if (buf.length > 14_000_000) throw new Error("file too big");
+        const expr = `(async()=>{const bin=atob(${JSON.stringify(buf.toString("base64"))}),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
+          const v=document.createElement("video");v.muted=true;v.preload="auto";v.src=URL.createObjectURL(new Blob([a],{type:"video/mp4"}));document.body.appendChild(v);
+          await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=()=>no(new Error("cannot play"));setTimeout(()=>no(new Error("timeout")),20000)});
+          v.currentTime=Math.min((v.duration||0)*0.35,3);await new Promise(r=>{v.onseeked=r;setTimeout(r,4000)});
+          const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);const d=c.toDataURL("image/jpeg",0.85);v.remove();return d})()`;
+        const r = await b.cdp.send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }, b.sessionId, 60_000) as { result?: { value?: string } };
+        const d = r.result?.value; if (!d || d.length < 2000) throw new Error("no frame");
+        const key = `https://video.local/${i++}.png`; frames[key] = d; fake.set(u, key);
+      } catch (e) { log(`APP SCREEN VIDEO: ${u.split("/").pop()} not read (${(e as Error).message.slice(0, 60)}), the video stays`); }
+    }
+  } finally { await b.close().catch(() => {}); await rm(dir, { recursive: true, force: true }).catch(() => {}); }
+  if (!fake.size) return none;
+  const originals = new Map<string, string>();
+  const out = html.replace(/<video\b([^>]*)>(?:\s*<\/video>)?/gi, (tag, at: string) => {
+    const src = norm(at.match(/\ssrc="([^"]*)"/)?.[1] ?? ""); const key = fake.get(src); if (!key) return tag;
+    const own = `${key}?${originals.size}`; originals.set(own, tag); const st = at.match(/\sstyle="([^"]*)"/)?.[1] ?? "display:block;width:100%;height:100%";
+    return `<img src="${own}" alt="" style="${st}">`; });
+  const restore = (h: string) => h.replace(/<img\b[^>]*\ssrc="(https:\/\/video\.local\/\d+\.png\?\d+)"[^>]*>/g, (t, k: string) => originals.get(k) ?? t);
+  return { html: out, frames, n: fake.size, restore };
+}
 
 export async function codeScreens(html: string, screens: Set<string>, client: ClientInfo, research: string, log: (m: string) => void, notes: string[], opts?: { inline?: Record<string, string> }): Promise<{ html: string; requests: number; made: number }> {
   if (!screens.size || process.env.FLOW_SCREEN_AI === "0") return { html, requests: 0, made: 0 };
@@ -59,7 +111,7 @@ export async function codeScreens(html: string, screens: Set<string>, client: Cl
     const k = made.get(base(s)); if (!k) return tag; n++;
     const style = (tag.match(/\sstyle="([^"]*)"/)?.[1] ?? "display:block;width:100%;height:100%").replace(/object-[a-z]+:[^;]*;?/g, "");
     const pic = tag.match(/\sdata-pic="([^"]*)"/)?.[1];
-    return `<div data-own-screen data-sw="${k.w}" data-sh="${k.h}"${pic ? ` data-pic="${pic}"` : ""} role="img" aria-label="${client.name} app screen" style="${style};position:relative;overflow:hidden;border-radius:inherit"><div style="position:absolute;left:0;top:0;width:${k.w}px;height:${k.h}px;transform-origin:0 0;font-family:inherit">${k.html}</div></div>`;
+    return `<div data-own-screen${/video\.local/.test(s) ? " data-fromvideo" : ""} data-sw="${k.w}" data-sh="${k.h}"${pic ? ` data-pic="${pic}"` : ""} role="img" aria-label="${client.name} app screen" style="${style};position:relative;overflow:hidden;border-radius:inherit"><div style="position:absolute;left:0;top:0;width:${k.w}px;height:${k.h}px;transform-origin:0 0;font-family:inherit">${k.html}</div></div>`;
   });
   const msg = `APP SCREENS (AI): ${made.size} template app-screen pictures rebuilt in code with ${client.name}'s own words (${n} places), same look.`; log(msg); notes.push(msg);
   return { html: outHtml, requests, made: n };

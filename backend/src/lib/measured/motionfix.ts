@@ -57,6 +57,14 @@ export function autoScript(paths: string[], scrolls: string[] = []): string {
     var els = []; P.forEach(function (p) { var n = find(p); if (n && !n.hasAttribute("data-enter") && !n.hasAttribute("data-appear")) els.push(n); });
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("auto-in"); io.unobserve(e.target); } }); }, { threshold: 0.12 });
     els.forEach(function (el, i) { el.setAttribute("data-auto-in", ""); el.style.setProperty("--auto-d", (i % 4) * 0.08 + "s"); io.observe(el); });
+    // 18 Dec (Ledgerly, "hidden text" at phone width): the entrance starts 28px lower, and a part in the LAST row of a box that clips its content (overflow clip) is pushed out of that box,
+    // so the observer sees none of it and the part never comes in (bank names HSBC / Ally stayed invisible). The same parts are also shown by the scroll: when the place the part
+    // would have WITHOUT its 28px offset is on screen
+    var left = els.filter(function (el) { return !el.classList.contains("auto-in"); }), q = 0;
+    var sweep = function () { q = 0; var vh = innerHeight; left = left.filter(function (el) { if (el.classList.contains("auto-in")) return false; var r = el.getBoundingClientRect(); if (!r.width && !r.height) return true;
+      if (r.bottom - 28 > 0 && r.top - 28 < vh * 0.88) { el.classList.add("auto-in"); io.unobserve(el); return false; } return true; }); };
+    var more = function () { if (!q && left.length) q = requestAnimationFrame(sweep); };
+    addEventListener("scroll", more, { passive: true }); addEventListener("resize", more); more();
   };
   if (document.readyState === "complete") setTimeout(go, 60); else window.addEventListener("load", function () { setTimeout(go, 60); });
 })();

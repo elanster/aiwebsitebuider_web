@@ -512,7 +512,9 @@ export async function openTabs(run: (expression: string) => Promise<{ result?: {
     const out = [];
     for (const P of document.body.querySelectorAll("div,ul,nav")) {
       const ch = [...P.children]; if (ch.length < 2 || ch.length > 8 || !ch.every(shown)) continue;
-      if (P.closest("header,nav,[data-tabg-live]") || P.querySelector("a[href],input,textarea,select,iframe,video,form")) continue;
+      if (P.closest("header,nav,[data-tabg-live]") || P.querySelector("a[href],input,textarea,select,iframe,form")) continue;
+      // 18 Dec (Ledgerly phone): on the phone each tab row holds its own video (the panel opens under its title), so the tab list was never found at 390 px and its rows did nothing. One video per row is fine; a list with more is still skipped
+      if (ch.some((c) => c.querySelectorAll("video").length > 1)) continue;
       // 16 Dec (Accretion): a Framer tab row holds its title AND its description (hidden by the closed variant); the title is the row's first heading
       // or first line of text, so 4 rows of 103-120 letters are still tabs
       const titleOf = (c) => { const h = c.querySelector("h1,h2,h3,h4,h5,h6") || c.querySelector("p"); const t = h ? nt(h.textContent) : ""; return t && t.length <= 80 && nt(c.textContent).startsWith(t) ? t : nt(c.textContent); };

@@ -81,14 +81,31 @@ async function recordAt(url: string, width: number, log: (m: string) => void): P
     // 3. second pass down: the look per place of the part's section; at every 6th stop a later look too (a part that changes while nothing scrolls is not scroll-linked)
     const track: Array<Array<[number, Look]>> = s0.map(() => []); const busy = new Set<number>(); const STEP2 = Math.round(H * 0.45);
     await scroll(0); await wait(1200);
+    const taken: Array<{ y: number; L: Look[]; A: Array<[number, number]> }> = [];
     for (let y = 0, k = 0; y <= total; y += STEP2, k++) {
       // 16 Dec (Accretion testimonials): Framer EASES scroll-linked parts, they keep sliding ~1-2 s after the scroll stops; read at 420 ms they looked
       // "busy while standing still" and were thrown away as loops (desktop kept 2 of 42). The look is read once settled
       await scroll(y); await wait(1500); const L = await looks(); const A = JSON.parse(await ev<string>(ANCHORS)) as Array<[number, number]>;
-      L.forEach((l, i) => { if (A[i][1]) track[i].push([A[i][0], l]); });
+      taken.push({ y, L, A });
       if (k % 6 === 3) { await wait(1300); const L2 = await looks(); L2.forEach((l, i) => { if (A[i][1] && apart(l, L[i]) > 1.5) busy.add(i); }); }
     }
-    log(`live motion ${width}px: ${Math.round(total)}px page read`);
+    // 18 Dec (GreenKeeper, process cards): a stack of sticky cards that each fade in and out over ~1200 px was read every 405 px, so the stops fell beside the peaks
+    // (the cards' best look was 0.85 / 0.75 / 0.65 instead of 1) and the copy showed ghosts. Where two neighbouring stops differ a lot, the middle is read too (twice
+    // over: 405 -> 202 -> 101 px), at most 36 extra stops
+    let extra = 0;
+    for (let round = 0; round < 2 && extra < 36; round++) {
+      taken.sort((a, b) => a.y - b.y); const add: number[] = [];
+      for (let j = 0; j + 1 < taken.length; j++) {
+        const a = taken[j], b = taken[j + 1]; if (b.y - a.y < 80) continue;
+        let big = false; for (let i = 0; i < a.L.length && !big; i++) if (a.A[i][1] && b.A[i][1] && apart(a.L[i], b.L[i]) > 6) big = true;
+        if (big) add.push(Math.round((a.y + b.y) / 2));
+      }
+      for (const y of add) { if (extra >= 36) break; extra++; await scroll(y); await wait(1500); taken.push({ y, L: await looks(), A: JSON.parse(await ev<string>(ANCHORS)) as Array<[number, number]> }); }
+      if (!add.length) break;
+    }
+    taken.sort((a, b) => a.y - b.y);
+    taken.forEach(({ L, A }) => L.forEach((l, i) => { if (A[i][1]) track[i].push([A[i][0], l]); }));
+    log(`live motion ${width}px: ${Math.round(total)}px page read${extra ? `, ${extra} extra stops` : ""}`);
     const out: Rec[] = [];
     for (let i = 0; i < s0.length; i++) {
       if (busy.has(i)) continue;
